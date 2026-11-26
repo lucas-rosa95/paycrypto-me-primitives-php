@@ -11,8 +11,8 @@ uses its own Issue, work branch and PR within the approved boundaries.
 
 ## Current state
 
-Reconciled 2026-10-28. **M05 is in progress; C1 is agreed and merged, and
-C2 is the current separately tracked discussion.** C2 decisions remain open.
+Reconciled 2026-11-26. **M05 is in progress; C1 is agreed and merged, and
+C2 is the current separately tracked discussion.** Port signature ownership and explicit connection endpoints are agreed.
 The [authoring laboratory](M05/PHP-CONTRACTS.md#c2-authoring-laboratory--exploratory-findings)
 compares three initial source forms and scoped-binding alternatives, followed
 by associative and named typed references: 73 baseline plus 49 additional
@@ -58,7 +58,7 @@ provider or public address API is selected or implemented.
 against declaration content, references, admission and admitted-representation
 guarantees, including duplicate observability and scalar preservation, using the [authoring laboratory](M05/PHP-CONTRACTS.md#c2-authoring-laboratory--exploratory-findings)
 and the [choice table](M05/PHP-CONTRACTS.md#preliminary-choices-for-joint-discussion).
-Contract signatures, emptiness, construction-path guarantees, nested scope
+The next discussion concerns omission of empty collections. Construction-path guarantees, nested scope
 and final immutable representation remain joint decisions.
 Later steps separately settle C3–C6, entry/result/provisioning/failure choices,
 consumer deployment constraints and provider/runtime tradeoffs; qualify affected
