@@ -29,7 +29,7 @@ codec is implemented by this proposal.
 | [Fitness evidence](#exploratory-reuse-fitness-challenges--outside-pip-0003-delivery) | Bounded symbolic checks and contract analysis. They support C1's direction; they do not qualify actual future Taproot/CashAddr admission, providers or execution. |
 | [Downstream acceptance](#contract-review-and-downstream-acceptance) | Requirements for M06/M07 implementation and later assembled verification, not passed production tests. |
 
-Continue from the [two-finalist checkpoint](#c2-joint-checkpoint--two-authoring-finalists) and compare references to repeated nested occurrences in both forms. The discussion must choose an authoring form
+Continue from the [two-finalist checkpoint](#c2-joint-checkpoint--two-authoring-finalists) and compare admission errors and their source locations in both forms. The discussion must choose an authoring form
 that preserves agreed semantics without unnecessary verbosity.
 Document accepted, revised or deferred choices explicitly. A documentation merge,
 a probe passing or permission to draft does not approve an open design choice.
@@ -288,7 +288,7 @@ source schema, public API or implementation handoff.
 | Choice | Status and proposed direction | Decision still required |
 |---|---|---|
 | C1 — Execution model | **Agreed.** Independent data-declared flows, compatible resources, direct local binding, ordered semantic connections, setup cycle rejection, complete outcomes, failure abort and audit support. | None exclusively in C1. Future contradictions must reopen the affected decision with evidence. |
-| C2 — Authoring and representation | **Partially agreed.** Referenced contracts define signatures. Authors explicitly connect source and destination ports. The [authoring laboratory](#c2-authoring-laboratory--exploratory-findings) compares pair lists, fixed source records and a restricted builder; scoped-binding candidates are tested separately. | Human readability, duplicate/unknown-field detection across construction paths, omission rules for other collections, scoped nested occurrence identity and private immutable resolved records. |
+| C2 — Authoring and representation | **Partially agreed.** Referenced contracts define signatures. Authors explicitly connect source and destination ports. Explicit occurrence paths identify nested binding targets. The [authoring laboratory](#c2-authoring-laboratory--exploratory-findings) compares pair lists, fixed source records and a restricted builder; scoped-binding candidates are tested separately. | Human readability, duplicate/unknown-field detection across construction paths, omission rules for other collections, path spelling and private immutable resolved records. |
 | C3 — Semantic compatibility | Required semantic contracts, lineage and parameter roles are agreed; a bounded owned catalogue/checker is proposed. | Minimum useful value types, relation-checking mechanism, whole definition versus narrow parameter bundles, and explicit versus nullable infinity outcome. No blanket nullable ban. |
 | C4 — Composition granularity | Single complete responsibility and the three terminal splits are agreed. Admission/CKDpub units and shared/receiving decompositions remain proposed. | Justify remaining units against real adapters, and choose inspectable raw-prelude/body packaging. Neither each instruction nor a whole hidden address routine is the default unit. |
 | C5 — Ownership and extension | Proposed closed internal catalogue, explicit provider assembly and consumer network/account provisioning. | Final ownership/extension surface and source lifecycle. No arbitrary public loader is approved. |
@@ -322,10 +322,7 @@ file loader is part of this proposal; assembly receives data already in memory.
 | Intent binding | `network`, `policy`, `composition`: identifiers; `targets`: list of intent-target records; `parameters`: binding-record list. Exactly one row per admitted network/policy tuple, with no duplicate rows even if identical. Each intent-target step binds exactly once; unknown, duplicate and absent targets fail. |
 
 **C2 representation gap identified by the C1 review:** this original local-step grammar
-does not yet specify how nested binding identity is authored or scoped. The
-probe explores occurrence paths separately. Do not implement the table as a
-complete schema until that C2/C6 question is resolved; do not interpret bare
-step names as global identifiers.
+does not yet specify how nested binding identity is authored or scoped. The [C2 checkpoint](#c2-joint-checkpoint--two-authoring-finalists) now addresses this gap with explicit occurrence paths. The concrete source types and resolution mechanism remain open.
 
 Source references have only these exact tuple forms:
 
@@ -439,7 +436,7 @@ agree across forms. No request or capability implementation is executed.
 | Fixed fields versus entry collections | Fixed-record direct calls reject unknown/repeated named arguments; ordered collections retain repeated flow, step and binding identifiers for rejection. A builder that appends also retains duplicates. | Final construction surface, owned failure normalization and author-location diagnostics. An associative map or indexed builder may already have discarded a duplicate. Named unpacking of such a map cannot restore it; native parameter typing also coerces scalars from a weak caller. |
 | Repeated contract metadata and naming | Catalogue signatures remove repeated port/type annotations while preserving these structural results. Pair-source annotations that contradict the catalogue fail. | Contract ownership and versioning remain open in C5. The joint checkpoint settles signature authorship. Existing step and port names remain in every candidate; implicit handles, reduced naming and final semantic types are not evaluated. Resolving a known contract does not certify HASH160 semantics. |
 | Explicit emptiness | Pair fixtures spell 21 empty arrays; typed fixtures spell none. Constructors establish empty entry collections, but the common routine still rejects omitted required inputs/network bindings and extra parameters. | The joint checkpoint accepts this convenience for step parameters. Other collection fields remain open. It supplies no required parameter value, successful result or failure fallback. |
-| Nested binding identity | Flat occurrence paths and contextual binding trees resolve equally. Siblings cannot borrow bindings; duplicates, missing and unused targets fail. Inserting a wrapper requires updating both forms; old contextual bindings also fail. | Readability and refactoring trade-offs, source ownership and final notation. Contextual grouping does not remove structural coupling, and paths are not globally unique bare step names. |
+| Nested binding identity | Flat occurrence paths and contextual binding trees resolve equally. Siblings cannot borrow bindings; duplicates, missing and unused targets fail. Inserting a wrapper requires updating both forms; old contextual bindings also fail. | Explicit paths were selected at the joint checkpoint. Source ownership and concrete PHP spelling remain open. Contextual grouping does not remove structural coupling, and paths are not globally unique bare step names. |
 | Validated immutability | Scalar snapshots detach caller aliases; changing exported arrays or reusing a builder does not change an admitted plan. Mutable leaves and ordinary direct/serialized construction bypasses are rejected. | Final record layout and complete admission coverage. A readonly-array negative control still changes through an external alias. No protection against hostile in-process reflection is claimed. |
 
 **Limits:** fixture catalogues/adapters are trusted; only the selected root's
@@ -549,10 +546,22 @@ network is known. Every required binding needs an explicit source. An explicit
 short or explicit spelling while giving the admitted step the same bindings.
 The rule applies specifically to the step's parameter-binding collection.
 
+**Nested binding targets (joint decision, 2026-11-26).** Each binding identifies
+its target by the full path of local step identifiers from the selected root.
+In the `pair` fixture, `left → end` and `right → end` refer to distinct
+occurrences even though both parents reference `finish`. An engineer reviewing
+either entry can read the entire target beside its binding. The pair preferred
+this compact form for both authoring finalists. The contextual tree produced
+the same resolved bindings in the probe. Inserting `wrap` above the two siblings
+requires updating each affected path, whereas the tree can wrap their group
+once. Admission rejects stale paths. The decision concerns nested binding
+targets. Ordinary data connections retain their existing port scopes, and the
+PHP spelling and internal representation of a path remain open.
+
 **Remaining joint work** for both finalists:
 
 1. Declaration content: evaluate omission for other collections separately.
-2. References: inputs, parameters, outputs, projections and nested occurrences.
+2. References: inputs, parameters, outputs, projections and concrete spelling of occurrence paths.
 3. Admission: observable errors, detection stage and declaration location.
 4. Admitted representation: guarantees after validation and resolution.
 
@@ -661,8 +670,7 @@ not an accepted C2 authoring syntax.
 This local-only target example is incomplete for the agreed nested-binding
 fitness requirement. Repeated names such as `encode` in different compositions
 must not collide or capture one another. The source format must identify the
-intended scope; the probe's occurrence paths are one unaccepted notation for
-doing so, not a requirement to expose verbose paths in human-authored data.
+intended scope; the agreed authoring form uses explicit occurrence paths. The PHP spelling remains open.
 
 Every intent row supplies the shared composition's `network` parameter using
 the binding record `[['port', 'network'], ['source', ['network']]]`.

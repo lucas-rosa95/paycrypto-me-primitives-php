@@ -59,7 +59,8 @@ against declaration content, references, admission and admitted-representation
 guarantees, including duplicate observability and scalar preservation, using the [authoring laboratory](M05/PHP-CONTRACTS.md#c2-authoring-laboratory--exploratory-findings)
 and the [choice table](M05/PHP-CONTRACTS.md#preliminary-choices-for-joint-discussion).
 For step parameters, omission and an empty list both supply zero bindings.
-The next proposed discussion concerns repeated nested occurrences. Construction-path guarantees, nested scope
+Nested binding targets use explicit occurrence paths. The next proposed discussion concerns
+admission errors and their locations. Construction-path guarantees, concrete path spelling
 and final immutable representation remain joint decisions.
 Later steps separately settle C3–C6, entry/result/provisioning/failure choices,
 consumer deployment constraints and provider/runtime tradeoffs; qualify affected
