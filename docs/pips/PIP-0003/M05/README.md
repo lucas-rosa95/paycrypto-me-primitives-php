@@ -57,7 +57,8 @@ on PHP 8.3.36/8.4.27. These are structural experiments, not semantic or producti
 qualification. The [joint checkpoint](PHP-CONTRACTS.md#c2-joint-checkpoint--two-authoring-finalists)
 retains associative and named typed references as two finalists; the original
 positional records leave the competition. Contracts define port signatures and authors declare each connection explicitly.
-Next, compare omitted and explicitly empty collections in both forms. No winner
+For step parameters, omission and an empty list both supply zero bindings.
+Next, compare references to repeated nested occurrences. No winner
 or obligation to deliver two public APIs is selected.
 
 The [fitness evidence](PHP-CONTRACTS.md#exploratory-reuse-fitness-challenges--outside-pip-0003-delivery)

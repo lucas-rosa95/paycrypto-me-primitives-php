@@ -29,7 +29,7 @@ codec is implemented by this proposal.
 | [Fitness evidence](#exploratory-reuse-fitness-challenges--outside-pip-0003-delivery) | Bounded symbolic checks and contract analysis. They support C1's direction; they do not qualify actual future Taproot/CashAddr admission, providers or execution. |
 | [Downstream acceptance](#contract-review-and-downstream-acceptance) | Requirements for M06/M07 implementation and later assembled verification, not passed production tests. |
 
-Continue from the [two-finalist checkpoint](#c2-joint-checkpoint--two-authoring-finalists) and compare omission of empty collections in both forms. The discussion must choose an authoring form
+Continue from the [two-finalist checkpoint](#c2-joint-checkpoint--two-authoring-finalists) and compare references to repeated nested occurrences in both forms. The discussion must choose an authoring form
 that preserves agreed semantics without unnecessary verbosity.
 Document accepted, revised or deferred choices explicitly. A documentation merge,
 a probe passing or permission to draft does not approve an open design choice.
@@ -288,7 +288,7 @@ source schema, public API or implementation handoff.
 | Choice | Status and proposed direction | Decision still required |
 |---|---|---|
 | C1 — Execution model | **Agreed.** Independent data-declared flows, compatible resources, direct local binding, ordered semantic connections, setup cycle rejection, complete outcomes, failure abort and audit support. | None exclusively in C1. Future contradictions must reopen the affected decision with evidence. |
-| C2 — Authoring and representation | **Partially agreed.** Referenced contracts define signatures. Authors explicitly connect source and destination ports. The [authoring laboratory](#c2-authoring-laboratory--exploratory-findings) compares pair lists, fixed source records and a restricted builder; scoped-binding candidates are tested separately. | Human readability, duplicate/unknown-field detection across construction paths, explicit emptiness, scoped nested occurrence identity and private immutable resolved records. |
+| C2 — Authoring and representation | **Partially agreed.** Referenced contracts define signatures. Authors explicitly connect source and destination ports. The [authoring laboratory](#c2-authoring-laboratory--exploratory-findings) compares pair lists, fixed source records and a restricted builder; scoped-binding candidates are tested separately. | Human readability, duplicate/unknown-field detection across construction paths, omission rules for other collections, scoped nested occurrence identity and private immutable resolved records. |
 | C3 — Semantic compatibility | Required semantic contracts, lineage and parameter roles are agreed; a bounded owned catalogue/checker is proposed. | Minimum useful value types, relation-checking mechanism, whole definition versus narrow parameter bundles, and explicit versus nullable infinity outcome. No blanket nullable ban. |
 | C4 — Composition granularity | Single complete responsibility and the three terminal splits are agreed. Admission/CKDpub units and shared/receiving decompositions remain proposed. | Justify remaining units against real adapters, and choose inspectable raw-prelude/body packaging. Neither each instruction nor a whole hidden address routine is the default unit. |
 | C5 — Ownership and extension | Proposed closed internal catalogue, explicit provider assembly and consumer network/account provisioning. | Final ownership/extension surface and source lifecycle. No arbitrary public loader is approved. |
@@ -438,7 +438,7 @@ agree across forms. No request or capability implementation is executed.
 | Pair-list verbosity | Complete fixtures occupy 211 lines / 8,676 bytes for pairs, 148 / 6,089 for records, and 113 / 4,764 for builders. | These figures reflect this formatting and exclude adapter/catalogue/builder machinery. They measure neither readability nor runtime performance; no winner follows. |
 | Fixed fields versus entry collections | Fixed-record direct calls reject unknown/repeated named arguments; ordered collections retain repeated flow, step and binding identifiers for rejection. A builder that appends also retains duplicates. | Final construction surface, owned failure normalization and author-location diagnostics. An associative map or indexed builder may already have discarded a duplicate. Named unpacking of such a map cannot restore it; native parameter typing also coerces scalars from a weak caller. |
 | Repeated contract metadata and naming | Catalogue signatures remove repeated port/type annotations while preserving these structural results. Pair-source annotations that contradict the catalogue fail. | Contract ownership and versioning remain open in C5. The joint checkpoint settles signature authorship. Existing step and port names remain in every candidate; implicit handles, reduced naming and final semantic types are not evaluated. Resolving a known contract does not certify HASH160 semantics. |
-| Explicit emptiness | Pair fixtures spell 21 empty arrays; typed fixtures spell none. Constructors establish empty entry collections, but the common routine still rejects omitted required inputs/network bindings and extra parameters. | Whether this convenience belongs in the final source form. It supplies no required parameter value, successful result or failure fallback. |
+| Explicit emptiness | Pair fixtures spell 21 empty arrays; typed fixtures spell none. Constructors establish empty entry collections, but the common routine still rejects omitted required inputs/network bindings and extra parameters. | The joint checkpoint accepts this convenience for step parameters. Other collection fields remain open. It supplies no required parameter value, successful result or failure fallback. |
 | Nested binding identity | Flat occurrence paths and contextual binding trees resolve equally. Siblings cannot borrow bindings; duplicates, missing and unused targets fail. Inserting a wrapper requires updating both forms; old contextual bindings also fail. | Readability and refactoring trade-offs, source ownership and final notation. Contextual grouping does not remove structural coupling, and paths are not globally unique bare step names. |
 | Validated immutability | Scalar snapshots detach caller aliases; changing exported arrays or reusing a builder does not change an admitted plan. Mutable leaves and ordinary direct/serialized construction bypasses are rejected. | Final record layout and complete admission coverage. A readonly-array negative control still changes through an external alias. No protection against hostile in-process reflection is claimed. |
 
@@ -539,9 +539,19 @@ endpoints. Their binding belongs in the declaration. Repeating their types would
 give authors a second description to maintain. C3 owns the mechanism for checking
 semantic compatibility across these connections.
 
+**Step parameter bindings (joint decision, 2026-11-26).** In both authoring
+forms, omitting a step's `parameters` field and supplying `parameters: []`
+each declare zero parameter bindings. Either spelling is valid for a step
+whose contract requires none. If the target requires `hrp`, both spellings
+leave that port unbound and admission fails before execution, even when the
+network is known. Every required binding needs an explicit source. An explicit
+`null` or an unknown field is an admission error. This lets authors choose the
+short or explicit spelling while giving the admitted step the same bindings.
+The rule applies specifically to the step's parameter-binding collection.
+
 **Remaining joint work** for both finalists:
 
-1. Declaration content: compare omission and explicit spelling of empty collections.
+1. Declaration content: evaluate omission for other collections separately.
 2. References: inputs, parameters, outputs, projections and nested occurrences.
 3. Admission: observable errors, detection stage and declaration location.
 4. Admitted representation: guarantees after validation and resolution.
@@ -549,7 +559,7 @@ semantic compatibility across these connections.
 Keep equivalent examples in both forms. Add probes for concrete uncertainties
 or differing restrictions, rather than multiplying syntax variants without a
 question to answer. The existing structural evidence does not settle semantic
-qualification or performance. Collection omission,
+qualification or performance. Omission for other collections,
 source ownership and final immutable layout remain open; C3–C6 dependencies
 are exposed without being settled here.
 
