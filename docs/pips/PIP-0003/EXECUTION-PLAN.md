@@ -11,7 +11,7 @@ uses its own Issue, work branch and PR within the approved boundaries.
 
 ## Current state
 
-Reconciled 2026-11-26. **M05 is in progress; C1 is agreed and merged, and
+Reconciled 2026-11-27. **M05 is in progress; C1 is agreed and merged, and
 C2 is the current separately tracked discussion.** Port signature ownership and explicit connection endpoints are agreed.
 The [authoring laboratory](M05/PHP-CONTRACTS.md#c2-authoring-laboratory--exploratory-findings)
 compares three initial source forms and scoped-binding alternatives, followed
@@ -59,8 +59,8 @@ against declaration content, references, admission and admitted-representation
 guarantees, including duplicate observability and scalar preservation, using the [authoring laboratory](M05/PHP-CONTRACTS.md#c2-authoring-laboratory--exploratory-findings)
 and the [choice table](M05/PHP-CONTRACTS.md#preliminary-choices-for-joint-discussion).
 For step parameters, omission and an empty list both supply zero bindings.
-Nested binding targets use explicit occurrence paths. The next proposed discussion concerns
-admission errors and their locations. Construction-path guarantees, concrete path spelling
+Nested binding targets use explicit occurrence paths. Missing-binding diagnostics identify the reason, root, occurrence and binding declaration.
+The next proposed discussion concerns duplicate bindings. Construction-path guarantees, concrete path spelling
 and final immutable representation remain joint decisions.
 Later steps separately settle C3–C6, entry/result/provisioning/failure choices,
 consumer deployment constraints and provider/runtime tradeoffs; qualify affected

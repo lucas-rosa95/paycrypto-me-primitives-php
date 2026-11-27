@@ -29,7 +29,7 @@ codec is implemented by this proposal.
 | [Fitness evidence](#exploratory-reuse-fitness-challenges--outside-pip-0003-delivery) | Bounded symbolic checks and contract analysis. They support C1's direction; they do not qualify actual future Taproot/CashAddr admission, providers or execution. |
 | [Downstream acceptance](#contract-review-and-downstream-acceptance) | Requirements for M06/M07 implementation and later assembled verification, not passed production tests. |
 
-Continue from the [two-finalist checkpoint](#c2-joint-checkpoint--two-authoring-finalists) and compare admission errors and their source locations in both forms. The discussion must choose an authoring form
+Continue from the [two-finalist checkpoint](#c2-joint-checkpoint--two-authoring-finalists) and compare how each finalist reports duplicate bindings during admission. The discussion must choose an authoring form
 that preserves agreed semantics without unnecessary verbosity.
 Document accepted, revised or deferred choices explicitly. A documentation merge,
 a probe passing or permission to draft does not approve an open design choice.
@@ -557,6 +557,15 @@ requires updating each affected path, whereas the tree can wrap their group
 once. Admission rejects stale paths. The decision concerns nested binding
 targets. Ordinary data connections retain their existing port scopes, and the
 PHP spelling and internal representation of a path remain open.
+
+**Missing required occurrence binding (joint decision, 2026-11-27).**
+Admission reports the reason, the selected root and complete occurrence path,
+and identifies the binding declaration the author must edit. In the sibling
+fixture this locates the missing binding at `pair / right → end`. When several
+intent declarations use `pair`, the diagnostic must distinguish the affected
+binding set. These logical identifiers suffice. A source line number is optional.
+The existing probe checks the rejection reason. Diagnostic payloads, PHP types
+and wording remain open.
 
 **Remaining joint work** for both finalists:
 
