@@ -29,7 +29,7 @@ codec is implemented by this proposal.
 | [Fitness evidence](#exploratory-reuse-fitness-challenges--outside-pip-0003-delivery) | Bounded symbolic checks and contract analysis. They support C1's direction; they do not qualify actual future Taproot/CashAddr admission, providers or execution. |
 | [Downstream acceptance](#contract-review-and-downstream-acceptance) | Requirements for M06/M07 implementation and later assembled verification, not passed production tests. |
 
-Continue from the [two-finalist checkpoint](#c2-joint-checkpoint--two-authoring-finalists) and compare how each finalist reports duplicate bindings during admission. The discussion must choose an authoring form
+Continue from the [two-finalist checkpoint](#c2-joint-checkpoint--two-authoring-finalists) and compare how each finalist preserves duplicate fields before admission. The discussion must choose an authoring form
 that preserves agreed semantics without unnecessary verbosity.
 Document accepted, revised or deferred choices explicitly. A documentation merge,
 a probe passing or permission to draft does not approve an open design choice.
@@ -566,6 +566,17 @@ intent declarations use `pair`, the diagnostic must distinguish the affected
 binding set. These logical identifiers suffice. A source line number is optional.
 The existing probe checks the rejection reason. Diagnostic payloads, PHP types
 and wording remain open.
+
+**Duplicate occurrence binding (joint decision, 2026-11-27).** When admission
+detects a second binding for an occurrence, the diagnostic identifies the reason,
+the responsible binding declaration, the selected root and the full duplicate
+path. In the sibling fixture, the collision is at `pair / left → end`.
+The probe already looks up the path in its binding map and rejects a duplicate,
+including an identical assignment. It currently reports only the rejection reason.
+Declaration identity must be available from the admitting context when multiple
+binding sets share a root. Positions of the two entries are optional. Reporting
+both would require retaining or recovering the earlier position. The agreement
+requires no secondary execution trace.
 
 **Remaining joint work** for both finalists:
 
