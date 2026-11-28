@@ -29,7 +29,7 @@ codec is implemented by this proposal.
 | [Fitness evidence](#exploratory-reuse-fitness-challenges--outside-pip-0003-delivery) | Bounded symbolic checks and contract analysis. They support C1's direction; they do not qualify actual future Taproot/CashAddr admission, providers or execution. |
 | [Downstream acceptance](#contract-review-and-downstream-acceptance) | Requirements for M06/M07 implementation and later assembled verification, not passed production tests. |
 
-Continue from the [two-finalist checkpoint](#c2-joint-checkpoint--two-authoring-finalists) and compare how each finalist preserves duplicate fields before admission. The discussion must choose an authoring form
+Continue from the [two-finalist checkpoint](#c2-joint-checkpoint--two-authoring-finalists) and review the [fixed-field counter-proof](#fixed-field-occurrences-at-admission). The discussion must choose an authoring form
 that preserves agreed semantics without unnecessary verbosity.
 Document accepted, revised or deferred choices explicitly. A documentation merge,
 a probe passing or permission to draft does not approve an open design choice.
@@ -291,7 +291,7 @@ source schema, public API or implementation handoff.
 | C2 — Authoring and representation | **Partially agreed.** Referenced contracts define signatures. Authors explicitly connect source and destination ports. Explicit occurrence paths identify nested binding targets. The [authoring laboratory](#c2-authoring-laboratory--exploratory-findings) compares pair lists, fixed source records and a restricted builder; scoped-binding candidates are tested separately. | Human readability, duplicate/unknown-field detection across construction paths, omission rules for other collections, path spelling and private immutable resolved records. |
 | C3 — Semantic compatibility | Required semantic contracts, lineage and parameter roles are agreed; a bounded owned catalogue/checker is proposed. | Minimum useful value types, relation-checking mechanism, whole definition versus narrow parameter bundles, and explicit versus nullable infinity outcome. No blanket nullable ban. |
 | C4 — Composition granularity | Single complete responsibility and the three terminal splits are agreed. Admission/CKDpub units and shared/receiving decompositions remain proposed. | Justify remaining units against real adapters, and choose inspectable raw-prelude/body packaging. Neither each instruction nor a whole hidden address routine is the default unit. |
-| C5 — Ownership and extension | Proposed closed internal catalogue, explicit provider assembly and consumer network/account provisioning. | Final ownership/extension surface and source lifecycle. No arbitrary public loader is approved. |
+| C5 — Ownership and extension | Proposed closed internal catalogue, explicit provider assembly and consumer network/account provisioning. | Final ownership/extension surface and source lifecycle, including who controls the original artifact if C2 needs pre-materialization duplicate checking. See the [fixed-field counter-proof](#fixed-field-occurrences-at-admission). No arbitrary public loader is approved. |
 | C6 — Setup and runtime | Ordered selected-route execution and abort are agreed. Eager resolution plus a fresh synchronous invocation frame/interpreter is proposed. | Assembly/execution/auditor mechanism, feasibility and unexpected owned-code failure classification. Generated PHP, compilation or caching need benefit/equivalence review; no optimization technique is categorically banned. |
 
 Exact signatures, failure classes/reasons/previous-chain representation,
@@ -498,6 +498,42 @@ performance limits remain. No prior duplicate-rejection requirement is waived.
 ```sh
 php docs/pips/PIP-0003/M05/probe-named-references.php
 ```
+
+#### Fixed-field occurrences at admission
+
+**Exploratory counter-proof, 2026-11-28.** Which artifact still contains both
+writes when the author supplies `step` twice for the reference `sha.digest`?
+The [probe](probe-field-occurrences.php) tries identical and conflicting
+assignments. It reuses the existing field validator, typed reference and
+structural admission routine. Each positive variant substitutes only the
+reference consumed by RIPEMD-160 into the same nine declarations, then compares
+the eight existing structural cases, including unaffected sibling controls.
+
+| Source presented for the reference | Observation | Cost and limitation |
+|---|---|---|
+| PHP map or typed constructor unpacking that map | Both repeats normalize to the same value as a single correct assignment. A direct repeated named argument is rejected by PHP in the earlier probe. | The map loses the earlier write before either adapter sees it. A constructed object cannot attest how its arguments were authored. |
+| Field entries, e.g. `[['step','sha'], ['port','digest']]` | The existing `fields()` rejects both repeats before inserting the second value. It accepts reordered entries and rejects unknown or missing fields. | The author spells each field as an entry. If PHP already replaced a numeric list index, even this validator receives a clean list. Its guarantee starts at the entries it receives. |
+| The same entries yielded directly to `new StepOutput(...$arguments)` | PHP's named-argument binder rejects a repeated string key from a generator. Materializing the generator with `iterator_to_array()` first loses that protection. | One adapter yields entries during construction. Native argument errors, preprocessed input and weak caller coercion still need boundary decisions. This is a construction alternative for the typed finalist. |
+| Original JSON text containing field-entry arrays | Decoding preserves both entries for the existing validator. Ordinary object decoding of a JSON string with repeated member names loses one before validation. | The original authored artifact and its field representation both matter. A serialized copy of an overwritten PHP map cannot restore history. |
+| Original XML fixture `<output step="sha" port="digest"/>` | The native XML parser rejects repeated attributes. The field validator then checks unknown and missing attributes. A well-formed reference to an absent step still fails later resolution. | Natural named fields are possible if parsing precedes map construction. This reference-only control uses DOM/libxml and a deliberately restricted fixture; whole-flow readability, parser diagnostics, deployment and loader qualification remain open. |
+
+**Evidence.** In Podman on PHP 8.3.36 and 8.4.27, 122 earlier and 60 additional
+controls passed per runtime with matching reports apart from the PHP version.
+Of the 60, 40 are plan comparisons (five reference variants × eight cases).
+Reproduce with `php docs/pips/PIP-0003/M05/probe-field-occurrences.php`.
+These are structural controls with a shared fixture catalogue. They do not test
+performance or qualify an authoring language, provider or production API.
+
+**Question for joint review.** Specify the first authoritative representation
+whose occurrences C2 guarantees to observe. For an in-memory interface, identify
+an enforceable authoring path upstream of any lossy conversion. Alternatively,
+assess an original declarative artifact read before PHP materializes its fields.
+A repository-owned static source check is another hypothesis: it would have to
+cover every admitted construction path and the exact artifact that is loaded.
+That hypothesis was not tested. C5 owns source ownership and lifecycle, and C6
+owns the setup mechanism. Neither a loader nor a change to C1 has been selected.
+Explicit nested binding paths address identities across steps; they do not
+depend on a map preserving two writes to a field within a single step.
 
 #### C2 joint checkpoint — two authoring finalists
 
