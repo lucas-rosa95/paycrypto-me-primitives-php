@@ -533,10 +533,20 @@ Reproduce with `php docs/pips/PIP-0003/M05/probe-field-occurrences.php`.
 These are structural controls with a shared fixture catalogue. They do not test
 performance or qualify an authoring language, provider or production API.
 
-**Question for joint review.** Specify the first authoritative representation
-whose occurrences C2 guarantees to observe. For an in-memory interface, identify
-an enforceable authoring path upstream of any lossy conversion. Alternatively,
-assess an original declarative artifact read before PHP materializes its fields.
+**Admission responsibility (joint decision, 2026-11-28).** The author owns
+the content delivered to the official input. Primitives owns validation against
+the structural and semantic contracts at that boundary, correct execution of
+the admitted connections, and the complete result or documented failure it
+publishes. Two occurrences of a unique field at that boundary require rejection,
+even if their values agree. If the author merges a map before supplying it to
+a PHP-value interface, the author owns that transformation. Admission can
+accept the surviving value if it satisfies every applicable contract. If the
+official input is the original declaration, Primitives must detect both
+occurrences before its own processing can overwrite one.
+
+**Question for joint review.** Choose the official input and state what each
+finalist can verify there. Compare the value delivered to an in-memory
+interface with an original declarative artifact read before materialization.
 A repository-owned static source check is another hypothesis: it would have to
 cover every admitted construction path and the exact artifact that is loaded.
 That hypothesis was not tested. C5 owns source ownership and lifecycle, and C6
