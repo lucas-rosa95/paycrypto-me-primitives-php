@@ -315,8 +315,8 @@ view identical. That view alone cannot tell the auditor which source to replay.
 During C5, compare a recoverable, versioned source with a declaration assembled
 only in memory. Identify who can supply each admitted declaration and how the
 auditor can establish that it corresponds to the assembly under review.
-Ownership, recovery and retention remain open, including whether any extra
-copy is needed. C6 owns inspection of the selected implementations.
+The admitted plan keeps no separate full source copy. C5 will determine how
+the matching source remains recoverable, including for dynamic inputs. C6 owns inspection of the selected implementations.
 
 ### Preliminary source schema and immutable form — C2/C5
 
@@ -723,7 +723,15 @@ preallocated, one detached copy added 49,680 live PHP heap bytes, eight copies
 added 397,440, and one copy shared across eight slots added 49,680 on both
 PHP 8.3.36 and 8.4.27. This measures extra array storage with immutable strings
 available for reuse. It excludes source retrieval, execution, peak memory and
-audit tooling. C2 has not selected any retention strategy. The [C5 recovery question](#c5-open-question--recovery-of-the-admitted-declaration) records the agreed replay premise and the open source-lifecycle decision. C6 owns inspection of the step-to-implementation mapping.
+audit tooling.
+
+**Admitted plan (joint decision).** Keep the owned, validated and resolved data
+needed by the plan. Do not retain a separate full copy of the author’s declaration
+in each plan. An independent auditor can repeat structural resolution given the
+corresponding declaration and assembly inputs. Temporary copies used to detach
+caller references during admission serve a different purpose. The
+[C5 recovery question](#c5-open-question--recovery-of-the-admitted-declaration)
+tracks how to obtain the matching source after admission. C6 owns inspection of the step-to-implementation mapping.
 
 **Remaining joint work** for both finalists:
 
