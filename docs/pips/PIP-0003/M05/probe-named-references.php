@@ -58,7 +58,7 @@ function fromAssociative(mixed $value): array
 {
     demand(is_array($value) && array_is_list($value), 'flow-list-required');
     return array_map(static function ($entry): array {
-        $flow = mapFields($entry, ['id', 'contract', 'steps', 'outputs']);
+        $flow = mapFields($entry, ['id', 'contract', 'steps'], ['outputs']);
         $id = textField($flow['id']);
         $contract = textField($flow['contract']);
         $catalogue = contracts();
@@ -77,7 +77,7 @@ function fromAssociative(mixed $value): array
         return [
             'id' => $id, 'contract' => $contract,
             'inputs' => $catalogue[$contract]['inputs'], 'parameters' => $catalogue[$contract]['parameters'],
-            'steps' => $steps, 'outputs' => namedLinks($flow['outputs']),
+            'steps' => $steps, 'outputs' => namedLinks(array_key_exists('outputs', $flow) ? $flow['outputs'] : []),
         ];
     }, $value);
 }

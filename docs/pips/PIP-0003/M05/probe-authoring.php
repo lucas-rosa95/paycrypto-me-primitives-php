@@ -39,7 +39,7 @@ final readonly class Flow
         public string $id,
         public string $contract,
         public array $steps,
-        public array $outputs,
+        public array $outputs = [],
     ) {}
 }
 
