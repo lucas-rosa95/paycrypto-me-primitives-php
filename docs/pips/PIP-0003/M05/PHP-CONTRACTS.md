@@ -578,10 +578,20 @@ reject an integer supplied for `step` at its official input. For an authoring
 constructor this means rejection during the call in either caller mode. A later
 failure to resolve step `'123'` cannot satisfy this criterion. In the associative
 fixture, `namedSource()` passes the original `step` to the existing `textField()`
-check at admission. Its scalar negative control exercises a flow ID. The typed
-fixture directly exercises `step: 123` and accepts it from a weak caller, ruling
-out that constructor as written. A revised named-reference form remains eligible
-for comparison on the same inputs, including a valid text identifier.
+check at admission. The original typed constructor coerces the integer in a weak caller.
+
+**Step comparison (experimental).** The [step identifier probe](probe-step-identifier.php)
+supplies `'sha'` and `123` directly to the associative reference adapter,
+the original typed constructor and a checked constructor variant. In both
+caller modes the associative and checked forms preserve `sha.digest` and
+reject the integer. The checked variant takes a raw `mixed $step`, calls the
+same `textField()` check and stores the result in a readonly string property.
+It adds no caller syntax or retained state. The constructor parameter loses
+its native string annotation. The original constructor accepts the integer
+only in the weak call. PHP 8.3.36 and 8.4.27 each passed the 122 prerequisite
+checks and all 12 comparison controls. The question for joint review is
+whether to retain the checked variant for the remaining comparisons. This
+fixture varies only `step` and checks reference construction and shape.
 
 Both finalists require admission and connection resolution. Constructing a
 `Flow`, `Call` or `Link` does not execute a capability or prove the composition
