@@ -538,21 +538,21 @@ the content delivered to the official input. Primitives owns validation against
 the structural and semantic contracts at that boundary, correct execution of
 the admitted connections, and the complete result or documented failure it
 publishes. Two occurrences of a unique field at that boundary require rejection,
-even if their values agree. If the author merges a map before supplying it to
-a PHP-value interface, the author owns that transformation. Admission can
-accept the surviving value if it satisfies every applicable contract. If the
-official input is the original declaration, Primitives must detect both
-occurrences before its own processing can overwrite one.
+even if their values agree.
 
-**Question for joint review.** Choose the official input and state what each
-finalist can verify there. Compare the value delivered to an in-memory
-interface with an original declarative artifact read before materialization.
-A repository-owned static source check is another hypothesis: it would have to
-cover every admitted construction path and the exact artifact that is loaded.
-That hypothesis was not tested. C5 owns source ownership and lifecycle, and C6
-owns the setup mechanism. Neither a loader nor a change to C1 has been selected.
-Explicit nested binding paths address identities across steps; they do not
-depend on a map preserving two writes to a field within a single step.
+**Official input (joint decision, 2026-11-28).** For both finalists, the
+official input is the declaration the author supplies in memory. If the author
+merges two maps before delivery, admission validates the surviving fields.
+For example, overwriting `step = wrong` with `step = sha` can yield a valid
+reference to `sha.digest` when it satisfies every applicable contract.
+Primitives must reject repeated unique fields visible on receipt before its
+own processing can erase them. An auditor can inspect the admitted connection;
+the value alone cannot establish the author's earlier writes.
+
+**Next comparison.** Examine where each finalist first receives a field value,
+including construction from a weak PHP caller. Source ownership and lifecycle
+belong to C5 and concrete setup belongs to C6. The authoring syntax and the
+immutable resolved layout remain open.
 
 #### C2 joint checkpoint — two authoring finalists
 
