@@ -60,7 +60,7 @@ guarantees, including duplicate observability and scalar preservation, using the
 and the [choice table](M05/PHP-CONTRACTS.md#preliminary-choices-for-joint-discussion).
 For step parameters, omission and an empty list both supply zero bindings.
 Nested binding targets use explicit occurrence paths. Missing-binding diagnostics identify the reason, root, occurrence and binding declaration.
-Duplicate-binding diagnostics identify the responsible declaration, root and path. The [field-occurrence experiment](M05/PHP-CONTRACTS.md#fixed-field-occurrences-at-admission) adds 66 controls per runtime. The author owns the content delivered to the official input. Primitives owns admission and correct execution from that boundary. Both finalists take the declaration supplied in memory. Next, compare scalar handling during construction with domain-specific inputs. The contract record withdraws the earlier broad PHP parameter sketches. Construction-path guarantees, concrete path spelling
+Duplicate-binding diagnostics identify the responsible declaration, root and path. The [field-occurrence experiment](M05/PHP-CONTRACTS.md#fixed-field-occurrences-at-admission) adds 66 controls per runtime. The author owns the content delivered to the official input. Primitives owns admission and correct execution from that boundary. Both finalists take the declaration supplied in memory. Next, compare scalar handling during construction. Raw PHP admission signatures remain proposals. Construction-path guarantees, concrete path spelling
 and final immutable representation remain joint decisions.
 Later steps separately settle C3–C6, entry/result/provisioning/failure choices,
 consumer deployment constraints and provider/runtime tradeoffs; qualify affected

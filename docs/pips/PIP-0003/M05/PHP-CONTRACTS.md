@@ -294,7 +294,12 @@ source schema, public API or implementation handoff.
 | C6 — Setup and runtime | Ordered selected-route execution and abort are agreed. Eager resolution plus a fresh synchronous invocation frame/interpreter is proposed. | Assembly/execution/auditor mechanism, feasibility and unexpected owned-code failure classification. Generated PHP, compilation or caching need benefit/equivalence review; no optimization technique is categorically banned. |
 
 Exact signatures, failure classes/reasons/previous-chain representation,
-provisioning and provider/runtime selection also await joint review. Describe inputs by their specific domains. The earlier raw `mixed` parameter sketches are withdrawn across entry points, provisioning and lower capabilities. Research fixtures exercise PHP behavior only. Scalar coercion at PHP call boundaries remains a qualification question. `?string` in the proposed point boundary has
+provisioning and provider/runtime selection also await joint review. Describe inputs by their specific domains. One proposal uses `mixed` where Primitives first receives a raw PHP value, so
+admission can inspect its original type and reject values outside the declared
+domain. The entry-point, provisioning and lower-capability signatures below
+illustrate this proposal. Each stage still has a specific semantic contract.
+Whether an authoring constructor needs to inspect the original scalar and
+which signature to use there remain open in C2. `?string` in the proposed point boundary has
 one documented infinity meaning; its final representation remains C3 work.
 
 ### Preliminary source schema and immutable form — C2/C5
@@ -545,7 +550,7 @@ own processing can erase them. An auditor can inspect the admitted connection;
 the value alone cannot establish the author's earlier writes.
 
 **Next comparison.** Examine where each finalist first receives a field value,
-including construction from a weak PHP caller. The typed fixture accepts an integer for a text field through weak scalar coercion. Whether to require rejection at construction and how a domain-specific input can deliver that guarantee remain C2 questions. Source ownership and lifecycle
+including construction from a weak PHP caller. The typed fixture accepts an integer for a text field through weak scalar coercion. Whether to require rejection at construction and which authoring forms can deliver that guarantee remain C2 questions. Source ownership and lifecycle
 belong to C5 and concrete setup belongs to C6. The authoring syntax and the
 immutable resolved layout remain open.
 
@@ -1092,23 +1097,43 @@ diagrams describe their original draft and were not modified by this increment.
 
 ## Entry points and results
 
-The generic operation accepts serialized public key text, an exact relative path,
-a validated network and an explicit policy, and returns a complete public
-address result. Receiving accepts separate account and index integers, a
-validated network and an explicit policy, and returns the receiving result.
-The table below describes their domains. The earlier sketches named the operations
-`DerivePublicAddress::derive` and `DeriveReceivingAddress::derive`. Their PHP
-signatures remain open. The proposed failure surface is `Failure\PrimitivesException`.
+Proposed entry-point signatures; namespace placement remains open under the
+capability responsibilities above (`Bitcoin\Address` was the initial sketch):
 
-The operations do not return an error object, `false`,
+```php
+final class DerivePublicAddress
+{
+    public function derive(
+        #[\SensitiveParameter] mixed $extendedPublicKey,
+        #[\SensitiveParameter] mixed $relativePath,
+        mixed $network,
+        mixed $policy,
+    ): PublicAddressResult;
+}
+
+final class DeriveReceivingAddress
+{
+    public function derive(
+        #[\SensitiveParameter] mixed $account,
+        #[\SensitiveParameter] mixed $index,
+        mixed $network,
+        mixed $policy,
+    ): ReceivingAddressResult;
+}
+```
+
+These are signature sketches, not loadable class declarations. The methods
+accept the values described below and return a complete result or throw
+`Failure\PrimitivesException`. They do not return an error object, `false`,
 `null`, a partial address or a partial path. All arguments are required;
 receiving has no branch/path argument. PHP call-syntax errors such as missing
 arguments or an unknown named argument occur before method entry; they are
 not provider failures or successfully admitted requests.
 
-A PHP admission design must account for caller-side coercion. An `int`
+`mixed` deliberately preserves the original value at raw admission. An `int`
 parameter can coerce a weak caller's numeric string, boolean or float before
-the method can reject it. Qualification must show where original values can be checked and how malformed requests fail. Do not accept `Stringable`, iterators,
+the method can reject it. PHPDoc will describe the accepted value shapes for
+tools; runtime checks establish them. Do not accept `Stringable`, iterators,
 path strings, automatic case conversion or defaults as alternate input forms.
 
 | Argument | Accepted representation and meaning |
@@ -1152,7 +1177,7 @@ array or JSON object that has already overwritten duplicate keys cannot prove
 their absence. The loader accepts data already in memory and performs no file,
 network, database or application-container lookup.
 
-The proposed network definition factory
+Proposed `NetworkDefinitions::fromEntries(mixed $entries): NetworkDefinitions`
 takes a list of definition rows, each a list of exact two-element field/value
 pairs. A mainnet row is:
 
@@ -1193,14 +1218,16 @@ same testnet parameters and unchanged algorithms. Such fixture wiring does
 not add Signet to the shipped public catalogue. A profile with changed
 behavior cannot enter merely by adding constants to the data catalogue.
 
-The proposed network lookup accepts an
+`NetworkDefinitions::get(mixed $identifier): NetworkDefinition` accepts an
 exact string identifier and returns its immutable view; wrong type is
 malformed input and an absent identifier is unsupported intent. The initial
 standard assembly provisions both mainnet and testnet definitions explicitly.
 `testnet` means the shared address-parameter profile; it does not distinguish
 testnet3, testnet4 or Signet consensus rules.
 
-The proposed account source factory takes a list of mapping rows, the validated network definitions and the key-admission capability. Each row contains
+Proposed `AccountPublicKeySource::fromEntries(mixed $entries,
+NetworkDefinitions $definitions, ExtendedPublicKeyAdmission $admission):
+AccountPublicKeySource` takes a list of mapping rows. Each row contains
 exactly one of each field below, again as field/value pairs:
 
 ```php
@@ -1228,7 +1255,8 @@ coerced. Retain the original serialized key so receiving calls the actual
 generic operation with that key, including its usual admission boundary.
 Do not substitute a prevalidated-node fast path with different failure rules.
 
-The proposed account lookup checks the same network/policy/account shape rules
+`AccountPublicKeySource::keyFor(mixed $network, mixed $policy,
+mixed $account): string` checks the same network/policy/account shape rules
 and returns the one exact key. Missing tuple throws `MISSING_ACCOUNT_MAPPING`; it never returns
 `null`, guesses another key or selects by matching encoding parameters alone.
 Lookup verifies semantic definition equivalence with the provisioned network
@@ -1354,13 +1382,13 @@ documented byte/int values.
 
 | Boundary | Return and failure meaning |
 |---|---|
-| Public point admission from compressed bytes | Return identical 33-byte compressed encoding only after finite curve validation. Invalid input is malformed input; unexpected parse/serialization failure is provider failure. No point/GMP object escapes. |
-| Scalar addition to a compressed public point | Validate the raw compressed key through the same admission contract and require exactly 32 big-endian bytes in `0..n-1`. Return a validated compressed result or distinguish provider-confirmed infinity. C3 will decide its representation. Zero is identity. Invalid arguments fail; no modular reduction or vendor `false` as infinity. |
-| Extended public key admission with explicit network and policy | Apply the ordered checked-decode/structure/version/point/intent stages. Return an immutable complete node: four version bytes, integer depth, four fingerprint bytes, integer historical child number, 32 chain-code bytes and 33 admitted point bytes. Historical hardened child numbers are allowed. |
-| Public derivation from a complete parent node and an exact relative path | Return the complete final node for the exact path. Throw owned `INVALID_CHILD` for an invalid edge or another documented failure; do not expose a partially successful node. No advancing variant or nullable child result. |
+| `PublicPointOperations::admit(mixed $compressed): string` | Return identical 33-byte compressed encoding only after finite curve validation. Invalid input is malformed input; unexpected parse/serialization failure is provider failure. No point/GMP object escapes. |
+| `PublicPointOperations::addScalar(mixed $compressed, mixed $tweak): ?string` | Validate the raw compressed key through the same admission contract and require exactly 32 big-endian bytes in `0..n-1`. Return a validated compressed result or distinguish provider-confirmed infinity. The sketch uses `null` for infinity. C3 owns that representation choice. Zero is identity. Invalid arguments fail; no modular reduction or vendor `false` as infinity. |
+| `ExtendedPublicKeyAdmission::admit(mixed $text, mixed $network, mixed $policy): ExtendedPublicNode` | Apply the ordered checked-decode/structure/version/point/intent stages. Return an immutable complete node: four version bytes, integer depth, four fingerprint bytes, integer historical child number, 32 chain-code bytes and 33 admitted point bytes. Historical hardened child numbers are allowed. |
+| `CkdPublicDerivation::derive(ExtendedPublicNode $parent, mixed $relativePath): ExtendedPublicNode` | Return the complete final node for the exact path. Throw owned `INVALID_CHILD` for an invalid edge or another documented failure; do not expose a partially successful node. No advancing variant or nullable child result. |
 | PHP hashes/HMAC and `Hash160` composition | Binary outputs of 32/20/64 bytes for SHA-256/RIPEMD-160/HMAC-SHA512; HASH160 is SHA-256 then RIPEMD-160. HMAC key and message have distinct positions. Missing facility is environment failure; unexpected result is provider failure. No silent hex conversion. |
-| Checked Base58 decoding from text and encoding from payload bytes | For this slice, decode admits 1–160 text bytes and returns nonempty checksum-free bytes including all version bytes; encode admits 1–78 binary payload bytes and returns complete checked text. Empty input/payload is malformed input, never a failure sentinel. The selected library owns checksum/alphabet machinery; extended-key structure remains in admission. |
-| SegWit v0 encoding from HRP and program bytes | Admit the selected lowercase HRP and exactly 20 binary bytes; return lowercase v0 Bech32 text. No decoder call in generation and no public SegWit decoding contract in this slice. |
+| `Base58Check::decode(mixed $text): string` / `encode(mixed $payload): string` | For this slice, decode admits 1–160 text bytes and returns nonempty checksum-free bytes including all version bytes; encode admits 1–78 binary payload bytes and returns complete checked text. Empty input/payload is malformed input, never a failure sentinel. The selected library owns checksum/alphabet machinery; extended-key structure remains in admission. |
+| `SegwitV0KeyHashEncoder::encode(mixed $hrp, mixed $program): string` | Admit the selected lowercase HRP and exactly 20 binary bytes; return lowercase v0 Bech32 text. No decoder call in generation and no public SegWit decoding contract in this slice. |
 
 For point/codec direct composition, input shape failures are owned exceptions;
 provider outputs violating the same shape are provider failures, not caller
