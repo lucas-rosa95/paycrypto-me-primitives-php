@@ -67,6 +67,25 @@ foreach (['identical' => 'sha', 'conflicting' => 'wrong'] as $label => $earlier)
     check("typed-unpack-loses-$label-repeat", static fn () => typedSource(new StepOutput(...$map)) === $expected);
 }
 
+// Dynamic producers can present the same fragments separately or merge them first.
+function fromArgumentMap(array $map): \Generator
+{
+    yield from $map;
+}
+foreach (['identical' => 'sha', 'conflicting' => 'wrong'] as $label => $earlier) {
+    $first = ['step' => $earlier];
+    $second = ['step' => 'sha', 'port' => 'digest'];
+    nativeFailure("separate-unpacks-reject-$label-repeat", \Error::class,
+        static fn () => new StepOutput(...$first, ...$second));
+    $merged = array_merge($first, $second);
+    check("generator-after-merge-loses-$label-repeat", static fn () =>
+        typedSource(new StepOutput(...fromArgumentMap($merged))) === $expected);
+}
+check('separate-disjoint-unpacks-admit', static fn () =>
+    typedSource(new StepOutput(...['port' => 'digest'], ...['step' => 'sha'])) === $expected);
+check('generator-from-clean-map-admits', static fn () =>
+    typedSource(new StepOutput(...fromArgumentMap(['step' => 'sha', 'port' => 'digest']))) === $expected);
+
 rejects('entries-reject-unknown', 'unknown-field', static fn () => outputFromEntries([...$entries, ['typo', 'x']]));
 rejects('xml-rejects-unknown-at-schema', 'unknown-field', static fn () => outputFromXmlFixture('<output step="sha" port="digest" typo="x"/>'));
 rejects('entries-reject-missing', 'missing-field', static fn () => outputFromEntries([['step', 'sha']]));

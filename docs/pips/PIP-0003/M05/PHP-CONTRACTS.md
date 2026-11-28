@@ -517,9 +517,18 @@ the eight existing structural cases, including unaffected sibling controls.
 | Original JSON text containing field-entry arrays | Decoding preserves both entries for the existing validator. Ordinary object decoding of a JSON string with repeated member names loses one before validation. | The original authored artifact and its field representation both matter. A serialized copy of an overwritten PHP map cannot restore history. |
 | Original XML fixture `<output step="sha" port="digest"/>` | The native XML parser rejects repeated attributes. The field validator then checks unknown and missing attributes. A well-formed reference to an absent step still fails later resolution. | Natural named fields are possible if parsing precedes map construction. This reference-only control uses DOM/libxml and a deliberately restricted fixture; whole-flow readability, parser diagnostics, deployment and loader qualification remain open. |
 
-**Evidence.** In Podman on PHP 8.3.36 and 8.4.27, 122 earlier and 60 additional
+**Dynamic arguments.** Two independent fragments can be unpacked in one
+call, `new StepOutput(...$first, ...$second)`. PHP rejects a repeated name
+across fragments, whether the values agree or conflict. Disjoint fragments
+succeed. Merging the same fragments first and yielding from that map instead
+produces the same valid reference as a clean map: the earlier assignment was
+lost in the merge. Separate unpacking only covers collisions still visible in
+the fragments supplied to the call. These six controls exercise construction;
+the scope of accepted source paths still requires joint agreement.
+
+**Evidence.** In Podman on PHP 8.3.36 and 8.4.27, 122 earlier and 66 additional
 controls passed per runtime with matching reports apart from the PHP version.
-Of the 60, 40 are plan comparisons (five reference variants × eight cases).
+Of the 66, 40 are plan comparisons (five reference variants × eight cases).
 Reproduce with `php docs/pips/PIP-0003/M05/probe-field-occurrences.php`.
 These are structural controls with a shared fixture catalogue. They do not test
 performance or qualify an authoring language, provider or production API.

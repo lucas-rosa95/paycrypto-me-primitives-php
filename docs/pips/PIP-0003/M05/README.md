@@ -58,7 +58,7 @@ qualification. The [joint checkpoint](PHP-CONTRACTS.md#c2-joint-checkpoint--two-
 retains associative and named typed references as two finalists; the original
 positional records leave the competition. Contracts define port signatures and authors declare each connection explicitly.
 For step parameters, omission and an empty list both supply zero bindings.
-Nested binding targets use explicit occurrence paths. Missing bindings use logical diagnostic locations. Duplicate-binding diagnostics identify the responsible declaration, root and path. The [fixed-field counter-proof](PHP-CONTRACTS.md#fixed-field-occurrences-at-admission) reproduced 60 additional controls on PHP 8.3/8.4. Next, identify the authoritative input boundary for duplicate detection. No winner
+Nested binding targets use explicit occurrence paths. Missing bindings use logical diagnostic locations. Duplicate-binding diagnostics identify the responsible declaration, root and path. The [fixed-field counter-proof](PHP-CONTRACTS.md#fixed-field-occurrences-at-admission) reproduced 66 additional controls on PHP 8.3/8.4. Next, identify the authoritative input boundary for duplicate detection. No winner
 or obligation to deliver two public APIs is selected.
 
 The [fitness evidence](PHP-CONTRACTS.md#exploratory-reuse-fitness-challenges--outside-pip-0003-delivery)
