@@ -680,6 +680,15 @@ leave `digest` unbound and admission fails before execution. The same binding
 rule applies to step inputs, step parameters and composition exports. Admission
 checks what the author delivered without guessing whether omission was intended.
 
+**Composition export order (joint decision).** In both finalists, reordering
+complete `outputs` entries preserves the composition. Each entry names its
+destination port and its source. Writing the entries in contract order can
+ease side-by-side review and is optional. In the `pair` fixture, moving
+`second ← right.result` above `first ← left.result` preserves both bindings.
+The [authoring probe](probe-authoring.php) checks equality of the resolved views
+after this reversal. The decision concerns authored exports. Step sequence
+retains its execution meaning. Internal storage and presentation order remain open.
+
 **Misspelled field names.** If an author supplies `prot` in place of `port`,
 rejecting the unknown field suffices. The associative adapter checks field
 names and PHP rejects unknown named arguments in direct constructor calls.
