@@ -648,6 +648,13 @@ network is known. Every required binding needs an explicit source. An explicit
 short or explicit spelling while giving the admitted step the same bindings.
 The rule applies specifically to the step's parameter-binding collection.
 
+**Misspelled field names.** If an author supplies `prot` in place of `port`,
+rejecting the unknown field suffices. The associative adapter checks field
+names and PHP rejects unknown named arguments in direct constructor calls.
+The author corrects the declaration. This case requires no spelling suggestion
+or additional diagnostic machinery and gives neither finalist an advantage.
+Missing or duplicate occurrence bindings retain the location requirements below.
+
 **Nested binding targets (joint decision, 2026-11-26).** Each binding identifies
 its target by the full path of local step identifiers from the selected root.
 In the `pair` fixture, `left → end` and `right → end` refer to distinct
