@@ -298,8 +298,8 @@ provisioning and provider/runtime selection also await joint review. Describe in
 admission can inspect its original type and reject values outside the declared
 domain. The entry-point, provisioning and lower-capability signatures below
 illustrate this proposal. Each stage still has a specific semantic contract.
-Whether an authoring constructor needs to inspect the original scalar and
-which signature to use there remain open in C2. `?string` in the proposed point boundary has
+C2 requires any official authoring constructor for a textual step identifier to
+reject an integer argument in both caller modes. Its signature remains open. `?string` in the proposed point boundary has
 one documented infinity meaning; its final representation remains C3 work.
 
 ### Preliminary source schema and immutable form — C2/C5
@@ -549,8 +549,17 @@ Primitives must reject repeated unique fields visible on receipt before its
 own processing can erase them. An auditor can inspect the admitted connection;
 the value alone cannot establish the author's earlier writes.
 
-**Next comparison.** Examine where each finalist first receives a field value,
-including construction from a weak PHP caller. The typed fixture accepts an integer for a text field through weak scalar coercion. Whether to require rejection at construction and which authoring forms can deliver that guarantee remain C2 questions. Source ownership and lifecycle
+**Textual step identifier at construction (joint decision, 2026-11-28).**
+If Primitives offers a constructor as an official authoring form, passing
+`step: 123` must fail at the call in both strict and weak PHP callers. If the
+author explicitly casts the value to a string before the call, admission
+validates the supplied text under the usual identifier and connection rules.
+
+The [named-reference probe](probe-named-references.php) rejects the integer in
+a strict call but constructs a reference to step `'123'` in a weak call. By
+then the original type is lost. Compare how each finalist can enforce the
+agreed behavior. The PHP signature, mechanism and error form remain open.
+Source ownership and lifecycle
 belong to C5 and concrete setup belongs to C6. The authoring syntax and the
 immutable resolved layout remain open.
 
