@@ -1,11 +1,11 @@
 # M05 — Composition decisions and PHP contract proposals
 
-Current record, 2026-10-28. C1: [Issue #41](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/41)
+Current record, 2026-11-28. C1: [Issue #41](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/41)
 and [PR #44](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/44),
 merged at [`ee542e9`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/ee542e905b1b83f662356091bb2b4e59254186f5).
 Current C2 coordination: [Issue #45](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45),
 with its own work branch and PR linked there.
-**C1 is agreed and merged; C2 is the current discussion, still undecided.
+**C1 is agreed and merged; C2 has agreed authoring constraints and two finalists under review.
 M05 contracts are not frozen and no production schema validator, executor
 or public address capability is qualified.**
 
@@ -25,7 +25,7 @@ codec is implemented by this proposal.
 | [Agreed composition direction](#agreed-composition-direction) and current policy relationships | Joint C1 architecture, including independent complete policy flows, direct local bindings, resource scope, responsibility and audit criteria. |
 | [Choice table](#preliminary-choices-for-joint-discussion) | C2 is the current separately tracked discussion: readable authoring, duplicate detection, scoped references and immutable representation. C3–C6 retain their stated open choices. |
 | [Source example](#preliminary-source-schema-and-immutable-form--c2c5), PHP signatures, provisioning and failure representation | Executor proposals for joint review. Examples and names are not accepted APIs or instructions to implement unchanged. |
-| [C2 authoring laboratory](#c2-authoring-laboratory--exploratory-findings) | Three source candidates and separate scoped-binding experiments, authorized for investigation. Bounded structural evidence; no candidate or API is jointly selected. |
+| [C2 authoring laboratory](#c2-authoring-laboratory--exploratory-findings) | Initial experiments led to two active finalists, associative records and named typed references. Explicit occurrence paths and the in-memory input are agreed. Final syntax and admitted representation remain open. |
 | [Fitness evidence](#exploratory-reuse-fitness-challenges--outside-pip-0003-delivery) | Bounded symbolic checks and contract analysis. They support C1's direction; they do not qualify actual future Taproot/CashAddr admission, providers or execution. |
 | [Downstream acceptance](#contract-review-and-downstream-acceptance) | Requirements for M06/M07 implementation and later assembled verification, not passed production tests. |
 
@@ -64,7 +64,7 @@ source grammar, semantic checker, capability boundary or execution mechanism.
   their declared local `encode` step. A separate named slot added no guarantee
   in that comparison. Other justified binding points may occur at the beginning,
   middle or end and at nested scopes; fixed names, depth or a universal HASH160
-  junction must not become executor rules. Nested occurrence identity remains C2.
+  junction must not become executor rules. C2 specifies full occurrence paths from the selected root for nested binding targets.
 - **Complete outcomes:** for admitted inputs, definitions and functioning bound
   capabilities, the operation is deterministic and returns a stable, complete
   immutable result or a documented owned failure. A throw aborts this invocation
@@ -272,8 +272,7 @@ handler may turn failure into `null`, a default address, a partial result or
 another execution attempt. The caller handles the public exception. No
 failure-path schema fields enable fallback, skip, retry or index advancement.
 
-The documented point capability's `null` for confirmed infinity is a specific
-internal outcome, not a continuation value. CKDpub immediately translates it
+Confirmed infinity is a specific internal outcome. One C3 proposal represents it with `null`. CKDpub immediately translates it
 to `INVALID_CHILD` and terminates; it never reaches an address-construction
 stage. Zero tweak remains a valid input with complete child metadata updates.
 
@@ -288,23 +287,21 @@ source schema, public API or implementation handoff.
 | Choice | Status and proposed direction | Decision still required |
 |---|---|---|
 | C1 — Execution model | **Agreed.** Independent data-declared flows, compatible resources, direct local binding, ordered semantic connections, setup cycle rejection, complete outcomes, failure abort and audit support. | None exclusively in C1. Future contradictions must reopen the affected decision with evidence. |
-| C2 — Authoring and representation | **Partially agreed.** Referenced contracts define signatures. Authors explicitly connect source and destination ports. Explicit occurrence paths identify nested binding targets. The [authoring laboratory](#c2-authoring-laboratory--exploratory-findings) compares pair lists, fixed source records and a restricted builder; scoped-binding candidates are tested separately. | Human readability, duplicate/unknown-field detection across construction paths, omission rules for other collections, path spelling and private immutable resolved records. |
+| C2 — Authoring and representation | **Partially agreed.** Referenced contracts define signatures. Authors explicitly connect source and destination ports. Explicit occurrence paths identify nested binding targets. Both [finalists](#c2-joint-checkpoint--two-authoring-finalists) receive the declaration in memory and reject visible duplicate unique fields. | Human readability, duplicate/unknown-field detection across construction paths, omission rules for other collections, path spelling and private immutable resolved records. |
 | C3 — Semantic compatibility | Required semantic contracts, lineage and parameter roles are agreed; a bounded owned catalogue/checker is proposed. | Minimum useful value types, relation-checking mechanism, whole definition versus narrow parameter bundles, and explicit versus nullable infinity outcome. No blanket nullable ban. |
 | C4 — Composition granularity | Single complete responsibility and the three terminal splits are agreed. Admission/CKDpub units and shared/receiving decompositions remain proposed. | Justify remaining units against real adapters, and choose inspectable raw-prelude/body packaging. Neither each instruction nor a whole hidden address routine is the default unit. |
-| C5 — Ownership and extension | Proposed closed internal catalogue, explicit provider assembly and consumer network/account provisioning. | Final ownership/extension surface and source lifecycle, including who controls the original artifact if C2 needs pre-materialization duplicate checking. See the [fixed-field counter-proof](#fixed-field-occurrences-at-admission). No arbitrary public loader is approved. |
+| C5 — Ownership and extension | Proposed closed internal catalogue, explicit provider assembly and consumer network/account provisioning. | Final ownership/extension surface and source lifecycle, including who supplies and versions declarations delivered to the agreed in-memory input. See the [fixed-field counter-proof](#fixed-field-occurrences-at-admission). No arbitrary public loader is approved. |
 | C6 — Setup and runtime | Ordered selected-route execution and abort are agreed. Eager resolution plus a fresh synchronous invocation frame/interpreter is proposed. | Assembly/execution/auditor mechanism, feasibility and unexpected owned-code failure classification. Generated PHP, compilation or caching need benefit/equivalence review; no optimization technique is categorically banned. |
 
 Exact signatures, failure classes/reasons/previous-chain representation,
-provisioning and provider/runtime selection also await joint review. Raw public
-`mixed` is proposed to preserve original types before admission; it is not an
-unbounded internal stage contract. `?string` in the proposed point boundary has
+provisioning and provider/runtime selection also await joint review. Describe inputs by their specific domains. The earlier raw `mixed` parameter sketches are withdrawn across entry points, provisioning and lower capabilities. Research fixtures exercise PHP behavior only. Scalar coercion at PHP call boundaries remains a qualification question. `?string` in the proposed point boundary has
 one documented infinity meaning; its final representation remains C3 work.
 
 ### Preliminary source schema and immutable form — C2/C5
 
 The proposed C2/C5 form must preserve the agreed independent-flow, ordering
 and semantic-connection constraints.
-The following earlier **internal** source candidate repeats port signatures. The [joint checkpoint](#c2-joint-checkpoint--two-authoring-finalists) supersedes that part of the candidate. `Record` means a PHP list
+The following earlier **internal** source candidate repeats port signatures. The [joint checkpoint](#c2-joint-checkpoint--two-authoring-finalists) supersedes its repeated signatures and permits omission of a step's empty parameter bindings. The grammar below documents the earlier experiment. `Record` means a PHP list
 of exact `[field, value]` pairs; every listed field is required exactly once,
 including empty lists where applicable. Unknown or duplicate fields fail.
 Identifiers are nonempty ASCII strings matching `[a-z][A-Za-z0-9-]*`, scoped to
@@ -362,9 +359,7 @@ ripe.digest -> composition.digest
 ```
 
 This is a view of the agreed output-to-input relationships, not a source syntax.
-The following complete **source-shape example** is one preliminary C2 candidate,
-not the definition of C1 or an executable implementation. Its verbosity is an
-open design concern; it may be refactored or replaced during joint review:
+The following historical **source-shape example** illustrates why the pair compared more concise forms. The current finalists are recorded at the joint checkpoint.
 
 ```php
 [
@@ -481,7 +476,7 @@ controls demonstrating limitations, not 122 independent correctness proofs.
 | Property | Associative records | Named typed records |
 |---|---|---|
 | Reference readability | `kind`, `step` and `port` are explicit data fields. | `StepOutput(step: ..., port: ...)` states the variant and fields. |
-| Unknown/missing fields | The schema adapter rejects them. | Direct calls fail with native PHP errors; domain normalization remains open. |
+| Unknown/missing fields | The schema adapter rejects them when presented at admission. | Direct calls fail with native PHP errors; domain normalization remains open. |
 | Repeated fixed field | PHP overwrites before validation; the control demonstrates the loss. | Repeated direct named arguments fail, but unpacking an already overwritten map cannot recover the loss. |
 | Repeated flow/step/binding | Ordered lists preserve occurrences for rejection. | Ordered lists preserve occurrences for rejection. |
 | Scalar input | Adapter checks the original value without scalar coercion. | Strict calls reject wrong scalar types; a weak caller can coerce before admission. |
@@ -550,7 +545,7 @@ own processing can erase them. An auditor can inspect the admitted connection;
 the value alone cannot establish the author's earlier writes.
 
 **Next comparison.** Examine where each finalist first receives a field value,
-including construction from a weak PHP caller. Source ownership and lifecycle
+including construction from a weak PHP caller. The typed fixture accepts an integer for a text field through weak scalar coercion. Whether to require rejection at construction and how a domain-specific input can deliver that guarantee remain C2 questions. Source ownership and lifecycle
 belong to C5 and concrete setup belongs to C6. The authoring syntax and the
 immutable resolved layout remain open.
 
@@ -578,8 +573,7 @@ conflicting identities within one scope and fields/bindings required to be
 unique, not reuse of a resource. A sequence such as
 `AlgA → hashA → encodeA → algB → hashB → encodeA` is permitted when each
 occurrence has its own identity and compatible connections. Repeated resource
-use is neither deduplicated nor, by itself, a cycle. Fixed-field overwrites
-before admission remain a separate unresolved source-boundary concern.
+use is neither deduplicated nor, by itself, a cycle. The [official input decision](#fixed-field-occurrences-at-admission) assigns author-side overwrites before delivery to the author and requires rejection of duplicates present on receipt.
 
 **Joint decision (2026-11-26).** For both finalists, the referenced contract defines
 the names and semantic contracts of its input, parameter and output ports once.
@@ -652,12 +646,10 @@ are exposed without being settled here.
 The following tables specify the other declarations at port level. They are
 readable expansions of the grammar, **not additional approved PHP APIs**.
 `$name` denotes an input, `@name` a parameter and `step.port` an earlier output;
-`derive.node.publicKey` abbreviates the permitted `field` reference. Every
-unlisted parameter/target list is explicitly empty when encoded. Each table row
+`derive.node.publicKey` abbreviates the permitted `field` reference. An unlisted parameter or target list in these tables represents zero bindings. A step may omit its empty parameter list. Omission rules for other collections remain open. Each table row
 is one step in execution order.
 
-Ports name semantic connections, not new overloads of the PHP signatures
-below. For example, dispatch to `ExtendedPublicKeyAdmission::admit` extracts
+Ports name semantic connections. The proposed mappings below illustrate how admitted values reach capabilities. For example, dispatch to `ExtendedPublicKeyAdmission::admit` extracts
 the admitted request's original key text, definition and policy into its three
 arguments. A fixed owned invocation mapping performs this projection; source
 data cannot name a PHP class/method or invoke an arbitrary function. Similar
@@ -1100,43 +1092,23 @@ diagrams describe their original draft and were not modified by this increment.
 
 ## Entry points and results
 
-Proposed entry-point signatures; namespace placement remains open under the
-capability responsibilities above (`Bitcoin\Address` was the initial sketch):
+The generic operation accepts serialized public key text, an exact relative path,
+a validated network and an explicit policy, and returns a complete public
+address result. Receiving accepts separate account and index integers, a
+validated network and an explicit policy, and returns the receiving result.
+The table below describes their domains. The earlier sketches named the operations
+`DerivePublicAddress::derive` and `DeriveReceivingAddress::derive`. Their PHP
+signatures remain open. The proposed failure surface is `Failure\PrimitivesException`.
 
-```php
-final class DerivePublicAddress
-{
-    public function derive(
-        #[\SensitiveParameter] mixed $extendedPublicKey,
-        #[\SensitiveParameter] mixed $relativePath,
-        mixed $network,
-        mixed $policy,
-    ): PublicAddressResult;
-}
-
-final class DeriveReceivingAddress
-{
-    public function derive(
-        #[\SensitiveParameter] mixed $account,
-        #[\SensitiveParameter] mixed $index,
-        mixed $network,
-        mixed $policy,
-    ): ReceivingAddressResult;
-}
-```
-
-These are signature sketches, not loadable class declarations. The methods
-accept the values described below and return a complete result or throw
-`Failure\PrimitivesException`. They do not return an error object, `false`,
+The operations do not return an error object, `false`,
 `null`, a partial address or a partial path. All arguments are required;
 receiving has no branch/path argument. PHP call-syntax errors such as missing
 arguments or an unknown named argument occur before method entry; they are
 not provider failures or successfully admitted requests.
 
-`mixed` deliberately preserves the original value at raw admission. An `int`
+A PHP admission design must account for caller-side coercion. An `int`
 parameter can coerce a weak caller's numeric string, boolean or float before
-the method can reject it. PHPDoc will describe the accepted value shapes for
-tools; runtime checks establish them. Do not accept `Stringable`, iterators,
+the method can reject it. Qualification must show where original values can be checked and how malformed requests fail. Do not accept `Stringable`, iterators,
 path strings, automatic case conversion or defaults as alternate input forms.
 
 | Argument | Accepted representation and meaning |
@@ -1180,7 +1152,7 @@ array or JSON object that has already overwritten duplicate keys cannot prove
 their absence. The loader accepts data already in memory and performs no file,
 network, database or application-container lookup.
 
-Proposed `NetworkDefinitions::fromEntries(mixed $entries): NetworkDefinitions`
+The proposed network definition factory
 takes a list of definition rows, each a list of exact two-element field/value
 pairs. A mainnet row is:
 
@@ -1221,16 +1193,14 @@ same testnet parameters and unchanged algorithms. Such fixture wiring does
 not add Signet to the shipped public catalogue. A profile with changed
 behavior cannot enter merely by adding constants to the data catalogue.
 
-`NetworkDefinitions::get(mixed $identifier): NetworkDefinition` accepts an
+The proposed network lookup accepts an
 exact string identifier and returns its immutable view; wrong type is
 malformed input and an absent identifier is unsupported intent. The initial
 standard assembly provisions both mainnet and testnet definitions explicitly.
 `testnet` means the shared address-parameter profile; it does not distinguish
 testnet3, testnet4 or Signet consensus rules.
 
-Proposed `AccountPublicKeySource::fromEntries(mixed $entries,
-NetworkDefinitions $definitions, ExtendedPublicKeyAdmission $admission):
-AccountPublicKeySource` takes a list of mapping rows. Each row contains
+The proposed account source factory takes a list of mapping rows, the validated network definitions and the key-admission capability. Each row contains
 exactly one of each field below, again as field/value pairs:
 
 ```php
@@ -1258,8 +1228,7 @@ coerced. Retain the original serialized key so receiving calls the actual
 generic operation with that key, including its usual admission boundary.
 Do not substitute a prevalidated-node fast path with different failure rules.
 
-`AccountPublicKeySource::keyFor(mixed $network, mixed $policy,
-mixed $account): string` checks the same network/policy/account shape rules
+The proposed account lookup checks the same network/policy/account shape rules
 and returns the one exact key. Missing tuple throws `MISSING_ACCOUNT_MAPPING`; it never returns
 `null`, guesses another key or selects by matching encoding parameters alone.
 Lookup verifies semantic definition equivalence with the provisioned network
@@ -1290,7 +1259,7 @@ Propose a single final owned `Failure\PrimitivesException` extending
 `\RuntimeException`, with `public readonly FailureReason $reason` and
 `FailureReason: string` as the stable machine-readable category. The exception
 constructor accepts only the reason, uses that fixed reason text as its
-message, code zero and no previous exception. No public constructor argument
+message, code zero and no previous exception. A reason-only exception by itself cannot deliver the agreed logical locations for missing or duplicate occurrence bindings. C2 still needs a way to convey those identifiers while preserving diagnostic containment. No public constructor argument
 accepts vendor messages, input context or `Throwable`. The enum avoids a
 class for every failure while preserving meaningful caller handling.
 
@@ -1385,13 +1354,13 @@ documented byte/int values.
 
 | Boundary | Return and failure meaning |
 |---|---|
-| `PublicPointOperations::admit(mixed $compressed): string` | Return identical 33-byte compressed encoding only after finite curve validation. Invalid input is malformed input; unexpected parse/serialization failure is provider failure. No point/GMP object escapes. |
-| `PublicPointOperations::addScalar(mixed $compressed, mixed $tweak): ?string` | Validate the raw compressed key through the same admission contract and require exactly 32 big-endian bytes in `0..n-1`. Return a validated compressed result, or `null` only for provider-confirmed infinity. Zero is identity. Invalid arguments fail; no modular reduction or vendor `false` as infinity. |
-| `ExtendedPublicKeyAdmission::admit(mixed $text, mixed $network, mixed $policy): ExtendedPublicNode` | Apply the ordered checked-decode/structure/version/point/intent stages. Return an immutable complete node: four version bytes, integer depth, four fingerprint bytes, integer historical child number, 32 chain-code bytes and 33 admitted point bytes. Historical hardened child numbers are allowed. |
-| `CkdPublicDerivation::derive(ExtendedPublicNode $parent, mixed $relativePath): ExtendedPublicNode` | Return the complete final node for the exact path. Throw owned `INVALID_CHILD` for an invalid edge or another documented failure; do not expose a partially successful node. No advancing variant or nullable child result. |
+| Public point admission from compressed bytes | Return identical 33-byte compressed encoding only after finite curve validation. Invalid input is malformed input; unexpected parse/serialization failure is provider failure. No point/GMP object escapes. |
+| Scalar addition to a compressed public point | Validate the raw compressed key through the same admission contract and require exactly 32 big-endian bytes in `0..n-1`. Return a validated compressed result or distinguish provider-confirmed infinity. C3 will decide its representation. Zero is identity. Invalid arguments fail; no modular reduction or vendor `false` as infinity. |
+| Extended public key admission with explicit network and policy | Apply the ordered checked-decode/structure/version/point/intent stages. Return an immutable complete node: four version bytes, integer depth, four fingerprint bytes, integer historical child number, 32 chain-code bytes and 33 admitted point bytes. Historical hardened child numbers are allowed. |
+| Public derivation from a complete parent node and an exact relative path | Return the complete final node for the exact path. Throw owned `INVALID_CHILD` for an invalid edge or another documented failure; do not expose a partially successful node. No advancing variant or nullable child result. |
 | PHP hashes/HMAC and `Hash160` composition | Binary outputs of 32/20/64 bytes for SHA-256/RIPEMD-160/HMAC-SHA512; HASH160 is SHA-256 then RIPEMD-160. HMAC key and message have distinct positions. Missing facility is environment failure; unexpected result is provider failure. No silent hex conversion. |
-| `Base58Check::decode(mixed $text): string` / `encode(mixed $payload): string` | For this slice, decode admits 1–160 text bytes and returns nonempty checksum-free bytes including all version bytes; encode admits 1–78 binary payload bytes and returns complete checked text. Empty input/payload is malformed input, never a failure sentinel. The selected library owns checksum/alphabet machinery; extended-key structure remains in admission. |
-| `SegwitV0KeyHashEncoder::encode(mixed $hrp, mixed $program): string` | Admit the selected lowercase HRP and exactly 20 binary bytes; return lowercase v0 Bech32 text. No decoder call in generation and no public SegWit decoding contract in this slice. |
+| Checked Base58 decoding from text and encoding from payload bytes | For this slice, decode admits 1–160 text bytes and returns nonempty checksum-free bytes including all version bytes; encode admits 1–78 binary payload bytes and returns complete checked text. Empty input/payload is malformed input, never a failure sentinel. The selected library owns checksum/alphabet machinery; extended-key structure remains in admission. |
+| SegWit v0 encoding from HRP and program bytes | Admit the selected lowercase HRP and exactly 20 binary bytes; return lowercase v0 Bech32 text. No decoder call in generation and no public SegWit decoding contract in this slice. |
 
 For point/codec direct composition, input shape failures are owned exceptions;
 provider outputs violating the same shape are provider failures, not caller
@@ -1402,8 +1371,7 @@ weak PHP scalar coercion to establish byte/index admission.
 CKDpub owns message layout, HMAC split, scalar-range admission, no-advance
 behavior and metadata. A zero left half still changes chain code/depth/child
 number/fingerprint. Parent fingerprint uses the immediate parent's HASH160.
-An invalid left half does not become a reusable tweak value. The point
-capability's `null` infinity is immediately converted into `INVALID_CHILD`;
+An invalid left half does not become a reusable tweak value. Confirmed infinity causes immediate `INVALID_CHILD` regardless of the C3 outcome representation;
 no public address method returns it. Fixed-width conversions use PHP facilities.
 
 P2PKH and P2SH-P2WPKH reuse key HASH160, diverging at their actual payload
@@ -1450,7 +1418,7 @@ php -d error_reporting=E_ALL -d display_errors=stderr \
 - At M06, challenge declaration admission with cycles, unknown capabilities,
   duplicate bindings, missing ports and same-width semantic substitutions.
   Reject reordered admission, incorrect parameter roles and failure-path
-  overrides before execution. Confirm mainnet/testnet reuse one declaration.
+  overrides before execution. Confirm that equivalent mainnet/testnet variants of each initial policy reuse its parameterized declaration.
 - At M06/M07, inject a failure at each executable stage and record calls:
   no later stage, unselected policy, alternate provider or replacement result
   may occur. Preserve the original owned reason and diagnostic containment;
