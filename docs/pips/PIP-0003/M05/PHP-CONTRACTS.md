@@ -290,7 +290,7 @@ source schema, public API or implementation handoff.
 | C2 — Authoring and representation | **Partially agreed.** Referenced contracts define signatures. Authors explicitly connect source and destination ports. Explicit occurrence paths identify nested binding targets. Both [finalists](#c2-joint-checkpoint--two-authoring-finalists) receive the declaration in memory and reject visible duplicate unique fields. | Human readability, duplicate/unknown-field detection across construction paths, omission rules for other collections, path spelling and private immutable resolved records. |
 | C3 — Semantic compatibility | Required semantic contracts, lineage and parameter roles are agreed; a bounded owned catalogue/checker is proposed. | Minimum useful value types, relation-checking mechanism, whole definition versus narrow parameter bundles, and explicit versus nullable infinity outcome. No blanket nullable ban. |
 | C4 — Composition granularity | Single complete responsibility and the three terminal splits are agreed. Admission/CKDpub units and shared/receiving decompositions remain proposed. | Justify remaining units against real adapters, and choose inspectable raw-prelude/body packaging. Neither each instruction nor a whole hidden address routine is the default unit. |
-| C5 — Ownership and extension | Proposed closed internal catalogue, explicit provider assembly and consumer network/account provisioning. | Final ownership/extension surface and source lifecycle, including who supplies and versions declarations delivered to the agreed in-memory input. See the [fixed-field counter-proof](#fixed-field-occurrences-at-admission). No arbitrary public loader is approved. |
+| C5 — Ownership and extension | Proposed closed internal catalogue, explicit provider assembly and consumer network/account provisioning. | Final ownership/extension surface and source lifecycle, including who supplies and versions declarations delivered to the agreed in-memory input. Revisit [recovery of the admitted declaration](#c5-open-question--recovery-of-the-admitted-declaration) when C5 begins. See the [fixed-field counter-proof](#fixed-field-occurrences-at-admission). No arbitrary public loader is approved. |
 | C6 — Setup and runtime | Ordered selected-route execution and abort are agreed. Eager resolution plus a fresh synchronous invocation frame/interpreter is proposed. | Assembly/execution/auditor mechanism, feasibility and unexpected owned-code failure classification. Generated PHP, compilation or caching need benefit/equivalence review; no optimization technique is categorically banned. |
 
 Exact signatures, failure classes/reasons/previous-chain representation,
@@ -301,6 +301,22 @@ illustrate this proposal. Each stage still has a specific semantic contract.
 C2 requires any official authoring constructor for a textual step identifier to
 reject an integer argument in both caller modes. Its signature remains open. `?string` in the proposed point boundary has
 one documented infinity meaning; its final representation remains C3 work.
+
+#### C5 open question — recovery of the admitted declaration
+
+**When a declaration is built dynamically and its author has discarded the draft,
+where can an independent auditor obtain the declaration actually admitted?**
+
+C2 agrees that an auditor with the corresponding declaration can replay the
+structural check. In the [C2 probe](probe-source-retention.php), changing one
+referenced composition from `finish` to `finish-copy` leaves the expanded
+view identical. That view alone cannot tell the auditor which source to replay.
+
+During C5, compare a recoverable, versioned source with a declaration assembled
+only in memory. Identify who can supply each admitted declaration and how the
+auditor can establish that it corresponds to the assembly under review.
+Ownership, recovery and retention remain open, including whether any extra
+copy is needed. C6 owns inspection of the selected implementations.
 
 ### Preliminary source schema and immutable form — C2/C5
 
@@ -707,9 +723,7 @@ preallocated, one detached copy added 49,680 live PHP heap bytes, eight copies
 added 397,440, and one copy shared across eight slots added 49,680 on both
 PHP 8.3.36 and 8.4.27. This measures extra array storage with immutable strings
 available for reuse. It excludes source retrieval, execution, peak memory and
-audit tooling. C2 has not selected any retention strategy. C5 owns the question
-of how an auditor can obtain the declaration used, including dynamically built
-inputs. C6 owns inspection of the step-to-implementation mapping.
+audit tooling. C2 has not selected any retention strategy. The [C5 recovery question](#c5-open-question--recovery-of-the-admitted-declaration) records the agreed replay premise and the open source-lifecycle decision. C6 owns inspection of the step-to-implementation mapping.
 
 **Remaining joint work** for both finalists:
 
