@@ -573,6 +573,16 @@ competition by consensus: its positional references require memorizing field
 roles while retaining object construction. Earlier fixtures remain historical
 comparison evidence, not additional active finalists.
 
+**Selection criterion for the textual step identifier.** A candidate form must
+reject an integer supplied for `step` at its official input. For an authoring
+constructor this means rejection during the call in either caller mode. A later
+failure to resolve step `'123'` cannot satisfy this criterion. In the associative
+fixture, `namedSource()` passes the original `step` to the existing `textField()`
+check at admission. Its scalar negative control exercises a flow ID. The typed
+fixture directly exercises `step: 123` and accepts it from a weak caller, ruling
+out that constructor as written. A revised named-reference form remains eligible
+for comparison on the same inputs, including a valid text identifier.
+
 Both finalists require admission and connection resolution. Constructing a
 `Flow`, `Call` or `Link` does not execute a capability or prove the composition
 valid. A static factory may change authoring syntax but does not, by itself,
