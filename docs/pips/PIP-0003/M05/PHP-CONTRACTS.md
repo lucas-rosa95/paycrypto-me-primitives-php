@@ -695,6 +695,22 @@ binding sets share a root. Positions of the two entries are optional. Reporting
 both would require retaining or recovering the earlier position. The agreement
 requires no secondary execution trace.
 
+**Source retention and independent inspection (exploratory).** The
+[source retention probe](probe-source-retention.php) redirects only the right
+occurrence in `pair` from `finish` to an identical declaration named
+`finish-copy`. Both declarations produce the same expanded nodes and exports.
+Replaying either supplied declaration checks its resolved behavior. The view
+alone cannot identify which declaration was supplied.
+
+With the nine associative declarations already in memory and destination slots
+preallocated, one detached copy added 49,680 live PHP heap bytes, eight copies
+added 397,440, and one copy shared across eight slots added 49,680 on both
+PHP 8.3.36 and 8.4.27. This measures extra array storage with immutable strings
+available for reuse. It excludes source retrieval, execution, peak memory and
+audit tooling. C2 has not selected any retention strategy. C5 owns the question
+of how an auditor can obtain the declaration used, including dynamically built
+inputs. C6 owns inspection of the step-to-implementation mapping.
+
 **Remaining joint work** for both finalists:
 
 1. Declaration content: evaluate omission for other collections separately.
