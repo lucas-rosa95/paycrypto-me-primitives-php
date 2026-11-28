@@ -599,6 +599,13 @@ described above. Carry the associative candidate forward and use the checked
 named reference as its counter-proof on the remaining authoring questions.
 The final source form remains open.
 
+**Human readability observation.** In a side-by-side review of the HASH160
+fixtures, Lucas found the associative spelling of `sha.digest` → `ripe.bytes`
+easier to read. In the associative fixture, the destination port and its source
+record appear on consecutive lines under the receiving step. The named fixture
+expresses the same endpoints through nested `Link` and `StepOutput` calls on
+one line. This observation applies to this connection as formatted.
+
 Both finalists require admission and connection resolution. Constructing a
 `Flow`, `Call` or `Link` does not execute a capability or prove the composition
 valid. A static factory may change authoring syntax but does not, by itself,
