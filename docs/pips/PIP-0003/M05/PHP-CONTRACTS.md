@@ -589,9 +589,15 @@ same `textField()` check and stores the result in a readonly string property.
 It adds no caller syntax or retained state. The constructor parameter loses
 its native string annotation. The original constructor accepts the integer
 only in the weak call. PHP 8.3.36 and 8.4.27 each passed the 122 prerequisite
-checks and all 12 comparison controls. The question for joint review is
-whether to retain the checked variant for the remaining comparisons. This
-fixture varies only `step` and checks reference construction and shape.
+checks and all 12 comparison controls. This fixture varies only `step` and checks
+reference construction and shape.
+
+**Joint assessment.** Associative records lead on this criterion because their
+existing admission already enforces it. Rejection is a requirement. The
+original constructor fails it, while the checked variant meets it at the cost
+described above. Carry the associative candidate forward and use the checked
+named reference as its counter-proof on the remaining authoring questions.
+The final source form remains open.
 
 Both finalists require admission and connection resolution. Constructing a
 `Flow`, `Call` or `Link` does not execute a capability or prove the composition
