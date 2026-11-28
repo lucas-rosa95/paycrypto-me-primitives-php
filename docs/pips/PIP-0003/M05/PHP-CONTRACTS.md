@@ -606,6 +606,12 @@ record appear on consecutive lines under the receiving step. The named fixture
 expresses the same endpoints through nested `Link` and `StepOutput` calls on
 one line. This observation applies to this connection as formatted.
 
+In the projected connection to `keyhash.bytes`, the binding's `source` is a
+field reference selecting `publicKey`. Its own `source` is an output reference
+to `derive.node`. Both are reference records with distinct kinds and roles.
+Lucas found the repeated name awkward but accepted the readability cost for
+this projection. The comparison covers a single advertised field.
+
 Both finalists require admission and connection resolution. Constructing a
 `Flow`, `Call` or `Link` does not execute a capability or prove the composition
 valid. A static factory may change authoring syntax but does not, by itself,
