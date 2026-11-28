@@ -306,7 +306,7 @@ one documented infinity meaning; its final representation remains C3 work.
 
 The proposed C2/C5 form must preserve the agreed independent-flow, ordering
 and semantic-connection constraints.
-The following earlier **internal** source candidate repeats port signatures. The [joint checkpoint](#c2-joint-checkpoint--two-authoring-finalists) supersedes its repeated signatures and permits omission of a step's empty parameter bindings. The grammar below documents the earlier experiment. `Record` means a PHP list
+The following earlier **internal** source candidate repeats port signatures. The [joint checkpoint](#c2-joint-checkpoint--two-authoring-finalists) supersedes its repeated signatures and permits omission of a step's empty input and parameter bindings. The grammar below documents the earlier experiment. `Record` means a PHP list
 of exact `[field, value]` pairs; every listed field is required exactly once,
 including empty lists where applicable. Unknown or duplicate fields fail.
 Identifiers are nonempty ASCII strings matching `[a-z][A-Za-z0-9-]*`, scoped to
@@ -435,7 +435,7 @@ agree across forms. No request or capability implementation is executed.
 | Pair-list verbosity | Complete fixtures occupy 211 lines / 8,676 bytes for pairs, 148 / 6,089 for records, and 113 / 4,764 for builders. | These figures reflect this formatting and exclude adapter/catalogue/builder machinery. They measure neither readability nor runtime performance; no winner follows. |
 | Fixed fields versus entry collections | Fixed-record direct calls reject unknown/repeated named arguments; ordered collections retain repeated flow, step and binding identifiers for rejection. A builder that appends also retains duplicates. | Final construction surface, owned failure normalization and author-location diagnostics. An associative map or indexed builder may already have discarded a duplicate. Named unpacking of such a map cannot restore it; native parameter typing also coerces scalars from a weak caller. |
 | Repeated contract metadata and naming | Catalogue signatures remove repeated port/type annotations while preserving these structural results. Pair-source annotations that contradict the catalogue fail. | Contract ownership and versioning remain open in C5. The joint checkpoint settles signature authorship. Existing step and port names remain in every candidate; implicit handles, reduced naming and final semantic types are not evaluated. Resolving a known contract does not certify HASH160 semantics. |
-| Explicit emptiness | Pair fixtures spell 21 empty arrays; typed fixtures spell none. Constructors establish empty entry collections, but the common routine still rejects omitted required inputs/network bindings and extra parameters. | The joint checkpoint accepts this convenience for step parameters. Other collection fields remain open. It supplies no required parameter value, successful result or failure fallback. |
+| Explicit emptiness | Pair fixtures spell 21 empty arrays; typed fixtures spell none. Constructors establish empty entry collections, but the common routine still rejects omitted required inputs/network bindings and extra parameters. | The joint checkpoint accepts this convenience for step inputs and parameters. Other collection fields remain open. It supplies no required parameter value, successful result or failure fallback. |
 | Nested binding identity | Flat occurrence paths and contextual binding trees resolve equally. Siblings cannot borrow bindings; duplicates, missing and unused targets fail. Inserting a wrapper requires updating both forms; old contextual bindings also fail. | Explicit paths were selected at the joint checkpoint. Source ownership and concrete PHP spelling remain open. Contextual grouping does not remove structural coupling, and paths are not globally unique bare step names. |
 | Validated immutability | Scalar snapshots detach caller aliases; changing exported arrays or reusing a builder does not change an admitted plan. Mutable leaves and ordinary direct/serialized construction bypasses are rejected. | Final record layout and complete admission coverage. A readonly-array negative control still changes through an external alias. No protection against hostile in-process reflection is claimed. |
 
@@ -648,6 +648,14 @@ network is known. Every required binding needs an explicit source. An explicit
 short or explicit spelling while giving the admitted step the same bindings.
 The rule applies specifically to the step's parameter-binding collection.
 
+**Step input bindings (joint decision).** In both finalists, omitting a step's
+`inputs` and supplying `inputs: []` each provide zero input bindings. Either
+spelling satisfies input binding requirements when the target requires none.
+If the target requires an input, admission rejects both spellings. For example,
+`sha.bytes` needs an explicit source even when the enclosing composition has
+an input named `bytes`. An explicit `null` is invalid. This rule concerns step
+inputs only. Composition signatures and export bindings have separate roles.
+
 **Misspelled field names.** If an author supplies `prot` in place of `port`,
 rejecting the unknown field suffices. The associative adapter checks field
 names and PHP rejects unknown named arguments in direct constructor calls.
@@ -706,7 +714,7 @@ are exposed without being settled here.
 The following tables specify the other declarations at port level. They are
 readable expansions of the grammar, **not additional approved PHP APIs**.
 `$name` denotes an input, `@name` a parameter and `step.port` an earlier output;
-`derive.node.publicKey` abbreviates the permitted `field` reference. An unlisted parameter or target list in these tables represents zero bindings. A step may omit its empty parameter list. Omission rules for other collections remain open. Each table row
+`derive.node.publicKey` abbreviates the permitted `field` reference. An unlisted parameter or target list in these tables represents zero bindings. A step may omit its empty input or parameter binding list. Omission rules for other collections remain open. Each table row
 is one step in execution order.
 
 Ports name semantic connections. The proposed mappings below illustrate how admitted values reach capabilities. For example, dispatch to `ExtendedPublicKeyAdmission::admit` extracts

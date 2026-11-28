@@ -57,7 +57,7 @@ on PHP 8.3.36/8.4.27. These are structural experiments, not semantic or producti
 qualification. The [joint checkpoint](PHP-CONTRACTS.md#c2-joint-checkpoint--two-authoring-finalists)
 retains associative and named typed references as two finalists; the original
 positional records leave the competition. Contracts define port signatures and authors declare each connection explicitly.
-For step parameters, omission and an empty list both supply zero bindings.
+For both step inputs and step parameters, omission and an empty list both supply zero bindings.
 Nested binding targets use explicit occurrence paths. Missing bindings use logical diagnostic locations. Duplicate-binding diagnostics identify the responsible declaration, root and path. The [fixed-field counter-proof](PHP-CONTRACTS.md#fixed-field-occurrences-at-admission) reproduced 66 additional controls on PHP 8.3/8.4. Responsibility at admission is agreed. Both finalists take the declaration supplied in memory. An official authoring constructor must reject an integer supplied for a textual step identifier in either caller mode. A checked constructor and the associative adapter both satisfy the step criterion in the [12-control comparison](probe-step-identifier.php). Human review favored the associative spelling of the HASH160 connection. Associative records lead on the step criterion and the checked named reference remains the counter-proof. No winner
 or obligation to deliver two public APIs is selected.
 

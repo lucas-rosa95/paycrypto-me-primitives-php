@@ -58,7 +58,7 @@ provider or public address API is selected or implemented.
 against declaration content, references, admission and admitted-representation
 guarantees, including duplicate observability and scalar preservation, using the [authoring laboratory](M05/PHP-CONTRACTS.md#c2-authoring-laboratory--exploratory-findings)
 and the [choice table](M05/PHP-CONTRACTS.md#preliminary-choices-for-joint-discussion).
-For step parameters, omission and an empty list both supply zero bindings.
+For both step inputs and step parameters, omission and an empty list both supply zero bindings.
 Nested binding targets use explicit occurrence paths. Missing-binding diagnostics identify the reason, root, occurrence and binding declaration.
 Duplicate-binding diagnostics identify the responsible declaration, root and path. The [field-occurrence experiment](M05/PHP-CONTRACTS.md#fixed-field-occurrences-at-admission) adds 66 controls per runtime. The author owns the content delivered to the official input. Primitives owns admission and correct execution from that boundary. Both finalists take the declaration supplied in memory. An official authoring constructor must reject an integer step identifier in either caller mode. The step probe compares both finalists and a checked constructor in 12 controls per runtime. Associative records lead on this criterion. Human review also favored their spelling of the HASH160 connection from SHA-256 to RIPEMD-160. Continue with the checked named reference as the counter-proof. Raw PHP admission signatures remain proposals. Construction-path guarantees, concrete path spelling
 and final immutable representation remain joint decisions.
