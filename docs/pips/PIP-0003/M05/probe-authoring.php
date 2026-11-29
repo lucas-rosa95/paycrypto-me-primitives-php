@@ -362,6 +362,31 @@ function flattenContext(array $entries, array $parent = []): array
     return $flat;
 }
 
+function resolvePlan(array $flows, string $root, array $targets, string $network): array
+{
+    demand(isset($flows[$root]) && isset(contracts()[$flows[$root]['contract']]), 'unknown-root');
+    $contract = contracts()[$flows[$root]['contract']];
+    $bindings = [];
+    foreach ($targets as $entry) {
+        $key = pathKey($entry['at']);
+        demand(!array_key_exists($key, $bindings), 'duplicate-occurrence-binding');
+        demand(is_string($entry['composition']), 'invalid-selected-composition');
+        $bindings[$key] = $entry['composition'];
+    }
+    $inputs = [];
+    foreach ($contract['inputs'] as $port => $_type) {
+        $inputs[$port] = ['input', $port];
+    }
+    $parameters = [];
+    foreach ($contract['parameters'] as $port => $_type) {
+        $parameters[$port] = ['parameter', $port, $network];
+    }
+    $used = $nodes = [];
+    $exports = expand($root, $flows, $bindings, $used, $nodes, [], $inputs, $parameters);
+    demand(count($used) === count($bindings), 'unused-occurrence-binding');
+    return ['nodes' => $nodes, 'outputs' => $exports];
+}
+
 final readonly class Snapshot
 {
     private function __construct(private array $plan) {}
@@ -371,27 +396,7 @@ final readonly class Snapshot
         // The normalized raw arrays are trusted products of these fixture adapters;
         // this is NOT a complete arbitrary-input parser or production admission API.
         $flows = indexedFlows(scalarSnapshot($source));
-        demand(isset($flows[$root]) && isset(contracts()[$flows[$root]['contract']]), 'unknown-root');
-        $contract = contracts()[$flows[$root]['contract']];
-        $bindings = [];
-        foreach ($targets as $entry) {
-            $key = pathKey($entry['at']);
-            demand(!array_key_exists($key, $bindings), 'duplicate-occurrence-binding');
-            demand(is_string($entry['composition']), 'invalid-selected-composition');
-            $bindings[$key] = $entry['composition'];
-        }
-        $inputs = [];
-        foreach ($contract['inputs'] as $port => $_type) {
-            $inputs[$port] = ['input', $port];
-        }
-        $parameters = [];
-        foreach ($contract['parameters'] as $port => $_type) {
-            $parameters[$port] = ['parameter', $port, $network];
-        }
-        $used = $nodes = [];
-        $exports = expand($root, $flows, $bindings, $used, $nodes, [], $inputs, $parameters);
-        demand(count($used) === count($bindings), 'unused-occurrence-binding');
-        return new self(['nodes' => $nodes, 'outputs' => $exports]);
+        return new self(resolvePlan($flows, $root, $targets, $network));
     }
 
     public function view(): array { return $this->plan; }

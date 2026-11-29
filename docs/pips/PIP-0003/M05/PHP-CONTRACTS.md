@@ -757,6 +757,32 @@ caller references during admission serve a different purpose. The
 [C5 recovery question](#c5-open-question--recovery-of-the-admitted-declaration)
 tracks how to obtain the matching source after admission. C6 owns inspection of the step-to-implementation mapping.
 
+**Temporary copy versus integrated admission (exploratory).** Run
+`php docs/pips/PIP-0003/M05/probe-integrated-admission.php` to compare the
+existing snapshot with a variant that checks every normalized declaration's
+leaves while indexing it. The index temporarily shares source arrays. The
+common resolver builds the returned nodes and exports from resolved values.
+Both PHP 8.3.36 and 8.4.27 passed 122 prerequisite and 25 comparison controls.
+Both finalists produced equal views across eight cases each. Mutating caller
+aliases to a step identifier, capability target and input reference after
+admission preserved the integrated view. Both strategies rejected a mutable
+leaf in the selected flow and in an unused sibling. Removing the leaf check
+allowed the unused sibling's invalid value through.
+
+For the same nine normalized declarations already in memory, selecting
+`hash160` used 60,216 extra peak PHP heap bytes in the snapshot path and
+12,528 in the integrated path on each runtime. This includes indexing and
+resolution, excludes authoring adapters and measures neither time nor process
+memory. The variant still visits all normalized leaves.
+
+Failure precedence differed: an early duplicate flow identifier and a later
+invalid leaf yielded `non-data-leaf` in the snapshot and `duplicate-flow` in
+the integrated variant. Both rejected before returning a plan. C2 still needs
+to determine which observable diagnostics constrain candidate strategies.
+This comparison exercises normalized fixtures with scalar leaves and a common
+resolver. Production admission, arbitrary PHP graphs and final storage remain
+open. [Reproducible comparison](probe-integrated-admission.php).
+
 **Remaining joint work** for both finalists:
 
 1. Declaration content: evaluate omission for other collections separately.
