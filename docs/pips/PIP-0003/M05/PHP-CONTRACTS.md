@@ -825,13 +825,24 @@ author’s data cannot alter the plan. This strategy dispenses with a temporary
 copy of the complete source. Admission may copy individual values or
 structures when needed to detach them. The final record layout remains open.
 
-**Binding entry spelling (open C2 question).** When deciding how to author
-`sha.digest` → `ripe.bytes`, compare explicit `port` and `source` fields with
-a list of individual entries keyed by destination port. Use two entries for
-the same destination as the counterexample. A single PHP map for the entire
-collection can overwrite an entry before admission. Check which duplicates
-reach admission in each form and how clearly the reader can identify both
-endpoints. Revisit this before selecting the binding entry spelling.
+**Binding entry spelling (joint decision).** Step inputs, step parameters and
+composition exports use a list of single-entry maps. In each entry the key
+names the destination port and the value identifies the source. For example,
+the input binding in `ripe` reads:
+
+```php
+'inputs' => [
+    ['bytes' => ['kind' => 'output', 'step' => 'sha', 'port' => 'digest']],
+],
+```
+
+Here `bytes` names the destination on `ripe`; the inner `port` identifies the
+output on `sha`. Keeping one entry per binding preserves repeated destinations
+for rejection. Contract port names start with an ASCII letter. This keeps a
+valid destination name textual when PHP receives it as an array key. A zero
+index can be a port's value, but `'0'` cannot name the port. Initial-case
+conventions and the grammar after the first character remain open. The
+earlier lowercase-first identifier regex is historical.
 
 The [binding entry probe](probe-binding-entry.php) normalized all 37 fixture
 bindings identically on PHP 8.3.36 and 8.4.27. Both outer lists retained
@@ -839,8 +850,7 @@ repeated destinations with identical or different sources for rejection by
 the existing binding check. A flat map retained only the last value. For the
 text port `'0'`, the explicit field preserves the string at the adapter,
 whereas PHP converts the singleton map key to an integer before admission.
-This tests representability, not contract acceptance of numeric port names.
-The final port identifier grammar and binding spelling remain open.
+The latter control illustrates why the first-character rule matters.
 
 **Laboratory optimization for validated bindings.** After `links()` verifies
 port membership, uniqueness, reference shape and complete coverage, its map

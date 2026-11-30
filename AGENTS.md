@@ -38,6 +38,13 @@ measure the affected operation when performance would change the decision.
 State the limits of probe results. Recommend closing the point when further
 experiments would not distinguish the choices.
 
+When reviewing a declaration, ask what distinction each label makes visible
+or which error its presence helps detect. If the surrounding structure already
+expresses that role, try the shorter form on a real connection and a failing
+case. Check what the host language delivers for names allowed by the contract.
+In a binding list, a destination key can express the role of a port label;
+the outer list still serves a purpose because it preserves repeated entries.
+
 If a material question is deferred, leave it in the owning document with the
 concrete case, the decision it affects, and when to revisit it. On resumption
 or before closing that decision, check the entry and record its disposition.

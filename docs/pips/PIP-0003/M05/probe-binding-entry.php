@@ -13,6 +13,7 @@ function keyedLinks(mixed $entries): array
     return array_map(static function ($entry): array {
         demand(is_array($entry) && count($entry) === 1, 'one-port-required');
         $port = textField(array_key_first($entry));
+        demand(preg_match('/^[A-Za-z]/', $port) === 1, 'invalid-port-initial');
         return ['port' => $port, 'source' => namedSource($entry[$port])];
     }, $entries);
 }
@@ -48,4 +49,7 @@ foreach ([[], ['a' => $sha, 'b' => $sha]] as $invalid) {
 // A text value and a PHP array key have different representable domains.
 demand(namedLinks([['port' => '0', 'source' => $sha]])[0]['port'] === '0', 'text-port');
 rejects('integer-key', 'non-text-field', static fn () => keyedLinks([['0' => $sha]]));
+foreach (['0port', '_bytes', 'éclair'] as $invalidPort) {
+    rejects('invalid-port-initial', 'invalid-port-initial', static fn () => keyedLinks([[$invalidPort => $sha]]));
+}
 echo PHP_VERSION, ": ", $count, " fixture bindings and all controls passed\n";
