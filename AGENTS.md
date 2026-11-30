@@ -22,28 +22,22 @@ trade-offs together and revise positions when the evidence warrants it.
 Disagreement serves the shared engineering objective and must have a technical
 or governance basis.
 
-Challenge your own proposal before relying on the human to spot a better
-alternative. Trace one concrete case through the current code or probe. State
-what guarantee the case demonstrates, what information the implementation
-already has, and which choices are still optional. For example, a target
-category must be explicit when a name has two meanings. That evidence alone
-leaves open whether the category is written as a field value or a field key.
+Challenge your own proposal. Trace a representative case through the current
+implementation or process. Explain what happens today, what information is
+available at the point of decision, and which conclusions the evidence supports.
+Identify a plausible alternative and what finding would change your recommendation.
 
-When a plausible alternative changes readability, cost or failure behavior,
-compare it on the same case. Identify who does the extra work, when it runs,
-and which existing checks or data it can reuse. Follow a failing input through
-the boundary too: if a map overwrites a duplicate before validation, a later
-check cannot diagnose it. Describe suspected bottlenecks as hypotheses and
-measure the affected operation when performance would change the decision.
-State the limits of probe results. Recommend closing the point when further
-experiments would not distinguish the choices.
+When simplifying a design, explain what each part helps someone understand,
+do or verify. Compare the alternatives on the same ordinary case and on a
+case that could expose a meaningful difference. Check whether someone using
+the simpler form can still make the required distinctions and recognize a
+failure. Consider what existing work can be reused and who bears any new
+cost, how often and at what stage.
 
-When reviewing a declaration, ask what distinction each label makes visible
-or which error its presence helps detect. If the surrounding structure already
-expresses that role, try the shorter form on a real connection and a failing
-case. Check what the host language delivers for names allowed by the contract.
-In a binding list, a destination key can express the role of a port label;
-the outer list still serves a purpose because it preserves repeated entries.
+Treat a suspected bottleneck as a hypothesis. When performance matters to
+the choice, measure the affected operation and assess its contribution to
+the overall task. State the limits of the evidence. Recommend a decision
+once further investigation is unlikely to change the trade-off.
 
 If a material question is deferred, leave it in the owning document with the
 concrete case, the decision it affects, and when to revisit it. On resumption
