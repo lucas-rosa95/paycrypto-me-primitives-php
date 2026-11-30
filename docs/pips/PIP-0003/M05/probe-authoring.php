@@ -211,14 +211,20 @@ function scalarSnapshot(mixed $value): mixed
     return $value;
 }
 
+function indexFlow(array &$flows, array $flow): void
+{
+    $id = $flow['id'];
+    demand(is_string($id) && $id !== '', 'invalid-id');
+    demand(!isset($flows[$id]), 'duplicate-flow');
+    $flows[$id] = $flow;
+}
+
 function indexedFlows(array $source): array
 {
     demand(array_is_list($source), 'flows-not-list');
     $flows = [];
     foreach ($source as $flow) {
-        demand(is_string($flow['id']) && $flow['id'] !== '', 'invalid-id');
-        demand(!isset($flows[$flow['id']]), 'duplicate-flow');
-        $flows[$flow['id']] = $flow;
+        indexFlow($flows, $flow);
     }
     return $flows;
 }

@@ -26,9 +26,7 @@ function integratedPlan(array $source, string $root, array $targets, string $net
     $flows = [];
     foreach ($source as $flow) {
         checkLeaves($flow);
-        demand(is_string($flow['id']) && $flow['id'] !== '', 'invalid-id');
-        demand(!isset($flows[$flow['id']]), 'duplicate-flow');
-        $flows[$flow['id']] = $flow;
+        indexFlow($flows, $flow);
     }
     return resolvePlan($flows, $root, $targets, $network);
 }

@@ -771,7 +771,9 @@ allowed the unused sibling's invalid value through.
 
 For the same nine normalized declarations already in memory, selecting
 `hash160` used 60,216 extra peak PHP heap bytes in the snapshot path and
-12,528 in the integrated path on each runtime. This includes indexing and
+12,528 in the original integrated probe on each runtime. After both variants
+reused the same per-declaration index insertion, the peaks were 60,216 and
+12,560 bytes respectively. This includes indexing and
 resolution, excludes authoring adapters and measures neither time nor process
 memory. The variant still visits all normalized leaves.
 
@@ -787,7 +789,17 @@ predictable sequence of checks. The same inputs and check sequence produce
 the same first failure. Detection aborts the invocation immediately. For the
 two independent faults above, either check sequence is admissible, with no
 required priority between the faults. Contractually ordered checks retain
-their prescribed sequence. The construction strategy remains open.
+their prescribed sequence.
+
+**Integrated construction (joint decision).** Validate the normalized source
+values while indexing the declarations. Use that index to resolve connections
+and construct the plan from owned data. After admission, changes to the
+author’s data cannot alter the plan. This strategy dispenses with a temporary
+copy of the complete source. Admission may copy individual values or
+structures when needed to detach them. The final record layout remains open.
+
+The next joint decision is the authoring form. Associative records are the
+candidate for approval and checked named references remain the counter-proof.
 
 **Remaining joint work** for both finalists:
 
