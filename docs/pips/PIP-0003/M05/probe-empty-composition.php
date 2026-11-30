@@ -68,6 +68,8 @@ rejects('limited-false-hash', 'steps-not-nonempty-list', static fn () => $run($h
 check('broad-false-hash', static fn () =>
     $run($hash, 'hash160', [], $any) === ['nodes' => [], 'outputs' => ['digest' => ['input', 'bytes']]]);
 $draft = $associative[0];
+$draft['steps'] = [];
+rejects('empty-steps-at-source-admission', 'steps-not-nonempty-list', static fn () => fromAssociative([$draft]));
 unset($draft['steps']);
 rejects('omission-distinct-from-empty', 'missing-map-field', static fn () => fromAssociative([$draft]));
 echo PHP_VERSION, ': ', count($checks) - $before, " zero-step controls passed\n";

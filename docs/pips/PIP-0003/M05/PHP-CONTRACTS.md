@@ -911,7 +911,13 @@ revision `99d6cda` gave 22.545 / 21.859 and 22.742 / 22.677 respectively
 (original / adopted). End-to-end admission and production throughput remain
 unmeasured. This internal change applies to either authoring spelling.
 
-**Empty step list (exploratory fitness, C2 decision open).** The
+**Step list (joint decision).** Every composition in the initial scope explicitly
+declares an ordered, nonempty `steps` list. The associative adapter rejects
+omission and an empty list at admission. Reopen this rule if a concrete contract
+requires assembly to select between valid connections and direct wiring in
+the caller would lose that independent choice.
+
+**Zero-step compositions (fitness only).** The
 [zero-step probe](probe-empty-composition.php) varies only the test catalogue's
 empty-list gate. The existing catalogue requires at least one step. A synthetic
 contract may return either of two already-admitted addresses in the same
@@ -927,11 +933,11 @@ A blanket relaxation allows a false HASH160 declaration to export its input as
 the digest. A selective fixture gate rejects that empty declaration; adding
 real but unused hash steps already defeats a step-count check as a semantic
 test. The test-only switch illustrates the distinction and is not a proposed
-catalogue field. PHP 8.3.36 and 8.4.27 each passed 14 comparison controls.
+catalogue field. PHP 8.3.36 and 8.4.27 each passed 15 controls, including rejection of empty steps at source admission.
 No current delivery contract has demonstrated a need for an independently
 selectable wiring-only declaration.
 
-If C2 admits this case, define which export origins are allowed (a direct
+If a future requirement reopens this case, define which export origins are allowed (a direct
 input, a parameter or a field projection have different meanings). The C3
 dependency is proof that the selected origin fulfils the promised role and
 lineage, including any mandatory transformation. C6 would need to serve a

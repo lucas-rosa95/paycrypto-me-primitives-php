@@ -64,6 +64,7 @@ function fromAssociative(mixed $value): array
         $catalogue = contracts();
         demand(isset($catalogue[$contract]), 'unknown-contract');
         demand(is_array($flow['steps']) && array_is_list($flow['steps']), 'step-list-required');
+        demand($flow['steps'] !== [], 'steps-not-nonempty-list');
         $steps = array_map(static function ($entry): array {
             $step = mapFields($entry, ['id', 'kind', 'target'], ['inputs', 'parameters']);
             return [
