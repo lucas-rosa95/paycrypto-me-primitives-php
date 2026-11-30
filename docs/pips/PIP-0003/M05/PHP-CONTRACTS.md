@@ -777,11 +777,17 @@ memory. The variant still visits all normalized leaves.
 
 Failure precedence differed: an early duplicate flow identifier and a later
 invalid leaf yielded `non-data-leaf` in the snapshot and `duplicate-flow` in
-the integrated variant. Both rejected before returning a plan. C2 still needs
-to determine which observable diagnostics constrain candidate strategies.
+the integrated variant. Both rejected before returning a plan.
 This comparison exercises normalized fixtures with scalar leaves and a common
 resolver. Production admission, arbitrary PHP graphs and final storage remain
 open. [Reproducible comparison](probe-integrated-admission.php).
+
+**First detected structural failure (joint decision).** Admission follows a
+predictable sequence of checks. The same inputs and check sequence produce
+the same first failure. Detection aborts the invocation immediately. For the
+two independent faults above, either check sequence is admissible, with no
+required priority between the faults. Contractually ordered checks retain
+their prescribed sequence. The construction strategy remains open.
 
 **Remaining joint work** for both finalists:
 
