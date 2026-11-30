@@ -5,7 +5,7 @@ and [PR #44](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/44
 merged at [`ee542e9`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/ee542e905b1b83f662356091bb2b4e59254186f5).
 Current C2 coordination: [Issue #45](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45),
 with its own work branch and PR linked there.
-**C1 is agreed and merged; C2 has agreed authoring constraints and two finalists under review.
+**C1 is agreed and merged; C2 has agreed authoring constraints and associative records selected for authoring.
 M05 contracts are not frozen and no production schema validator, executor
 or public address capability is qualified.**
 
@@ -25,12 +25,11 @@ codec is implemented by this proposal.
 | [Agreed composition direction](#agreed-composition-direction) and current policy relationships | Joint C1 architecture, including independent complete policy flows, direct local bindings, resource scope, responsibility and audit criteria. |
 | [Choice table](#preliminary-choices-for-joint-discussion) | C2 is the current separately tracked discussion: readable authoring, duplicate detection, scoped references and immutable representation. C3–C6 retain their stated open choices. |
 | [Source example](#preliminary-source-schema-and-immutable-form--c2c5), PHP signatures, provisioning and failure representation | Executor proposals for joint review. Examples and names are not accepted APIs or instructions to implement unchanged. |
-| [C2 authoring laboratory](#c2-authoring-laboratory--exploratory-findings) | Initial experiments led to two active finalists, associative records and named typed references. Explicit occurrence paths and the in-memory input are agreed. Final syntax and admitted representation remain open. |
+| [C2 authoring laboratory](#c2-authoring-laboratory--exploratory-findings) | C2 selected associative records. Named typed references remain historical comparison evidence. Explicit occurrence paths and the in-memory input are agreed. Final syntax and admitted representation remain open. |
 | [Fitness evidence](#exploratory-reuse-fitness-challenges--outside-pip-0003-delivery) | Bounded symbolic checks and contract analysis. They support C1's direction; they do not qualify actual future Taproot/CashAddr admission, providers or execution. |
 | [Downstream acceptance](#contract-review-and-downstream-acceptance) | Requirements for M06/M07 implementation and later assembled verification, not passed production tests. |
 
-Continue from the [two-finalist checkpoint](#c2-joint-checkpoint--two-authoring-finalists) and review the [fixed-field counter-proof](#fixed-field-occurrences-at-admission). The discussion must choose an authoring form
-that preserves agreed semantics without unnecessary verbosity.
+Continue from the [two-finalist checkpoint](#c2-joint-checkpoint--two-authoring-finalists) and review the [fixed-field counter-proof](#fixed-field-occurrences-at-admission). Continue with the selected associative form and the remaining admission and representation questions.
 Document accepted, revised or deferred choices explicitly. A documentation merge,
 a probe passing or permission to draft does not approve an open design choice.
 
@@ -287,7 +286,7 @@ source schema, public API or implementation handoff.
 | Choice | Status and proposed direction | Decision still required |
 |---|---|---|
 | C1 — Execution model | **Agreed.** Independent data-declared flows, compatible resources, direct local binding, ordered semantic connections, setup cycle rejection, complete outcomes, failure abort and audit support. | None exclusively in C1. Future contradictions must reopen the affected decision with evidence. |
-| C2 — Authoring and representation | **Partially agreed.** Referenced contracts define signatures. Authors explicitly connect source and destination ports. Authors specify each nested binding target as an ordered PHP list of local step identifiers from the selected root. Both [finalists](#c2-joint-checkpoint--two-authoring-finalists) receive the declaration in memory and reject visible duplicate unique fields. | Human readability, duplicate/unknown-field detection across construction paths, omission rules for other collections and private immutable resolved records. |
+| C2 — Authoring and representation | **Partially agreed.** Referenced contracts define signatures. Authors explicitly connect source and destination ports. Authors specify each nested binding target as an ordered PHP list of local step identifiers from the selected root. The [selected associative form](#c2-joint-checkpoint--two-authoring-finalists) receives the declaration in memory and rejects visible duplicate unique fields. | Human readability, duplicate/unknown-field detection across construction paths, omission rules for other collections and private immutable resolved records. |
 | C3 — Semantic compatibility | Required semantic contracts, lineage and parameter roles are agreed; a bounded owned catalogue/checker is proposed. | Minimum useful value types, relation-checking mechanism, whole definition versus narrow parameter bundles, and explicit versus nullable infinity outcome. No blanket nullable ban. |
 | C4 — Composition granularity | Single complete responsibility and the three terminal splits are agreed. Admission/CKDpub units and shared/receiving decompositions remain proposed. | Justify remaining units against real adapters, and choose inspectable raw-prelude/body packaging. Neither each instruction nor a whole hidden address routine is the default unit. |
 | C5 — Ownership and extension | Proposed closed internal catalogue, explicit provider assembly and consumer network/account provisioning. | Final ownership/extension surface and source lifecycle, including who supplies and versions declarations delivered to the agreed in-memory input. Revisit [recovery of the admitted declaration](#c5-open-question--recovery-of-the-admitted-declaration) when C5 begins. See the [fixed-field counter-proof](#fixed-field-occurrences-at-admission). No arbitrary public loader is approved. |
@@ -380,7 +379,7 @@ ripe.digest -> composition.digest
 ```
 
 This is a view of the agreed output-to-input relationships, not a source syntax.
-The following historical **source-shape example** illustrates why the pair compared more concise forms. The current finalists are recorded at the joint checkpoint.
+The following historical **source-shape example** illustrates why the pair compared more concise forms. The authoring selection is recorded at the joint checkpoint.
 
 ```php
 [
@@ -581,8 +580,16 @@ immutable resolved layout remain open.
 
 #### C2 joint checkpoint — two authoring finalists
 
-**Agreed investigation direction; final representation remains open.** The
-human–agent pair retains [associative records](authoring-lab/associative.php)
+**Authoring selection (joint decision).** Continue C2 exclusively with PHP
+associative records for fixed fields and ordered lists for repeated entries.
+Human review favored the explicit connection between source and destination,
+and the adapter checks the original scalar type at admission. Checked named
+references remain comparison evidence. Reopen the choice jointly if a concrete
+impediment or new evidence warrants it. Field spellings, remaining admission
+details and the private immutable layout still require review.
+
+**Earlier investigation direction.** The
+human–agent pair initially retained [associative records](authoring-lab/associative.php)
 and [named typed references](authoring-lab/named-records.php) as the two active
 finalists. The original [records fixture](authoring-lab/records.php) leaves the
 competition by consensus: its positional references require memorizing field
@@ -611,9 +618,7 @@ reference construction and shape.
 **Joint assessment.** Associative records lead on this criterion because their
 existing admission already enforces it. Rejection is a requirement. The
 original constructor fails it, while the checked variant meets it at the cost
-described above. Carry the associative candidate forward and use the checked
-named reference as its counter-proof on the remaining authoring questions.
-The final source form remains open.
+described above. This comparison informed the subsequent authoring selection.
 
 **Human readability observation.** In a side-by-side review of the HASH160
 fixtures, Lucas found the associative spelling of `sha.digest` → `ripe.bytes`
@@ -631,9 +636,7 @@ this projection. The comparison covers a single advertised field.
 Both finalists require admission and connection resolution. Constructing a
 `Flow`, `Call` or `Link` does not execute a capability or prove the composition
 valid. A static factory may change authoring syntax but does not, by itself,
-change those guarantees. No winner, production syntax, dual public API or pair
-of execution engines is approved. Both may converge on one admitted internal
-representation; its concrete design remains open.
+change those guarantees. C2 selected associative authoring. The private admitted layout remains open.
 
 The engine should carry mechanical processing and validation so authors can
 express purpose and connections clearly. This does not permit hiding invariants
@@ -798,19 +801,14 @@ author’s data cannot alter the plan. This strategy dispenses with a temporary
 copy of the complete source. Admission may copy individual values or
 structures when needed to detach them. The final record layout remains open.
 
-The next joint decision is the authoring form. Associative records are the
-candidate for approval and checked named references remain the counter-proof.
-
-**Remaining joint work** for both finalists:
+**Remaining joint work** for the selected associative form:
 
 1. Declaration content: evaluate omission for other collections separately.
 2. References: inputs, parameters, outputs and projections.
 3. Admission: observable errors, detection stage and declaration location.
 4. Admitted representation: guarantees after validation and resolution.
 
-Keep equivalent examples in both forms. Add probes for concrete uncertainties
-or differing restrictions, rather than multiplying syntax variants without a
-question to answer. The existing structural evidence does not settle semantic
+Use the associative form for further examples and probes that address concrete uncertainties. The existing structural evidence does not settle semantic
 qualification or performance. Omission for other collections,
 source ownership and final immutable layout remain open; C3–C6 dependencies
 are exposed without being settled here.
