@@ -596,6 +596,17 @@ even when their values coincide, as in `hash160`. In the sibling fixture,
 `pair` identifies the composition and `two-results` identifies its contract.
 Admission rejects omission of either field.
 
+**Step target spelling (under joint review).** With associative authoring
+selected, compare fixed `kind` and `target` fields with a category key carrying
+the target (e.g. `'capability' => 'sha256'`). Both keep the local `id`.
+Lucas found the latter easier to read. The [step target probe](probe-step-target.php)
+normalizes all 20 fixture steps identically and rejects absent, multiple or
+unknown categories and null or integer targets on PHP 8.3.36 and 8.4.27.
+Its adapter checks three known keys and retains the one supplied during
+normalization. The existing resolver can consume the same records.
+This checks shape and rejection, without measuring execution time. The
+source spelling remains open.
+
 **Earlier investigation direction.** The
 human–agent pair initially retained [associative records](authoring-lab/associative.php)
 and [named typed references](authoring-lab/named-records.php) as the two active
