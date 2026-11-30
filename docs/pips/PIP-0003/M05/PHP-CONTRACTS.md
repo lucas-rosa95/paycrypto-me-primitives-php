@@ -588,6 +588,14 @@ references remain comparison evidence. Reopen the choice jointly if a concrete
 impediment or new evidence warrants it. Field spellings, remaining admission
 details and the private immutable layout still require review.
 
+**Composition identity and contract (joint decision).** Every associative
+composition declaration explicitly supplies both `id` and `contract`. The
+`id` identifies the composition. The `contract` references the signature
+that defines its input, parameter and output ports. Both fields are required
+even when their values coincide, as in `hash160`. In the sibling fixture,
+`pair` identifies the composition and `two-results` identifies its contract.
+Admission rejects omission of either field.
+
 **Earlier investigation direction.** The
 human–agent pair initially retained [associative records](authoring-lab/associative.php)
 and [named typed references](authoring-lab/named-records.php) as the two active
