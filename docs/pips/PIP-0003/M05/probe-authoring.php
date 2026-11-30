@@ -7,7 +7,18 @@ namespace M05C2Lab;
 // Three source forms enter one bounded structural admission/expansion routine.
 // Source-form and occurrence-scoping comparisons are independent experiments.
 
-final class Rejected extends \RuntimeException {}
+final class Rejected extends \RuntimeException
+{
+    public function __construct(public readonly string $reason, ?string $message = null)
+    {
+        parent::__construct($message ?? $reason);
+    }
+
+    public static function occurrence(string $reason, string $declaration, string $root, string $pathKey): self
+    {
+        return new self($reason, "$reason in declaration $declaration, root $root, occurrence $pathKey");
+    }
+}
 
 function demand(bool $condition, string $reason): void
 {
@@ -288,7 +299,7 @@ function pathKey(array $path): string
 
 function expand(
     string $id, array $flows, array $bindings, array &$used, array &$nodes,
-    array $at = [], array $inputs = [], array $parameters = [], array $stack = [],
+    string $declaration, array $at = [], array $inputs = [], array $parameters = [], array $stack = [],
     ?array $fixtureCatalogue = null,
 ): array {
     demand(isset($flows[$id]), 'unknown-composition');
@@ -312,7 +323,9 @@ function expand(
         demand(is_string($target), 'invalid-target');
         if ($kind === 'intent') {
             $key = pathKey($position);
-            demand(array_key_exists($key, $bindings), 'missing-occurrence-binding');
+            if (!array_key_exists($key, $bindings)) {
+                throw Rejected::occurrence('missing-occurrence-binding', $declaration, $stack[0], $key);
+            }
             demand(isset($catalogue[$target]), 'unknown-contract');
             $selected = $bindings[$key];
             demand(isset($flows[$selected]) && $flows[$selected]['contract'] === $target, 'selected-contract-mismatch');
@@ -342,7 +355,7 @@ function expand(
                 $outputs[$port] = ['output', $position, $port];
             }
         } else {
-            $outputs = expand($target, $flows, $bindings, $used, $nodes, $position, $boundInputs, $boundParameters, $stack, $fixtureCatalogue);
+            $outputs = expand($target, $flows, $bindings, $used, $nodes, $declaration, $position, $boundInputs, $boundParameters, $stack, $fixtureCatalogue);
         }
         $earlier[$local] = $outputs;
     }
@@ -374,7 +387,10 @@ function flattenContext(array $entries, array $parent = []): array
     return $flat;
 }
 
-function resolvePlan(array $flows, string $root, array $targets, string $network, ?array $fixtureCatalogue = null): array
+function resolvePlan(
+    array $flows, string $root, array $targets, string $network,
+    ?array $fixtureCatalogue = null, string $declaration = 'standalone',
+): array
 {
     $catalogue = $fixtureCatalogue ?? contracts();
     demand(isset($flows[$root]) && isset($catalogue[$flows[$root]['contract']]), 'unknown-root');
@@ -382,7 +398,9 @@ function resolvePlan(array $flows, string $root, array $targets, string $network
     $bindings = [];
     foreach ($targets as $entry) {
         $key = pathKey($entry['at']);
-        demand(!array_key_exists($key, $bindings), 'duplicate-occurrence-binding');
+        if (array_key_exists($key, $bindings)) {
+            throw Rejected::occurrence('duplicate-occurrence-binding', $declaration, $root, $key);
+        }
         demand(is_string($entry['composition']), 'invalid-selected-composition');
         $bindings[$key] = $entry['composition'];
     }
@@ -395,7 +413,7 @@ function resolvePlan(array $flows, string $root, array $targets, string $network
         $parameters[$port] = ['parameter', $port, $network];
     }
     $used = $nodes = [];
-    $exports = expand($root, $flows, $bindings, $used, $nodes, [], $inputs, $parameters, [], $fixtureCatalogue);
+    $exports = expand($root, $flows, $bindings, $used, $nodes, $declaration, [], $inputs, $parameters, [], $fixtureCatalogue);
     demand(count($used) === count($bindings), 'unused-occurrence-binding');
     return ['nodes' => $nodes, 'outputs' => $exports];
 }
@@ -404,12 +422,14 @@ final readonly class Snapshot
 {
     private function __construct(private array $plan) {}
 
-    public static function admit(array $source, string $root, array $targets, string $network = 'mainnet'): self
+    public static function admit(
+        array $source, string $root, array $targets, string $network = 'mainnet', string $declaration = 'standalone',
+    ): self
     {
         // The normalized raw arrays are trusted products of these fixture adapters;
         // this is NOT a complete arbitrary-input parser or production admission API.
         $flows = indexedFlows(scalarSnapshot($source));
-        return new self(resolvePlan($flows, $root, $targets, $network));
+        return new self(resolvePlan($flows, $root, $targets, $network, declaration: $declaration));
     }
 
     public function view(): array { return $this->plan; }
@@ -428,7 +448,7 @@ function check(string $name, callable $test): void
 function rejects(string $name, string $reason, callable $test): void
 {
     check($name, static function () use ($reason, $test): bool {
-        try { $test(); } catch (Rejected $error) { return $error->getMessage() === $reason; }
+        try { $test(); } catch (Rejected $error) { return $error->reason === $reason; }
         return false;
     });
 }
@@ -479,6 +499,25 @@ check('flat-and-contextual-bindings-resolve-equally', static fn (): bool => Snap
 rejects('sibling-cannot-borrow-binding', 'missing-occurrence-binding', static fn () => Snapshot::admit($sources['records'], 'pair', [$pairTargets[0]]));
 rejects('bare-local-name-does-not-find-nested-occurrence', 'missing-occurrence-binding', static fn () => Snapshot::admit($sources['records'], 'pair', [['at' => ['end'], 'composition' => 'result-a']]));
 rejects('duplicate-occurrence-binding', 'duplicate-occurrence-binding', static fn () => Snapshot::admit($sources['records'], 'pair', [...$pairTargets, $pairTargets[0]]));
+// The enclosing fixture identifies each binding set independently of the root and path.
+foreach (['set-a', 'set-b'] as $declaration) {
+    foreach ([
+        ['missing-occurrence-binding', [$pairTargets[0]], '["right","end"]'],
+        ['duplicate-occurrence-binding', [...$pairTargets, $pairTargets[0]], '["left","end"]'],
+    ] as [$reason, $targets, $expectedPath]) {
+        check("located-$reason-$declaration", static function () use ($sources, $declaration, $reason, $targets, $expectedPath): bool {
+            try {
+                Snapshot::admit($sources['records'], 'pair', $targets, 'synthetic', $declaration);
+            } catch (Rejected $error) {
+                return $error->reason === $reason
+                    && str_contains($error->getMessage(), "declaration $declaration,")
+                    && str_contains($error->getMessage(), 'root pair,')
+                    && str_contains($error->getMessage(), $expectedPath);
+            }
+            return false;
+        });
+    }
+}
 rejects('unused-occurrence-binding', 'unused-occurrence-binding', static fn () => Snapshot::admit($sources['records'], 'hash160', $pairTargets));
 rejects('duplicate-context-sibling', 'duplicate-context-step', static fn () => flattenContext([...$context, $context[0]]));
 rejects('unknown-context-field', 'unknown-context-field', static fn () => flattenContext([['step' => 'end', 'composition' => 'result-a', 'typo' => 'x']]));

@@ -748,19 +748,33 @@ and identifies the binding declaration the author must edit. In the sibling
 fixture this locates the missing binding at `pair / right → end`. When several
 intent declarations use `pair`, the diagnostic must distinguish the affected
 binding set. These logical identifiers suffice. A source line number is optional.
-The existing probe checks the rejection reason. Diagnostic payloads, PHP types
-and wording remain open.
+The diagnostic representation agreed below covers this case.
 
 **Duplicate occurrence binding (joint decision, 2026-11-27).** When admission
 detects a second binding for an occurrence, the diagnostic identifies the reason,
 the responsible binding declaration, the selected root and the full duplicate
 path. In the sibling fixture, the collision is at `pair / left → end`.
 The probe already looks up the path in its binding map and rejects a duplicate,
-including an identical assignment. It currently reports only the rejection reason.
+including an identical assignment.
 Declaration identity must be available from the admitting context when multiple
 binding sets share a root. Positions of the two entries are optional. Reporting
 both would require retaining or recovering the earlier position. The agreement
 requires no secondary execution trace.
+
+**Occurrence binding diagnostics (joint C2 decision).** Missing and duplicate
+bindings share an exception class. A read-only property distinguishes the two
+specific reasons independently of the message. The readable message identifies
+the responsible binding declaration, selected root and full occurrence path.
+A caller can check the reason even as the wording changes. Both cases abort
+admission and require the same location data. The concrete property name,
+value type, message wording and wider public exception hierarchy remain open.
+
+The [authoring probe](probe-authoring.php) exercises both failures for two
+fixture binding sets sharing the same root and occurrence paths. The fixture
+caller supplies the set identity. Detection already has the encoded path used
+for lookup and the root (the first composition on the stack during expansion).
+Only the failure branch formats the message. These controls exercise trusted
+fixture identifiers; production diagnostic containment remains to be qualified.
 
 **Source retention and independent inspection (exploratory).** The
 [source retention probe](probe-source-retention.php) redirects only the right
@@ -1604,10 +1618,14 @@ executables, live references to mutable consumer objects or fallback rules.
 
 Propose a single final owned `Failure\PrimitivesException` extending
 `\RuntimeException`, with `public readonly FailureReason $reason` and
-`FailureReason: string` as the stable machine-readable category. The exception
-constructor accepts only the reason, uses that fixed reason text as its
-message, code zero and no previous exception. A reason-only exception by itself cannot deliver the agreed logical locations for missing or duplicate occurrence bindings. C2 still needs a way to convey those identifiers while preserving diagnostic containment. No public constructor argument
-accepts vendor messages, input context or `Throwable`. The enum avoids a
+`FailureReason: string` as the stable machine-readable category. For most failures the preliminary constructor takes
+only the category and uses its fixed text, code zero and no previous exception.
+For missing or duplicate occurrence bindings at setup, the C2 agreement above
+requires a read-only specific reason and a message locating the declaration,
+root and occurrence. The proposed general category for both is
+`INVALID_DEFINITION`. The concrete PHP signature and representation of the
+general category remain open. The containment proposal excludes vendor
+messages, arbitrary input context and a previous `Throwable`. The enum avoids a
 class for every failure while preserving meaningful caller handling.
 
 | `FailureReason` case/value | Meaning |
