@@ -825,6 +825,14 @@ author’s data cannot alter the plan. This strategy dispenses with a temporary
 copy of the complete source. Admission may copy individual values or
 structures when needed to detach them. The final record layout remains open.
 
+**Binding entry spelling (open C2 question).** When deciding how to author
+`sha.digest` → `ripe.bytes`, compare explicit `port` and `source` fields with
+a list of individual entries keyed by destination port. Use two entries for
+the same destination as the counterexample. A single PHP map for the entire
+collection can overwrite an entry before admission. Check which duplicates
+reach admission in each form and how clearly the reader can identify both
+endpoints. Revisit this before selecting the binding entry spelling.
+
 **Remaining joint work** for the selected associative form:
 
 1. Declaration content: evaluate omission for other collections separately.

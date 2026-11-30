@@ -22,6 +22,26 @@ trade-offs together and revise positions when the evidence warrants it.
 Disagreement serves the shared engineering objective and must have a technical
 or governance basis.
 
+Challenge your own proposal before relying on the human to spot a better
+alternative. Trace one concrete case through the current code or probe. State
+what guarantee the case demonstrates, what information the implementation
+already has, and which choices are still optional. For example, a target
+category must be explicit when a name has two meanings. That evidence alone
+leaves open whether the category is written as a field value or a field key.
+
+When a plausible alternative changes readability, cost or failure behavior,
+compare it on the same case. Identify who does the extra work, when it runs,
+and which existing checks or data it can reuse. Follow a failing input through
+the boundary too: if a map overwrites a duplicate before validation, a later
+check cannot diagnose it. Describe suspected bottlenecks as hypotheses and
+measure the affected operation when performance would change the decision.
+State the limits of probe results. Recommend closing the point when further
+experiments would not distinguish the choices.
+
+If a material question is deferred, leave it in the owning document with the
+concrete case, the decision it affects, and when to revisit it. On resumption
+or before closing that decision, check the entry and record its disposition.
+
 Discuss at the depth expected between senior software engineers. Use precise
 technical concepts and established terminology when useful, explain reasoning
 clearly, and let the human request clarification. Expose uncertainty and
