@@ -89,6 +89,24 @@ check('associative-normalization-matches-records', static fn (): bool => $normal
 foreach ($cases as $index => [$root, $targets, $network]) {
     check('associative-resolved-case-' . $index, static fn (): bool => Snapshot::admit($normalized, $root, $targets, $network)->view() === $plans[$index]);
 }
+// Exercise only the occurrence-choice collection in an associative authoring fixture.
+function fixtureTargets(array $declaration): array
+{
+    $targets = array_key_exists('targets', $declaration) ? $declaration['targets'] : [];
+    demand(is_array($targets) && array_is_list($targets), 'target-list-required');
+    return $targets;
+}
+
+foreach (['omitted' => [], 'empty' => ['targets' => []]] as $label => $declaration) {
+    $choices = fixtureTargets($declaration);
+    check("targets-$label-hash160", static fn (): bool => Snapshot::admit($normalized, 'hash160', $choices)->view() === $plans[0]);
+    rejects("targets-$label-public-address", 'missing-occurrence-binding', static fn () => Snapshot::admit($normalized, 'public-address', $choices));
+}
+rejects('targets-null', 'target-list-required', static fn () => fixtureTargets(['targets' => null]));
+check('targets-explicit-pair', static fn (): bool =>
+    Snapshot::admit($normalized, 'pair', fixtureTargets(['targets' => $pairTargets]), 'synthetic')->view() === $plans[7]
+);
+
 $bad = $associative;
 $bad[0]['steps'][0]['inputs'][0]['source']['typo'] = 'x';
 rejects('named-reference-unknown-field', 'unknown-map-field', static fn () => fromAssociative($bad));

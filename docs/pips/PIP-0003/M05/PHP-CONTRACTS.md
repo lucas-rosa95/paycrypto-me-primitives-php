@@ -945,6 +945,15 @@ complete result from an export with zero capability nodes and preserve the
 auditor's ability to identify the selected declaration from assembly inputs.
 These are consequences to assess, not approvals of either mechanism.
 
+**Occurrence choices (joint decision).** At the authoring boundary, omitting the
+collection of intent choices supplies the same empty list as an explicit `[]`.
+An explicit `null` is invalid. Every reached intent occurrence still requires
+its own explicit choice. The [associative probe](probe-named-references.php)
+uses `targets` as the fixture field name. Omitted and empty choices yield the
+same HASH160 plan and both fail at the required `encode` occurrence of
+`public-address`. The probe checks the rejection reason. A populated list
+preserves the two independent choices under `pair`.
+
 **Remaining joint work** for the selected associative form:
 
 1. Declaration content: evaluate omission for other collections separately.
