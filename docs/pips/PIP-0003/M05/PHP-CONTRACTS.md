@@ -852,6 +852,17 @@ text port `'0'`, the explicit field preserves the string at the adapter,
 whereas PHP converts the singleton map key to an integer before admission.
 The latter control illustrates why the first-character rule matters.
 
+**Simple source references (joint decision).** A composition input reference
+has the form `['input' => 'bytes']`; a composition parameter reference has the
+form `['parameter' => 'network']`. Each reference carries exactly one scope
+key and the name of a port in that scope. For example, in the step binding
+`['bytes' => ['input' => 'payload']]`, the receiving port is `bytes` and its
+source is the enclosing composition's input `payload`. The
+[binding probe](probe-binding-entry.php) checks that both forms normalize
+like their earlier records, resolve distinct values when both scopes contain
+`network`, and reject a reference containing both keys. Output and field
+reference spellings remain under review.
+
 **Laboratory optimization for validated bindings.** After `links()` verifies
 port membership, uniqueness, reference shape and complete coverage, its map
 already has the only possible order for zero or one port. The lab returns

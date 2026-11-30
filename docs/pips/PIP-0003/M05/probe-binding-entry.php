@@ -7,6 +7,16 @@ ob_start();
 require __DIR__ . '/probe-named-references.php';
 ob_end_clean();
 
+function simpleSource(array $ref): array
+{
+    demand(count($ref) === 1, 'single-source-required');
+    $scope = array_key_first($ref);
+    demand(in_array($scope, ['input', 'parameter'], true), 'unknown-simple-source');
+    $name = textField($ref[$scope]);
+    demand(preg_match('/^[A-Za-z]/', $name) === 1, 'invalid-port-initial');
+    return [$scope, $name];
+}
+
 function keyedLinks(mixed $entries): array
 {
     demand(is_array($entries) && array_is_list($entries), 'binding-list-required');
@@ -52,4 +62,14 @@ rejects('integer-key', 'non-text-field', static fn () => keyedLinks([['0' => $sh
 foreach (['0port', '_bytes', 'éclair'] as $invalidPort) {
     rejects('invalid-port-initial', 'invalid-port-initial', static fn () => keyedLinks([[$invalidPort => $sha]]));
 }
+// Both scopes expose the same name. Only the authored category selects its value.
+$inputs = ['network' => ['input-value']];
+$parameters = ['network' => ['parameter-value']];
+foreach (['input', 'parameter'] as $scope) {
+    $ref = simpleSource([$scope => 'network']);
+    demand($ref === namedSource(['kind' => $scope, 'name' => 'network']), 'different-reference');
+    demand(source($ref, $inputs, $parameters, []) === [$scope . '-value'], 'wrong-scope');
+}
+rejects('ambiguous-scopes', 'single-source-required',
+    static fn () => simpleSource(['input' => 'network', 'parameter' => 'network']));
 echo PHP_VERSION, ": ", $count, " fixture bindings and all controls passed\n";
