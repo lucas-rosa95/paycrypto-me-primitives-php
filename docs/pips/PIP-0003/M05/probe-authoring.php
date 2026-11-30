@@ -289,16 +289,18 @@ function pathKey(array $path): string
 function expand(
     string $id, array $flows, array $bindings, array &$used, array &$nodes,
     array $at = [], array $inputs = [], array $parameters = [], array $stack = [],
+    ?array $fixtureCatalogue = null,
 ): array {
     demand(isset($flows[$id]), 'unknown-composition');
     demand(!in_array($id, $stack, true), 'composition-cycle');
     $stack[] = $id;
     $flow = $flows[$id];
-    $catalogue = contracts();
+    $catalogue = $fixtureCatalogue ?? contracts();
     demand(isset($catalogue[$flow['contract']]), 'unknown-contract');
     $contract = $catalogue[$flow['contract']];
     demand($flow['inputs'] === $contract['inputs'] && $flow['parameters'] === $contract['parameters'], 'contract-port-mismatch');
-    demand(array_is_list($flow['steps']) && $flow['steps'] !== [], 'steps-not-nonempty-list');
+    $steps = $flow['steps'];
+    demand(array_is_list($steps) && ($steps !== [] || ($contract['testEmptySteps'] ?? false)), 'steps-not-nonempty-list');
     $earlier = [];
     foreach ($flow['steps'] as $call) {
         $local = $call['id'];
@@ -340,7 +342,7 @@ function expand(
                 $outputs[$port] = ['output', $position, $port];
             }
         } else {
-            $outputs = expand($target, $flows, $bindings, $used, $nodes, $position, $boundInputs, $boundParameters, $stack);
+            $outputs = expand($target, $flows, $bindings, $used, $nodes, $position, $boundInputs, $boundParameters, $stack, $fixtureCatalogue);
         }
         $earlier[$local] = $outputs;
     }
@@ -372,10 +374,11 @@ function flattenContext(array $entries, array $parent = []): array
     return $flat;
 }
 
-function resolvePlan(array $flows, string $root, array $targets, string $network): array
+function resolvePlan(array $flows, string $root, array $targets, string $network, ?array $fixtureCatalogue = null): array
 {
-    demand(isset($flows[$root]) && isset(contracts()[$flows[$root]['contract']]), 'unknown-root');
-    $contract = contracts()[$flows[$root]['contract']];
+    $catalogue = $fixtureCatalogue ?? contracts();
+    demand(isset($flows[$root]) && isset($catalogue[$flows[$root]['contract']]), 'unknown-root');
+    $contract = $catalogue[$flows[$root]['contract']];
     $bindings = [];
     foreach ($targets as $entry) {
         $key = pathKey($entry['at']);
@@ -392,7 +395,7 @@ function resolvePlan(array $flows, string $root, array $targets, string $network
         $parameters[$port] = ['parameter', $port, $network];
     }
     $used = $nodes = [];
-    $exports = expand($root, $flows, $bindings, $used, $nodes, [], $inputs, $parameters);
+    $exports = expand($root, $flows, $bindings, $used, $nodes, [], $inputs, $parameters, [], $fixtureCatalogue);
     demand(count($used) === count($bindings), 'unused-occurrence-binding');
     return ['nodes' => $nodes, 'outputs' => $exports];
 }

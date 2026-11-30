@@ -287,10 +287,10 @@ source schema, public API or implementation handoff.
 |---|---|---|
 | C1 — Execution model | **Agreed.** Independent data-declared flows, compatible resources, direct local binding, ordered semantic connections, setup cycle rejection, complete outcomes, failure abort and audit support. | None exclusively in C1. Future contradictions must reopen the affected decision with evidence. |
 | C2 — Authoring and representation | **Partially agreed.** Referenced contracts define signatures. Authors explicitly connect source and destination ports. Authors specify each nested binding target as an ordered PHP list of local step identifiers from the selected root. The [selected associative form](#c2-joint-checkpoint--two-authoring-finalists) receives the declaration in memory and rejects visible duplicate unique fields. | Human readability, duplicate/unknown-field detection across construction paths, omission rules for other collections and private immutable resolved records. |
-| C3 — Semantic compatibility | Required semantic contracts, lineage and parameter roles are agreed; a bounded owned catalogue/checker is proposed. | Minimum useful value types, relation-checking mechanism, whole definition versus narrow parameter bundles, and explicit versus nullable infinity outcome. No blanket nullable ban. |
+| C3 — Semantic compatibility | Required semantic contracts, lineage and parameter roles are agreed; a bounded owned catalogue/checker is proposed. | If zero-step declarations are admitted, check export origin obligations as discussed in the [C2 fitness probe](probe-empty-composition.php). Minimum useful value types, relation-checking mechanism, whole definition versus narrow parameter bundles, and explicit versus nullable infinity outcome. No blanket nullable ban. |
 | C4 — Composition granularity | Single complete responsibility and the three terminal splits are agreed. Admission/CKDpub units and shared/receiving decompositions remain proposed. | Justify remaining units against real adapters, and choose inspectable raw-prelude/body packaging. Neither each instruction nor a whole hidden address routine is the default unit. |
 | C5 — Ownership and extension | Proposed closed internal catalogue, explicit provider assembly and consumer network/account provisioning. | Final ownership/extension surface and source lifecycle, including who supplies and versions declarations delivered to the agreed in-memory input. Revisit [recovery of the admitted declaration](#c5-open-question--recovery-of-the-admitted-declaration) when C5 begins. See the [fixed-field counter-proof](#fixed-field-occurrences-at-admission). No arbitrary public loader is approved. |
-| C6 — Setup and runtime | Ordered selected-route execution and abort are agreed. Eager resolution plus a fresh synchronous invocation frame/interpreter is proposed. | Assembly/execution/auditor mechanism, feasibility and unexpected owned-code failure classification. Generated PHP, compilation or caching need benefit/equivalence review; no optimization technique is categorically banned. |
+| C6 — Setup and runtime | Ordered selected-route execution and abort are agreed. Eager resolution plus a fresh synchronous invocation frame/interpreter is proposed. | If C2 admits the [zero-node case](probe-empty-composition.php), verify result delivery and inspection for it. Assembly/execution/auditor mechanism, feasibility and unexpected owned-code failure classification. Generated PHP, compilation or caching need benefit/equivalence review; no optimization technique is categorically banned. |
 
 Exact signatures, failure classes/reasons/previous-chain representation,
 provisioning and provider/runtime selection also await joint review. Describe inputs by their specific domains. One proposal uses `mixed` where Primitives first receives a raw PHP value, so
@@ -910,6 +910,34 @@ A separate alternating comparison of the complete `links()` call against
 revision `99d6cda` gave 22.545 / 21.859 and 22.742 / 22.677 respectively
 (original / adopted). End-to-end admission and production throughput remain
 unmeasured. This internal change applies to either authoring spelling.
+
+**Empty step list (exploratory fitness, C2 decision open).** The
+[zero-step probe](probe-empty-composition.php) varies only the test catalogue's
+empty-list gate. The existing catalogue requires at least one step. A synthetic
+contract may return either of two already-admitted addresses in the same
+context. Two separately selectable declarations export opposite input origins
+with zero nodes. Binding either declaration at the same intent occurrence
+changes the origin without changing the parent. This illustrates independent
+selection; a fixed origin can already be connected directly. The probe works
+on normalized symbolic data and exercises no request or provider. Omitting
+`steps` still fails source admission.
+
+Missing exports, unknown sources, missing intent choices and cycles still fail.
+A blanket relaxation allows a false HASH160 declaration to export its input as
+the digest. A selective fixture gate rejects that empty declaration; adding
+real but unused hash steps already defeats a step-count check as a semantic
+test. The test-only switch illustrates the distinction and is not a proposed
+catalogue field. PHP 8.3.36 and 8.4.27 each passed 14 comparison controls.
+No current delivery contract has demonstrated a need for an independently
+selectable wiring-only declaration.
+
+If C2 admits this case, define which export origins are allowed (a direct
+input, a parameter or a field projection have different meanings). The C3
+dependency is proof that the selected origin fulfils the promised role and
+lineage, including any mandatory transformation. C6 would need to serve a
+complete result from an export with zero capability nodes and preserve the
+auditor's ability to identify the selected declaration from assembly inputs.
+These are consequences to assess, not approvals of either mechanism.
 
 **Remaining joint work** for the selected associative form:
 
