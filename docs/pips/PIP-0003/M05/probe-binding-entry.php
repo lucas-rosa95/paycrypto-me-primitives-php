@@ -17,6 +17,14 @@ function simpleSource(array $ref): array
     return [$scope, $name];
 }
 
+function outputSource(array $ref): array
+{
+    $fields = mapFields($ref, ['step', 'output']);
+    $port = textField($fields['output']);
+    demand(preg_match('/^[A-Za-z]/', $port) === 1, 'invalid-port-initial');
+    return ['output', textField($fields['step']), $port];
+}
+
 function keyedLinks(mixed $entries): array
 {
     demand(is_array($entries) && array_is_list($entries), 'binding-list-required');
@@ -72,4 +80,15 @@ foreach (['input', 'parameter'] as $scope) {
 }
 rejects('ambiguous-scopes', 'single-source-required',
     static fn () => simpleSource(['input' => 'network', 'parameter' => 'network']));
+$earlier = ['prior' => ['first' => ['A'], 'second' => ['B']]];
+foreach ($earlier['prior'] as $port => $expected) {
+    $ref = outputSource(['step' => 'prior', 'output' => $port]);
+    demand($ref === namedSource(['kind' => 'output', 'step' => 'prior', 'port' => $port]), 'different-output');
+    demand(source($ref, [], [], $earlier) === $expected, 'wrong-output');
+}
+rejects('missing-output', 'missing-map-field', static fn () => outputSource(['step' => 'prior']));
+rejects('missing-step', 'missing-map-field', static fn () => outputSource(['output' => 'first']));
+rejects('integer-step', 'non-text-field', static fn () => outputSource(['step' => 123, 'output' => 'first']));
+rejects('unknown-output', 'unknown-or-future-output',
+    static fn () => source(outputSource(['step' => 'prior', 'output' => 'third']), [], [], $earlier));
 echo PHP_VERSION, ": ", $count, " fixture bindings and all controls passed\n";

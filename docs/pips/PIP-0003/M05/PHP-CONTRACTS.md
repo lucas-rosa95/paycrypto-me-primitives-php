@@ -832,11 +832,11 @@ the input binding in `ripe` reads:
 
 ```php
 'inputs' => [
-    ['bytes' => ['kind' => 'output', 'step' => 'sha', 'port' => 'digest']],
+    ['bytes' => ['step' => 'sha', 'output' => 'digest']],
 ],
 ```
 
-Here `bytes` names the destination on `ripe`; the inner `port` identifies the
+Here `bytes` names the destination on `ripe`; the inner `output` identifies the
 output on `sha`. Keeping one entry per binding preserves repeated destinations
 for rejection. Contract port names start with an ASCII letter. This keeps a
 valid destination name textual when PHP receives it as an array key. A zero
@@ -860,8 +860,14 @@ key and the name of a port in that scope. For example, in the step binding
 source is the enclosing composition's input `payload`. The
 [binding probe](probe-binding-entry.php) checks that both forms normalize
 like their earlier records, resolve distinct values when both scopes contain
-`network`, and reject a reference containing both keys. Output and field
-reference spellings remain under review.
+`network`, and reject a reference containing both keys.
+
+**Earlier step outputs (joint decision).** An output reference explicitly names
+the earlier local step and its output port, as in `['step' => 'sha', 'output' => 'digest']`.
+Both fields are required even for a single-output step. Naming their roles
+lets the author read the reference without remembering a positional convention.
+Admission checks both names and resolves the port on that step. Field projection
+spelling remains open.
 
 **Laboratory optimization for validated bindings.** After `links()` verifies
 port membership, uniqueness, reference shape and complete coverage, its map
