@@ -869,6 +869,27 @@ lets the author read the reference without remembering a positional convention.
 Admission checks both names and resolves the port on that step. Field projection
 spelling remains open.
 
+**Field projection (under joint review).** Compare one uniform spelling per
+candidate across all supported origins. Lucas found the flat form easy to
+read for a parameter but needed to group `step` and `output` mentally for
+`derive.node.publicKey`. With `from`, the boundary is explicit:
+`['from' => ['step' => 'derive', 'output' => 'node'], 'field' => 'publicKey']`.
+Use the same grouping for a parameter or input. A spelling that varies by
+origin solely to save a nesting level was set aside during discussion.
+
+The [projection probe](probe-projection.php) reuses the same existing source
+validators for both candidates. The flat adapter removes `field` from a local
+array before validating the remaining origin. The grouped adapter validates
+the two outer fields and passes `from` directly to the same origin routine.
+Both produced identical internal references and resolved symbolic values for
+four fixture projections and one input control. Both rejected mixed scopes,
+incomplete output references, missing fields and unadvertised field names
+(the latter via the existing fixture allowlist, without C3 type qualification).
+For adaptation alone, median microseconds per four projections (flat / grouped)
+were 3.482 / 3.508 on PHP 8.3.36 and 3.688 / 3.826 on PHP 8.4.27 with CLI
+OPcache disabled. These observations do not measure full admission or execution.
+The grouped form is proposed on readability grounds. Selection awaits agreement.
+
 **Laboratory optimization for validated bindings.** After `links()` verifies
 port membership, uniqueness, reference shape and complete coverage, its map
 already has the only possible order for zero or one port. The lab returns
