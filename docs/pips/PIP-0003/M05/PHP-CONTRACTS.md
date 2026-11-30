@@ -866,16 +866,21 @@ like their earlier records, resolve distinct values when both scopes contain
 the earlier local step and its output port, as in `['step' => 'sha', 'output' => 'digest']`.
 Both fields are required even for a single-output step. Naming their roles
 lets the author read the reference without remembering a positional convention.
-Admission checks both names and resolves the port on that step. Field projection
-spelling remains open.
+Admission checks both names and resolves the port on that step.
 
-**Field projection (under joint review).** Compare one uniform spelling per
-candidate across all supported origins. Lucas found the flat form easy to
-read for a parameter but needed to group `step` and `output` mentally for
-`derive.node.publicKey`. With `from`, the boundary is explicit:
-`['from' => ['step' => 'derive', 'output' => 'node'], 'field' => 'publicKey']`.
-Use the same grouping for a parameter or input. A spelling that varies by
-origin solely to save a nesting level was set aside during discussion.
+**Field projection (joint decision).** Every authored field projection uses
+two named fields. `from` contains the complete reference to a composition
+input, parameter or earlier step output. `field` names the member selected
+from that value. For example:
+
+```php
+['from' => ['step' => 'derive', 'output' => 'node'], 'field' => 'publicKey']
+```
+
+The same grouping applies to `['from' => ['parameter' => 'network'], 'field' => 'segwitHrp']`.
+A whole-value connection uses its origin reference directly. In human review,
+the explicit grouping made the boundary between a compound origin and its
+selected field readable without mentally grouping the step and output names.
 
 The [projection probe](probe-projection.php) reuses the same existing source
 validators for both candidates. The flat adapter removes `field` from a local
@@ -888,7 +893,6 @@ incomplete output references, missing fields and unadvertised field names
 For adaptation alone, median microseconds per four projections (flat / grouped)
 were 3.482 / 3.508 on PHP 8.3.36 and 3.688 / 3.826 on PHP 8.4.27 with CLI
 OPcache disabled. These observations do not measure full admission or execution.
-The grouped form is proposed on readability grounds. Selection awaits agreement.
 
 **Laboratory optimization for validated bindings.** After `links()` verifies
 port membership, uniqueness, reference shape and complete coverage, its map
@@ -910,9 +914,8 @@ unmeasured. This internal change applies to either authoring spelling.
 **Remaining joint work** for the selected associative form:
 
 1. Declaration content: evaluate omission for other collections separately.
-2. References: inputs, parameters, outputs and projections.
-3. Admission: observable errors, detection stage and declaration location.
-4. Admitted representation: guarantees after validation and resolution.
+2. Admission: observable errors, detection stage and declaration location.
+3. Admitted representation: guarantees after validation and resolution.
 
 Use the associative form for further examples and probes that address concrete uncertainties. The existing structural evidence does not settle semantic
 qualification or performance. Omission for other collections,
