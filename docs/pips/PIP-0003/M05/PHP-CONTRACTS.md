@@ -596,16 +596,21 @@ even when their values coincide, as in `hash160`. In the sibling fixture,
 `pair` identifies the composition and `two-results` identifies its contract.
 Admission rejects omission of either field.
 
-**Step target spelling (under joint review).** With associative authoring
-selected, compare fixed `kind` and `target` fields with a category key carrying
-the target (e.g. `'capability' => 'sha256'`). Both keep the local `id`.
-Lucas found the latter easier to read. The [step target probe](probe-step-target.php)
-normalizes all 20 fixture steps identically and rejects absent, multiple or
-unknown categories and null or integer targets on PHP 8.3.36 and 8.4.27.
-Its adapter checks three known keys and retains the one supplied during
-normalization. The existing resolver can consume the same records.
-This checks shape and rejection, without measuring execution time. The
-source spelling remains open.
+**Step target spelling (joint decision).** Every authored step supplies its
+local `id` and exactly one category key: `capability`, `composition` or
+`intent`. The value names the target. For example, `'intent' => 'make-result'`
+requests a binding for this occurrence, while `'capability' => 'make-result'`
+names the capability directly. The author can read the category and target
+together. Admission checks exclusivity and normalizes the pair for resolution.
+This choice concerns step targets only.
+
+The [associative fixture](authoring-lab/associative.php) preserves the earlier
+fixed `kind` and `target` fields for comparison. The
+[step target probe](probe-step-target.php) exercises the selected spelling.
+All 20 steps produced the same normalized records and five rejection controls
+passed on PHP 8.3.36 and 8.4.27. The
+[adapter timing comparison](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45#issuecomment-7293389737)
+covers valid fixture inputs only.
 
 **Earlier investigation direction.** The
 human–agent pair initially retained [associative records](authoring-lab/associative.php)
