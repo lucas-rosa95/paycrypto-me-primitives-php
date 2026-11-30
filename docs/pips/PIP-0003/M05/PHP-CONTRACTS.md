@@ -833,6 +833,15 @@ collection can overwrite an entry before admission. Check which duplicates
 reach admission in each form and how clearly the reader can identify both
 endpoints. Revisit this before selecting the binding entry spelling.
 
+The [binding entry probe](probe-binding-entry.php) normalized all 37 fixture
+bindings identically on PHP 8.3.36 and 8.4.27. Both outer lists retained
+repeated destinations with identical or different sources for rejection by
+the existing binding check. A flat map retained only the last value. For the
+text port `'0'`, the explicit field preserves the string at the adapter,
+whereas PHP converts the singleton map key to an integer before admission.
+This tests representability, not contract acceptance of numeric port names.
+The final port identifier grammar and binding spelling remain open.
+
 **Remaining joint work** for the selected associative form:
 
 1. Declaration content: evaluate omission for other collections separately.
