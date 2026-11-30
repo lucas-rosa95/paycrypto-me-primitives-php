@@ -241,12 +241,16 @@ function links(array $entries, array $required): array
         $found[$port] = $entry['source'];
     }
     demand(count($found) === count($required), 'missing-binding');
-    // Record field and binding-entry order do not determine execution order.
-    $ordered = [];
-    foreach ($required as $port => $_type) {
-        $ordered[$port] = $found[$port];
+    return orderValidatedBindings($found, $required);
+}
+
+function orderValidatedBindings(array $found, array $required): array
+{
+    // Exact coverage was checked above. Zero or one port has only one order.
+    if (count($found) < 2) {
+        return $found;
     }
-    return $ordered;
+    return array_replace($required, $found);
 }
 
 function source(array $ref, array $inputs, array $parameters, array $earlier): array

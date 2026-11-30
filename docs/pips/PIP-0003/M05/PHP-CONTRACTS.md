@@ -842,6 +842,23 @@ whereas PHP converts the singleton map key to an integer before admission.
 This tests representability, not contract acceptance of numeric port names.
 The final port identifier grammar and binding spelling remain open.
 
+**Laboratory optimization for validated bindings.** After `links()` verifies
+port membership, uniqueness, reference shape and complete coverage, its map
+already has the only possible order for zero or one port. The lab returns
+that map directly. For multiple ports, `array_replace($required, $found)`
+retains contract key order and replaces every signature value with its
+validated source. Complete coverage is essential to that last property.
+
+The [ordering comparison](probe-binding-order.php) covers 49 collections
+(16 empty, 29 singleton, four with two bindings) and checks reversed textual
+and numeric keys. With CLI OPcache disabled, median microseconds per fixture
+set for final ordering alone were 6.682 / 6.347 / 4.335 on PHP 8.3.36 and
+6.487 / 6.355 / 4.232 on PHP 8.4.27 (PHP loop / always replace / adopted).
+A separate alternating comparison of the complete `links()` call against
+revision `99d6cda` gave 22.545 / 21.859 and 22.742 / 22.677 respectively
+(original / adopted). End-to-end admission and production throughput remain
+unmeasured. This internal change applies to either authoring spelling.
+
 **Remaining joint work** for the selected associative form:
 
 1. Declaration content: evaluate omission for other collections separately.
