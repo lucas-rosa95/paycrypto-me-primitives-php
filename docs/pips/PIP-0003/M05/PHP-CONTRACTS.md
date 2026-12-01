@@ -1149,6 +1149,30 @@ failure must propagate and receiving result construction must stop. C4 owns
 the receiving boundary and C6 the assembly, inspection and cycle mechanism.
 The receiving row illustrates the second option. Neither design is selected.
 
+**Receiving dependency fitness (item 3, proposal under review).** The
+[operation-call probe](probe-receiving-operation.php) compares a restricted authored
+operation row resolved at assembly with a complete receiving body built as data
+by assembly. Both use the same ordered connections and bound public entry for
+inspection, cycle checking and symbolic invocation. Neither maintains a second
+dependency list. For account 2 and index 7, both preserve the selected key,
+network, policy and exact relative path. A rejected key propagates the original
+fixture exception before result construction. Changing only the key connection
+changes both the inspected origin and the executed outcome. A synthetic reverse
+edge fails setup. Both variants passed on PHP 8.3.36 and 8.4.27.
+
+Assembly can therefore keep the three authored step categories **if it owns the
+complete inspectable receiving workflow**. Injecting a callable into opaque
+receiving code does not establish these properties. An authored operation row
+can also be the sole source of truth when assembly only resolves it. The open
+trade-off is a second construction path for a fixed workflow versus extending
+and restricting the common authored grammar. The approved receiving contract
+already needs this edge; arbitrary operation calls have no demonstrated use.
+This isolated model assumes trusted entry bindings, a symbolic raw prelude
+and complete operation bodies for cycle inspection. It does not exercise the
+integrated C2 adapter or qualify a public operation, implementation mapping,
+production cycle checker or performance. The executor recommends the fixed
+assembly-owned body subject to these guarantees. Joint disposition is pending.
+
 The receiving declaration is not replicated for six tuples. It delegates
 selection of the generic body to the same explicit intent table. CKDpub owns bounded iteration over its exact path; this schema adds no loops, branching predicates, retry
 instructions or arbitrary operation calls.
