@@ -1000,7 +1000,7 @@ C6 the advertised-root coverage case below. Final independent review is pending.
 
 **Remaining joint work** for the selected associative form:
 
-1. Decide the choice field spelling and identifier grammar. Review the receiving operation dependency with C4/C6 before closing the scope of the three step categories.
+1. Decide the choice field spelling and identifier grammar. The receiving dependency was resolved for C2 in the joint decision below.
 2. Admission: observable errors, detection stage and declaration location.
 3. Admitted representation: guarantees after validation and resolution.
 
@@ -1133,23 +1133,22 @@ at assembly. It has no intent-bound terminal step and takes no caller branch par
 |---|---|---|
 | `select` / capability `account-key-selection` | `request = $request`; source is an explicit assembly dependency | `key`: exact tuple's original serialized key, or missing-mapping failure. |
 | `request` / capability `receiving-public-request` | `request = $request`, `key = select.key` | `generic`: raw generic arguments with the same network/policy, selected key and exact `[0, index]`; no decoding or derivation. |
-| `generic` / operation `derive-public-address` | `request = request.generic` | `result`: invoke the same public operation including its full raw admission prelude and selected declared body. No admitted-node shortcut. |
+| `generic` / assembly-bound public entry `derive-public-address` | `request = request.generic` | `result`: invoke the same public operation including its full raw admission prelude and selected declared body. No admitted-node shortcut. |
 | `result` / capability `receiving-address-result` | `request = $request`, `generic = generic.result` | `result`: complete address and original logical account/branch/index, after checking generic context/path agreement; export `result.result`. |
 
-**Open C2/C4/C6 dependency from partial review.** The 20-step spelling fixture
-covers capability, composition and intent. The proposed receiving row above
-also invokes a public operation. Before C2 freezes the scope of its grammar,
-Lucas and the C2 architect should compare two options with the C4 and C6 owners.
-With an assembly-owned dependency, assembly must expose the edge to inspection
-and cycle checks and call the generic public entry with the selected key and
-exact path. With a restricted declared operation step, admission must recognize
-that edge, restrict its target and preserve the same public boundary. Trace a
-selected key rejected by generic raw admission in both designs: the original
-failure must propagate and receiving result construction must stop. C4 owns
-the receiving boundary and C6 the assembly, inspection and cycle mechanism.
-The receiving row illustrates the second option. Neither design is selected.
+**Receiving call ownership (joint C2 decision, review item 3).** Authored
+steps retain three target categories: `capability`, `composition` and `intent`.
+Assembly owns the fixed receiving workflow as inspectable data. The same
+connections identify the raw argument origins, bound generic public entry
+and result destination for inspection, cycle checks and invocation. The table
+above illustrates those connections. Its proposed local capability boundaries
+remain for C4. C6 must verify the bound entry and these properties in integrated
+assembly, including setup rejection of a cycle and propagation of the original
+generic admission failure before receiving result construction. Reopen the C2
+choice if the assembly design hides the call or needs a second wiring record
+to explain execution.
 
-**Receiving dependency fitness (item 3, proposal under review).** The
+**Receiving dependency fitness (item 3 evidence).** The
 [operation-call probe](probe-receiving-operation.php) compares a restricted authored
 operation row resolved at assembly with a complete receiving body built as data
 by assembly. Both use the same ordered connections and bound public entry for
@@ -1163,17 +1162,16 @@ edge fails setup. Both variants passed on PHP 8.3.36 and 8.4.27.
 Assembly can therefore keep the three authored step categories **if it owns the
 complete inspectable receiving workflow**. Injecting a callable into opaque
 receiving code does not establish these properties. An authored operation row
-can also be the sole source of truth when assembly only resolves it. The open
-trade-off is a second construction path for a fixed workflow versus extending
+can also be the sole source of truth when assembly only resolves it. The
+trade-off was a second construction path for a fixed workflow versus extending
 and restricting the common authored grammar. The approved receiving contract
 already needs this edge; arbitrary operation calls have no demonstrated use.
 This isolated model assumes trusted entry bindings, a symbolic raw prelude
 and complete operation bodies for cycle inspection. It does not exercise the
 integrated C2 adapter or qualify a public operation, implementation mapping,
-production cycle checker or performance. The executor recommends the fixed
-assembly-owned body subject to these guarantees. Joint disposition is pending.
+production cycle checker or performance.
 
-The receiving declaration is not replicated for six tuples. It delegates
+The same fixed receiving workflow serves all six tuples. It delegates
 selection of the generic body to the same explicit intent table. CKDpub owns bounded iteration over its exact path; this schema adds no loops, branching predicates, retry
 instructions or arbitrary operation calls.
 
