@@ -995,6 +995,21 @@ containing byte FF now yields an owned path rejection. C2 must settle the
 identifier grammar and revisit that case with a valid segment before freezing
 the spelling. JSON encoding is a laboratory detail.
 
+**Local step text (review item 4, exploratory).** The [text
+probe](probe-local-step-text.php) compares ASCII, ASCII plus the fixed Latin
+letters in U+00C0–00D6, U+00D8–00F6 and U+00F8–00FF, and any nonempty UTF-8.
+The first two candidates require an initial letter and also admit ASCII digits,
+hyphen and underscore after it. In 13 cases on PHP 8.3.36 and 8.4.27, the
+existing integrated route preserved valid UTF-8 bytes, including a zero-width
+space, a bidi override and a newline. An invalid FF byte failed path construction.
+Composed and decomposed spellings of the same Portuguese word could select
+different sibling implementations. The fixed Latin candidate admits the composed
+Portuguese spelling and excludes the decomposed spelling, Greek and Czech Š.
+It requires no normalization or script database. Its limited repertoire is a
+deliberate trade-off. A broader Unicode identifier profile and its treatment
+of equivalent spellings remain alternatives for joint discussion. No grammar
+has been selected.
+
 Including the historical associative adapter in the HASH160 heap comparison
 gave 105,216 extra peak PHP heap bytes for snapshot construction and 57,560
 for integrated construction on both reviewed runtimes. The comparison uses
