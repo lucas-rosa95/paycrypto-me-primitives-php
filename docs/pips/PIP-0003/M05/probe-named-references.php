@@ -10,18 +10,6 @@ require __DIR__ . '/probe-authoring.php';
 ob_end_clean();
 $baselineChecks = count($checks);
 
-function mapFields(mixed $value, array $required, array $optional = []): array
-{
-    demand(is_array($value), 'map-required');
-    foreach ($value as $key => $_) {
-        demand(is_string($key) && in_array($key, [...$required, ...$optional], true), 'unknown-map-field');
-    }
-    foreach ($required as $key) {
-        demand(array_key_exists($key, $value), 'missing-map-field');
-    }
-    return $value;
-}
-
 function textField(mixed $value): string
 {
     demand(is_string($value) && $value !== '', 'non-text-field');
@@ -54,33 +42,38 @@ function namedLinks(mixed $value): array
     }, $value);
 }
 
+function associativeFlow(mixed $entry, callable $readStep, callable $readLinks): array
+{
+    $flow = mapFields($entry, ['id', 'contract', 'steps'], ['outputs']);
+    $id = textField($flow['id']);
+    $contract = textField($flow['contract']);
+    $catalogue = contracts();
+    demand(isset($catalogue[$contract]), 'unknown-contract');
+    demand(is_array($flow['steps']) && array_is_list($flow['steps']), 'step-list-required');
+    demand($flow['steps'] !== [], 'steps-not-nonempty-list');
+    return [
+        'id' => $id, 'contract' => $contract,
+        'inputs' => $catalogue[$contract]['inputs'], 'parameters' => $catalogue[$contract]['parameters'],
+        'steps' => array_map($readStep, $flow['steps']), 'outputs' => $readLinks(array_key_exists('outputs', $flow) ? $flow['outputs'] : []),
+    ];
+}
+
+function historicalStep(mixed $entry): array
+{
+    $step = mapFields($entry, ['id', 'kind', 'target'], ['inputs', 'parameters']);
+    return [
+        'id' => textField($step['id']), 'kind' => textField($step['kind']), 'target' => textField($step['target']),
+        // Omission represents an empty collection, never a missing required value.
+        // Explicit null must fail, so null coalescing is deliberately not used.
+        'inputs' => namedLinks(array_key_exists('inputs', $step) ? $step['inputs'] : []),
+        'parameters' => namedLinks(array_key_exists('parameters', $step) ? $step['parameters'] : []),
+    ];
+}
+
 function fromAssociative(mixed $value): array
 {
     demand(is_array($value) && array_is_list($value), 'flow-list-required');
-    return array_map(static function ($entry): array {
-        $flow = mapFields($entry, ['id', 'contract', 'steps'], ['outputs']);
-        $id = textField($flow['id']);
-        $contract = textField($flow['contract']);
-        $catalogue = contracts();
-        demand(isset($catalogue[$contract]), 'unknown-contract');
-        demand(is_array($flow['steps']) && array_is_list($flow['steps']), 'step-list-required');
-        demand($flow['steps'] !== [], 'steps-not-nonempty-list');
-        $steps = array_map(static function ($entry): array {
-            $step = mapFields($entry, ['id', 'kind', 'target'], ['inputs', 'parameters']);
-            return [
-                'id' => textField($step['id']), 'kind' => textField($step['kind']), 'target' => textField($step['target']),
-                // Omission represents an empty collection, never a missing required value.
-                // Explicit null must fail, so null coalescing is deliberately not used.
-                'inputs' => namedLinks(array_key_exists('inputs', $step) ? $step['inputs'] : []),
-                'parameters' => namedLinks(array_key_exists('parameters', $step) ? $step['parameters'] : []),
-            ];
-        }, $flow['steps']);
-        return [
-            'id' => $id, 'contract' => $contract,
-            'inputs' => $catalogue[$contract]['inputs'], 'parameters' => $catalogue[$contract]['parameters'],
-            'steps' => $steps, 'outputs' => namedLinks(array_key_exists('outputs', $flow) ? $flow['outputs'] : []),
-        ];
-    }, $value);
+    return array_map(static fn ($entry) => associativeFlow($entry, historicalStep(...), namedLinks(...)), $value);
 }
 
 $associative = require __DIR__ . '/authoring-lab/associative.php';

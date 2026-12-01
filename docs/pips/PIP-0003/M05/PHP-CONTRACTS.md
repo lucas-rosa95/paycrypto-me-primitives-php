@@ -29,7 +29,7 @@ codec is implemented by this proposal.
 | [Fitness evidence](#exploratory-reuse-fitness-challenges--outside-pip-0003-delivery) | Bounded symbolic checks and contract analysis. They support C1's direction; they do not qualify actual future Taproot/CashAddr admission, providers or execution. |
 | [Downstream acceptance](#contract-review-and-downstream-acceptance) | Requirements for M06/M07 implementation and later assembled verification, not passed production tests. |
 
-Continue from the [two-finalist checkpoint](#c2-joint-checkpoint--two-authoring-finalists) and review the [fixed-field counter-proof](#fixed-field-occurrences-at-admission). Continue with the selected associative form and the remaining admission and representation questions.
+Continue from the [associative authoring checkpoint](#c2-joint-checkpoint--two-authoring-finalists) and review the [fixed-field counter-proof](#fixed-field-occurrences-at-admission). Continue with the selected associative form and the remaining admission and representation questions.
 Document accepted, revised or deferred choices explicitly. A documentation merge,
 a probe passing or permission to draft does not approve an open design choice.
 
@@ -578,7 +578,9 @@ Source ownership and lifecycle
 belong to C5 and concrete setup belongs to C6. The authoring syntax and the
 immutable resolved layout remain open.
 
-#### C2 joint checkpoint — two authoring finalists
+<a id="c2-joint-checkpoint--two-authoring-finalists"></a>
+
+#### C2 joint checkpoint — associative authoring
 
 **Authoring selection (joint decision).** Continue C2 exclusively with PHP
 associative records for fixed fields and ordered lists for repeated entries.
@@ -968,9 +970,37 @@ same HASH160 plan and both fail at the required `encode` occurrence of
 `public-address`. The probe checks the rejection reason. A populated list
 preserves the two independent choices under `pair`.
 
+**Partial independent review and integrated evidence.** The
+[review of bdb44db](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45#issuecomment-7296231658)
+found that the integrated entry lost the binding-set identity and that separate
+spelling checks did not exercise a complete authored declaration. Run
+`php docs/pips/PIP-0003/M05/probe-integrated-admission.php` from the repository
+root. The [literal selected fixture](authoring-lab/selected.php) now passes
+through the shared field validators, per-flow indexing and resolution in the
+[integrated entry](probe-integrated-admission.php). Eight symbolic plans match
+the historical views. Direct assertions cover the two HASH160 connections,
+the public-key projection and independent sibling selections. The four location
+controls exercise this same entry with two binding sets. Only admission needs
+the set identity.
+
+The fixture validates the exact choice fields `at` and `composition`. Adding
+`compositon` alongside a valid selection fails admission. The field names
+remain a C2 authoring question. With the fixture's JSON path key, a segment
+containing byte FF now yields an owned path rejection. C2 must settle the
+identifier grammar and revisit that case with a valid segment before freezing
+the spelling. JSON encoding is a laboratory detail.
+
+Including the historical associative adapter in the HASH160 heap comparison
+gave 105,216 extra peak PHP heap bytes for snapshot construction and 57,560
+for integrated construction on both reviewed runtimes. The comparison uses
+the historical adapter on both paths. The selected spelling has structural
+coverage here and no production performance qualification. C3 retains the
+wrong-export counterexample above, C5 the matching-source recovery case, and
+C6 the advertised-root coverage case below. Final independent review is pending.
+
 **Remaining joint work** for the selected associative form:
 
-1. Declaration content: evaluate omission for other collections separately.
+1. Decide the choice field spelling and identifier grammar. Review the receiving operation dependency with C4/C6 before closing the scope of the three step categories.
 2. Admission: observable errors, detection stage and declaration location.
 3. Admitted representation: guarantees after validation and resolution.
 
@@ -1106,11 +1136,29 @@ at assembly. It has no intent-bound terminal step and takes no caller branch par
 | `generic` / operation `derive-public-address` | `request = request.generic` | `result`: invoke the same public operation including its full raw admission prelude and selected declared body. No admitted-node shortcut. |
 | `result` / capability `receiving-address-result` | `request = $request`, `generic = generic.result` | `result`: complete address and original logical account/branch/index, after checking generic context/path agreement; export `result.result`. |
 
+**Open C2/C4/C6 dependency from partial review.** The 20-step spelling fixture
+covers capability, composition and intent. The proposed receiving row above
+also invokes a public operation. Before C2 freezes the scope of its grammar,
+Lucas and the C2 architect should compare two options with the C4 and C6 owners.
+With an assembly-owned dependency, assembly must expose the edge to inspection
+and cycle checks and call the generic public entry with the selected key and
+exact path. With a restricted declared operation step, admission must recognize
+that edge, restrict its target and preserve the same public boundary. Trace a
+selected key rejected by generic raw admission in both designs: the original
+failure must propagate and receiving result construction must stop. C4 owns
+the receiving boundary and C6 the assembly, inspection and cycle mechanism.
+The receiving row illustrates the second option. Neither design is selected.
+
 The receiving declaration is not replicated for six tuples. It delegates
 selection of the generic body to the same explicit intent table. CKDpub owns bounded iteration over its exact path; this schema adds no loops, branching predicates, retry
 instructions or arbitrary operation calls.
 
 ### Preliminary semantic admission and execution — C3/C6
+
+The integrated probe indexes every fixture declaration. With an unknown
+capability in HASH160, selecting `pair` still succeeds and selecting `hash160`
+fails. C6 must verify every advertised binding at assembly before exposing a
+usable operation. A successful single-root probe cannot establish that coverage.
 
 Propose three admission passes followed by one execution rule:
 

@@ -27,6 +27,18 @@ function demand(bool $condition, string $reason): void
     }
 }
 
+function mapFields(mixed $value, array $required, array $optional = []): array
+{
+    demand(is_array($value), 'map-required');
+    foreach ($value as $key => $_) {
+        demand(is_string($key) && in_array($key, [...$required, ...$optional], true), 'unknown-map-field');
+    }
+    foreach ($required as $key) {
+        demand(array_key_exists($key, $value), 'missing-map-field');
+    }
+    return $value;
+}
+
 final readonly class Link
 {
     public function __construct(public string $port, public array $source) {}
@@ -288,13 +300,15 @@ function source(array $ref, array $inputs, array $parameters, array $earlier): a
     throw new Rejected('unknown-reference-kind');
 }
 
-function pathKey(array $path): string
+function pathKey(mixed $path): string
 {
-    demand($path !== [] && array_is_list($path), 'empty-occurrence-path');
+    demand(is_array($path) && $path !== [] && array_is_list($path), 'empty-occurrence-path');
     foreach ($path as $part) {
         demand(is_string($part) && $part !== '', 'invalid-occurrence-path');
     }
-    return json_encode($path, JSON_THROW_ON_ERROR);
+    $key = json_encode($path);
+    demand($key !== false, 'invalid-occurrence-path');
+    return $key;
 }
 
 function expand(
@@ -397,6 +411,7 @@ function resolvePlan(
     $contract = $catalogue[$flows[$root]['contract']];
     $bindings = [];
     foreach ($targets as $entry) {
+        $entry = mapFields($entry, ['at', 'composition']);
         $key = pathKey($entry['at']);
         if (array_key_exists($key, $bindings)) {
             throw Rejected::occurrence('duplicate-occurrence-binding', $declaration, $root, $key);
@@ -500,24 +515,28 @@ rejects('sibling-cannot-borrow-binding', 'missing-occurrence-binding', static fn
 rejects('bare-local-name-does-not-find-nested-occurrence', 'missing-occurrence-binding', static fn () => Snapshot::admit($sources['records'], 'pair', [['at' => ['end'], 'composition' => 'result-a']]));
 rejects('duplicate-occurrence-binding', 'duplicate-occurrence-binding', static fn () => Snapshot::admit($sources['records'], 'pair', [...$pairTargets, $pairTargets[0]]));
 // The enclosing fixture identifies each binding set independently of the root and path.
-foreach (['set-a', 'set-b'] as $declaration) {
-    foreach ([
-        ['missing-occurrence-binding', [$pairTargets[0]], '["right","end"]'],
-        ['duplicate-occurrence-binding', [...$pairTargets, $pairTargets[0]], '["left","end"]'],
-    ] as [$reason, $targets, $expectedPath]) {
-        check("located-$reason-$declaration", static function () use ($sources, $declaration, $reason, $targets, $expectedPath): bool {
-            try {
-                Snapshot::admit($sources['records'], 'pair', $targets, 'synthetic', $declaration);
-            } catch (Rejected $error) {
-                return $error->reason === $reason
-                    && str_contains($error->getMessage(), "declaration $declaration,")
-                    && str_contains($error->getMessage(), 'root pair,')
-                    && str_contains($error->getMessage(), $expectedPath);
-            }
-            return false;
-        });
+function checkBindingLocations(array $pairTargets, callable $admit): void
+{
+    foreach (['set-a', 'set-b'] as $declaration) {
+        foreach ([
+            ['missing-occurrence-binding', [$pairTargets[0]], '["right","end"]'],
+            ['duplicate-occurrence-binding', [...$pairTargets, $pairTargets[0]], '["left","end"]'],
+        ] as [$reason, $targets, $expectedPath]) {
+            check("located-$reason-$declaration", static function () use ($admit, $declaration, $reason, $targets, $expectedPath): bool {
+                try {
+                    $admit($targets, $declaration);
+                } catch (Rejected $error) {
+                    return $error->reason === $reason
+                        && str_contains($error->getMessage(), "declaration $declaration,")
+                        && str_contains($error->getMessage(), 'root pair,')
+                        && str_contains($error->getMessage(), $expectedPath);
+                }
+                return false;
+            });
+        }
     }
 }
+checkBindingLocations($pairTargets, static fn ($targets, $set) => Snapshot::admit($sources['records'], 'pair', $targets, 'synthetic', $set));
 rejects('unused-occurrence-binding', 'unused-occurrence-binding', static fn () => Snapshot::admit($sources['records'], 'hash160', $pairTargets));
 rejects('duplicate-context-sibling', 'duplicate-context-step', static fn () => flattenContext([...$context, $context[0]]));
 rejects('unknown-context-field', 'unknown-context-field', static fn () => flattenContext([['step' => 'end', 'composition' => 'result-a', 'typo' => 'x']]));

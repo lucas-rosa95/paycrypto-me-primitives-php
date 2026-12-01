@@ -7,26 +7,11 @@ ob_start();
 require __DIR__ . '/probe-binding-entry.php';
 ob_end_clean();
 
-function projectionOrigin(array $ref): array
-{
-    if (array_key_exists('step', $ref) || array_key_exists('output', $ref)) {
-        return outputSource($ref);
-    }
-    return simpleSource($ref);
-}
-
 function flatProjection(array $ref): array
 {
     $field = textField($ref['field'] ?? null);
     unset($ref['field']);
     return ['field', projectionOrigin($ref), $field];
-}
-
-function groupedProjection(array $ref): array
-{
-    $field = textField($ref['field'] ?? null);
-    demand(count($ref) === 2 && is_array($ref['from'] ?? null), 'projection-shape');
-    return ['field', projectionOrigin($ref['from']), $field];
 }
 
 // First four rows mirror the address fixtures. The fifth exercises an input origin.
