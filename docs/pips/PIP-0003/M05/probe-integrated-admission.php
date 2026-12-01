@@ -124,6 +124,11 @@ check('independent-terminal-selections', static fn () =>
     array_column($pair['nodes'], 'at') === [['left', 'end', 'emit'], ['right', 'end', 'emit']]
     && array_column($pair['nodes'], 'capability') === ['make-result', 'second-result-fixture']);
 checkBindingLocations($pairTargets, $admitPair);
+foreach (['at', 'composition'] as $field) {
+    $badChoices = $pairTargets;
+    unset($badChoices[1][$field]);
+    rejects("missing-choice-$field", 'missing-map-field', static fn () => $admitPair($badChoices, 'siblings'));
+}
 $badChoices = $pairTargets;
 $badChoices[1]['compositon'] = 'result-a';
 rejects('unknown-choice-field', 'unknown-map-field', static fn () => $admitPair($badChoices, 'siblings'));

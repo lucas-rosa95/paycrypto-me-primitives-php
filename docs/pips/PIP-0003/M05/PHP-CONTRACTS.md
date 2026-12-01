@@ -742,7 +742,13 @@ already selected, `['right', 'end']` addresses the terminal under `right`.
 Lucas found the sequence easier to read directly as separate identifiers.
 A delimited string such as `'right/end'` would require separator rules.
 The existing wrapper control prepends `'wrap'` and rejects the stale path.
-The enclosing field name, diagnostic formatting and internal path storage remain open.
+Each intent choice has exactly two required fields (joint C2 decision, review
+item 4). `at` gives the ordered, nonempty list of local step identifiers from
+the selected root. `composition` names the composition chosen for that
+occurrence. Both reviewers found the complete entry readable. The same
+composition may be selected at distinct paths. A repeated path within the
+same binding set fails even when both choices name the same composition.
+Diagnostic formatting and internal path storage remain open.
 
 **Missing required occurrence binding (joint decision, 2026-11-27).**
 Admission reports the reason, the selected root and complete occurrence path,
@@ -983,9 +989,8 @@ the public-key projection and independent sibling selections. The four location
 controls exercise this same entry with two binding sets. Only admission needs
 the set identity.
 
-The fixture validates the exact choice fields `at` and `composition`. Adding
-`compositon` alongside a valid selection fails admission. The field names
-remain a C2 authoring question. With the fixture's JSON path key, a segment
+The fixture validates the exact choice fields `at` and `composition`. Omitting either
+required field or adding `compositon` alongside a valid selection fails admission. With the fixture's JSON path key, a segment
 containing byte FF now yields an owned path rejection. C2 must settle the
 identifier grammar and revisit that case with a valid segment before freezing
 the spelling. JSON encoding is a laboratory detail.
@@ -1000,7 +1005,7 @@ C6 the advertised-root coverage case below. Final independent review is pending.
 
 **Remaining joint work** for the selected associative form:
 
-1. Decide the choice field spelling and identifier grammar. The receiving dependency was resolved for C2 in the joint decision below.
+1. Decide the identifier grammar, including occurrence path segments. The receiving dependency was resolved for C2 in the joint decision below.
 2. Admission: observable errors, detection stage and declaration location.
 3. Admitted representation: guarantees after validation and resolution.
 
