@@ -1095,6 +1095,36 @@ still pass. The direct-list entry remains comparison evidence. Public field
 names, whether every record carries network context, and C5 catalogue ownership
 and storage remain open.
 
+#### Binding collection location experiment
+
+The [diagnostic probe](probe-binding-location.php) uses the selected reader as
+baseline and two experimental readers with the same integrated index and
+resolver. With `pair` selected, it independently supplies null and a non-list
+map to `hash160.sha.inputs`, `hash160.sha.parameters` and `hash160.outputs`.
+It also mutates `encode.inputs` in each of `p2pkh-address` and
+`native-witness-address`. Both declarations already use that step name.
+The baseline returns the same reason and message for all ten faults.
+Both candidates keep the reason and identify the owning composition, field
+and applicable step. A malformed entry inside a valid list retains its
+distinct reason. All eight reference plans match.
+
+Both readers reuse the list check. One carries the validated composition id
+to the field reader and builds its message on failure. The other supplies
+the flow id when the exception returns to the flow reader, using an intermediate
+exception to carry the field and optional step. Neither searches the catalogue
+again or stores diagnostic paths in the plan. The logical names distinguish
+these fixtures with valid, distinct declaration ids. Missing or conflicting
+owner ids and public message spelling remain outside this experiment.
+
+PHP 8.3.36 and 8.4.27 each passed 57 controls. With CLI OPcache disabled,
+`--timing` measures successful full admission of `pair` in nine rotating
+batches of 500 after warm-up. Baseline / forward / unwind medians were
+200.1 / 202.0 / 202.1 µs and 199.9 / 201.7 / 199.2 µs respectively.
+Sample ranges overlap on each runtime. These measurements cover the lab
+readers and do not isolate argument passing or quantify failure cost.
+Forwarding the names is proposed for its simpler failure path. The observable
+location requirement awaits joint agreement.
+
 #### Remaining joint work
 
 1. Admission: settle which logical location identifies a malformed field. Start with a null step input collection and a null composition export collection in an unreached flow.
