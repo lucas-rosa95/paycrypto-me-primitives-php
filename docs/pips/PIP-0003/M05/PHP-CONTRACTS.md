@@ -1032,6 +1032,25 @@ identify the intent. The experiment leaves open who authors the association,
 its storage and public spelling. The decision below concerns the collection
 within that context.
 
+The [choice cost experiment](authoring-lab/choice-cost.php) measures the
+existing entries on the same synthetic `pair` plan. Run the script with PHP
+CLI and `-d opcache.enable_cli=0`. After one warm-up batch, nine batches rotate
+the three callers. Each boundary batch makes 50,000 calls with a cheap result
+in place of resolution. Each full batch admits 500 plans through the original
+entries. Medians per call in direct-list / existing-row / assembled-row order:
+
+| PHP | Boundary (ns) | Full admission (µs) |
+| --- | --- | --- |
+| 8.3.36 | 170 / 652 / 762 | 210.7 / 212.7 / 212.3 |
+| 8.4.27 | 189 / 682 / 811 | 208.7 / 212.3 / 209.1 |
+
+Passing an existing row avoids building a new outer map at the call site.
+Its measured saving over assembling the row was 110–129 ns in isolation.
+The full-admission sample ranges overlap on each runtime. This fixture gives
+no reliable end-to-end speed ranking or memory measurement. Both row paths
+check the delivered fields once and reuse the list entry. The experiment
+leaves the declaration shape open.
+
 #### Required binding collections
 
 Joint decision, 2026-12-02. Each authored step supplies `inputs` and
