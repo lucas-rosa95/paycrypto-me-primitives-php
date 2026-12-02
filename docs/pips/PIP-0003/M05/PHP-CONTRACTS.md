@@ -1075,7 +1075,7 @@ revised rule. The [boundary experiment](probe-choice-boundary.php) checks both
 a required list argument and a checked record with a required list field. Both
 preserve the eight reference plans. The concrete public field names remain open.
 
-The [explicit-collection review](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45#issuecomment-7348006530) verified all four required collections and eight reference plans at `1541484`. The reviewer reproduced rejection of `tragets` in both HASH160 and `pair` on PHP 8.3.36 and 8.4.27. For the pending location decision, compare null `hash160.sha.inputs` and null `hash160.outputs` while selecting `pair`. Both currently report only `binding-list-required`. The selection decision below addresses the caller’s lookup.
+The [explicit-collection review](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45#issuecomment-7348006530) verified all four required collections and eight reference plans at `1541484`. The reviewer reproduced rejection of `tragets` in both HASH160 and `pair` on PHP 8.3.36 and 8.4.27. For the pending location decision, compare null `hash160.sha.inputs` and null `hash160.outputs` while selecting `pair`. At the reviewed revision both reported only `binding-list-required`. The selection decision below addresses the caller’s lookup.
 
 #### Selectable occurrence-choice declarations
 
@@ -1097,7 +1097,7 @@ and storage remain open.
 
 #### Binding collection location experiment
 
-The [diagnostic probe](probe-binding-location.php) uses the selected reader as
+At [the experiment revision](https://github.com/lucas-rosa95/paycrypto-me-primitives-php/commit/7386040b7d401a9326faef152ae8cbafa88c6f11), the [diagnostic probe](probe-binding-location.php) used the then-selected reader as
 baseline and two experimental readers with the same integrated index and
 resolver. With `pair` selected, it independently supplies null and a non-list
 map to `hash160.sha.inputs`, `hash160.sha.parameters` and `hash160.outputs`.
@@ -1122,12 +1122,25 @@ batches of 500 after warm-up. Baseline / forward / unwind medians were
 200.1 / 202.0 / 202.1 µs and 199.9 / 201.7 / 199.2 µs respectively.
 Sample ranges overlap on each runtime. These measurements cover the lab
 readers and do not isolate argument passing or quantify failure cost.
-Forwarding the names is proposed for its simpler failure path. The observable
-location requirement awaits joint agreement.
+#### Malformed binding collection diagnostics
+
+Joint decision, 2026-12-02. When a delivered `inputs`, `parameters` or
+`outputs` value has the wrong collection shape and the owning identifiers are
+valid and unambiguous, preserve the specific rejection reason and name the
+owning composition and field in the message. A step collection also names its
+local step. These names locate the authored record even when another root was
+selected. Message wording and internal strategy remain implementation choices.
+
+The selected lab reader passes the validated names to the existing shape check
+and formats the location on failure. The two cases from the independent review
+now report the same reason with distinct locations. The integrated entry also
+checks step parameters. The location probe exercises the selected reader
+alongside the historical comparison, including both declarations with an
+`encode` step, for 76 controls on each tested PHP version.
 
 #### Remaining joint work
 
-1. Admission: settle which logical location identifies a malformed field. Start with a null step input collection and a null composition export collection in an unreached flow.
+1. Admission: settle what identifies the record to edit when an owning id is unavailable or conflicting. Start with a missing step id in a composition whose id is valid.
 2. Admitted representation: settle guarantees after validation and resolution.
 
 Use the associative form for further examples and probes that address concrete uncertainties. The existing structural evidence does not settle semantic

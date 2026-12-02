@@ -7,7 +7,7 @@ ob_start();
 require __DIR__ . '/probe-integrated-admission.php';
 ob_end_clean();
 
-// Experimental readers for three collection shapes. The selected entry stays the baseline.
+// Retain the comparison readers and check the selected entry against the same fixtures.
 function locationMessage(string $field, ?string $step, string $flow): string
 {
     $owner = $step === null ? "composition '$flow'" : "composition '$flow', step '$step'";
@@ -83,7 +83,11 @@ function locationFlow(mixed $entry, bool $forward): array
 }
 
 $readers = [
-    'baseline' => selectedFlow(...),
+    'baseline' => static fn ($entry) => associativeFlow(
+        $entry, static fn ($step) => keyedTargetStep($step, static fn ($value) => selectedLinks($value)),
+        static fn ($value) => selectedLinks($value)
+    ),
+    'selected' => selectedFlow(...),
     'forward' => static fn ($flow) => locationFlow($flow, true),
     'unwind' => static fn ($flow) => locationFlow($flow, false),
 ];

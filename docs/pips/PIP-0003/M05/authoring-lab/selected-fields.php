@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace M05C2Lab;
 
-function keyedTargetStep(mixed $entry, callable $readLinks): array
+function keyedTargetStep(mixed $entry, callable $readLinks, ?string $flow = null): array
 {
     $step = mapFields($entry, ['id', 'inputs', 'parameters'], ['capability', 'composition', 'intent']);
     $kind = null;
@@ -14,10 +14,11 @@ function keyedTargetStep(mixed $entry, callable $readLinks): array
         }
     }
     demand($kind !== null, 'missing-target-kind');
+    $id = identifier($step['id']);
     return [
-        'id' => identifier($step['id']), 'kind' => $kind, 'target' => identifier($step[$kind]),
-        'inputs' => $readLinks($step['inputs']),
-        'parameters' => $readLinks($step['parameters']),
+        'id' => $id, 'kind' => $kind, 'target' => identifier($step[$kind]),
+        'inputs' => $readLinks($step['inputs'], $flow, 'inputs', $id),
+        'parameters' => $readLinks($step['parameters'], $flow, 'parameters', $id),
     ];
 }
 
@@ -37,9 +38,16 @@ function outputSource(array $ref): array
     return ['output', identifier($fields['step']), $port];
 }
 
-function keyedLinks(mixed $entries, callable $readSource): array
-{
-    demand(is_array($entries) && array_is_list($entries), 'binding-list-required');
+function keyedLinks(
+    mixed $entries, callable $readSource, ?string $flow = null, ?string $field = null, ?string $step = null
+): array {
+    if (!is_array($entries) || !array_is_list($entries)) {
+        if ($flow === null) {
+            throw new Rejected('binding-list-required');
+        }
+        $owner = $step === null ? "composition '$flow'" : "composition '$flow', step '$step'";
+        throw new Rejected('binding-list-required', "Expected a binding list in $owner, field '$field'.");
+    }
     return array_map(static function ($entry) use ($readSource): array {
         demand(is_array($entry) && count($entry) === 1, 'one-port-required');
         $port = identifier(array_key_first($entry));

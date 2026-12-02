@@ -54,7 +54,8 @@ function associativeFlow(mixed $entry, callable $readStep, callable $readLinks):
     return [
         'id' => $id, 'contract' => $contract,
         'inputs' => $catalogue[$contract]['inputs'], 'parameters' => $catalogue[$contract]['parameters'],
-        'steps' => array_map($readStep, $flow['steps']), 'outputs' => $readLinks($flow['outputs']),
+        'steps' => array_map(static fn ($step) => $readStep($step, $id), $flow['steps']),
+        'outputs' => $readLinks($flow['outputs'], $id, 'outputs'),
     ];
 }
 

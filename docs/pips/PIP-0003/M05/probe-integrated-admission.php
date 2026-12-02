@@ -90,14 +90,14 @@ function selectedSource(mixed $source): array
     return projectionOrigin($source);
 }
 
-function selectedLinks(mixed $entries): array
+function selectedLinks(mixed $entries, ?string $flow = null, ?string $field = null, ?string $step = null): array
 {
-    return keyedLinks($entries, selectedSource(...));
+    return keyedLinks($entries, selectedSource(...), $flow, $field, $step);
 }
 
 function selectedFlow(mixed $entry): array
 {
-    return associativeFlow($entry, static fn ($step) => keyedTargetStep($step, selectedLinks(...)), selectedLinks(...));
+    return associativeFlow($entry, static fn ($step, $flow) => keyedTargetStep($step, selectedLinks(...), $flow), selectedLinks(...));
 }
 
 function admitSelected(array $source, string $root, array $choices, string $network, string $set): array
@@ -154,7 +154,8 @@ foreach (['inputs', 'parameters', 'outputs'] as $field) {
     rejects("extra-field-alongside-$field", 'unknown-map-field', static fn () => $admitOtherRoot($bad));
     unset($record[$field . 'x']);
     $record[$field] = null;
-    rejects("null-$field", 'binding-list-required', static fn () => $admitOtherRoot($bad));
+    $owner = $field === 'outputs' ? "composition 'hash160'" : "composition 'hash160', step 'sha'";
+    rejects("null-$field", 'binding-list-required', static fn () => $admitOtherRoot($bad), "$owner, field '$field'");
     unset($record);
 }
 foreach (['hash160', 'pair'] as $root) {
