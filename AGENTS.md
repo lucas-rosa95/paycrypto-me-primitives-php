@@ -69,6 +69,13 @@ existing repository documents, clearly marking preliminary material and open
 questions. Preserve traceability without duplicating the discussion history
 across documents. Record an agreement only after it has actually been reached.
 
+Before adding standing guidance, identify the recurring behavior the current
+instructions miss. Amend the rule where it is already maintained. Keep shared
+criteria in one place and specify each role's action alongside the procedure.
+For domain or milestone details, use the owning document. Where agents need
+that guidance from the outset, link the relevant section here and say when it
+applies. Keep one-off findings in the owning Issue.
+
 # Implementation boundary
 
 Primitives owns its capability contracts, protocol semantics, invariants,
@@ -139,50 +146,33 @@ the originating Issue through the PIP, any justified Plan, PRs and resulting
 repository changes. Create additional artifacts only for a distinct justified
 responsibility or when an applicable protocol requires them.
 
-# Execution status synchronization
-
-When work changes a milestone's evidence, review conclusion, or next gate,
-update the existing mutable status records in the same PR before declaring an
-executor handoff or a favorable independent review. Check the current Execution
-Plan's state and roadmap, the affected milestone README or handoff, the docs
-index, and the PR description. Make their stage, exact evidence or reviewed
-revision, remaining limits, and next action agree. For PIP-0003, these are
-`docs/pips/PIP-0003/EXECUTION-PLAN.md`, the relevant `Mxx/README.md`,
-`docs/README.md`, and the PR description. Update only a source whose content or
-navigation actually changed; state in the PR when no status-document edit is
-needed and why.
-
-The executor performs this reconciliation before requesting review. The
-independent reviewer checks it against the branch and PR, and resolves stale
-current-state text before a favorable conclusion. A review or merge changes
-status even if the probe or production code did not change. Distinguish
-research reviewed, PR open, PR merged, provider selected, and capability
-verified. Link the PR for its live open/merge state instead of committing
-transient phrases such as "merge pending" into status documents; record the
-stable merge reference when the milestone state is next updated. Keep the
-approved proposal revision and issued historical reports intact. If the
-current copy of an approved PIP needs navigation-only repairs, retain a link
-to the exact approved revision and leave its WHAT, WHY and BOUNDARIES
-unchanged. Do not create a new status, handoff, or review artifact solely to
-repeat information already held by the Plan, milestone README, PR, Issue, or CI.
-
 # Documentation maintenance gate
 
-When a PR adds or moves a document, changes a milestone or review conclusion,
-or changes a reader's next action, check the affected current-state text and
-navigation before requesting review. Start from the changed artifact and follow
-its links outward: the relevant Plan and milestone handoff, `docs/README.md`,
-the root `README.md` if its entry path changed, the originating Issue body, and
-the PR description. Repair stale paths, stage labels, evidence references and
-next-gate wording in the same PR or Issue update. Link to the authoritative
-record instead of copying its detailed history into each surface. Historical
-reports and approved revisions remain revision-pinned evidence, not mutable
-status pages.
+Apply this check when a PR adds or moves a document, or when evidence, milestone
+status, a review conclusion or the reader's next action changes. Review and
+merge outcomes can trigger it even when the code and probes are unchanged.
 
-Run `python3 scripts/check-doc-links.py` before a documentation handoff; CI runs
-it through `scripts/check-release.sh`. The check covers current local Markdown
-targets and this repository's `blob/main` links. Inspect changed anchors,
-external URLs, revision-pinned targets and Issue/PR links that the local check
-cannot prove. Reviewers repeat the affected-path and status check against the
-submitted revision before a favorable conclusion. This is a change-scoped gate,
-not a requirement to reread every historical report on each PR.
+Start at the changed artifact. Check the Plan's current state and roadmap,
+the milestone README or handoff, the docs index, the originating Issue body
+and the PR description. Include the root README when its entry path changes.
+For PIP-0003, start with the [Execution Plan](docs/pips/PIP-0003/EXECUTION-PLAN.md),
+the affected milestone's README and the [docs index](docs/README.md).
+
+Correct affected records in the same PR or Issue update. Align paths, stage,
+exact evidence or reviewed revision, remaining limits and next action. Link to
+the record that owns the detail. If status documents need no edit, explain why
+in the PR. Distinguish review of research, PR status, provider selection and
+capability verification. Link the PR for its live status and record the merge
+reference at the next milestone update.
+
+Preserve issued reports and approved proposal revisions. For navigation repairs
+in the current copy of an approved PIP, link its exact approved revision and
+preserve its WHAT, WHY and BOUNDARIES.
+
+The executor completes the check before handoff or review and runs
+`python3 scripts/check-doc-links.py` (also run by CI via
+`scripts/check-release.sh`). It covers current local Markdown targets and
+repository `blob/main` links. Inspect changed anchors, external URLs,
+revision-pinned targets and Issue/PR links separately. The independent reviewer
+repeats the affected navigation and status checks against the submitted revision
+and PR, and resolves discrepancies before issuing a favorable conclusion.
