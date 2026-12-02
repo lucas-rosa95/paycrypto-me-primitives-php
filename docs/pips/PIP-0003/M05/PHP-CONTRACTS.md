@@ -1005,11 +1005,12 @@ coverage here and no production performance qualification. C3 retains the
 wrong-export counterexample above, C5 the matching-source recovery case, and
 C6 the advertised-root coverage case below. Final independent review is pending.
 
-**Remaining joint work** for the selected associative form:
+The [independent follow-up](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45#issuecomment-7332968080) confirmed all four corrections at `f89154b`.
 
-1. Return the four partial-review dispositions to the independent reviewer.
-2. Admission: observable errors, detection stage and declaration location.
-3. Admitted representation: guarantees after validation and resolution.
+#### Remaining joint work
+
+1. Admission: settle observable errors, detection stage and declaration location. Decide whether the enclosing binding declaration is authored input or trusted fixture scaffolding. The fixture helper defaults an absent `targets` to an empty list. With `tragets` as the only key, HASH160 resolves normally while `pair` reports a missing choice at `["left","end"]`. If the map is authored, check its allowed keys before defaulting and retain both roots as controls. If it is scaffolding, identify where author-facing admission begins. The agreed `at` and `composition` fields apply to each choice inside the collection.
+2. Admitted representation: settle guarantees after validation and resolution.
 
 Use the associative form for further examples and probes that address concrete uncertainties. The existing structural evidence does not settle semantic
 qualification or performance. Omission for other collections,
