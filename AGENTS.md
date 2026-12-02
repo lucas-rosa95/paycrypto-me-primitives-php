@@ -60,6 +60,7 @@ repository file and section, why it matters, and the question to resolve.
 In human-facing reading paths, use GitHub permalinks to the published revision.
 Link to a section heading for prose, a highlighted line range for code, or the
 exact Issue or PR comment for a decision. Identify unpublished material explicitly.
+For line highlights in Markdown, insert `?plain=1` before the line fragment.
 Proceed point by point so both peers can evaluate the decision from the same
 context. Add focused external references when they contribute evidence or a
 useful counterpoint; distinguish their claims from local interpretation. Avoid
