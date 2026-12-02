@@ -303,6 +303,12 @@ one documented infinity meaning; its final representation remains C3 work.
 
 #### C5 open question — recovery of the admitted declaration
 
+When deciding who supplies and retrieves an intent binding, revisit the
+[choice/context fitness](#choice-collection-and-intent-context--boundary-experiment).
+Two valid sets can share one root, and equal choices can belong to distinct
+networks. How does selection obtain the matching context and choices together?
+
+
 **When a declaration is built dynamically and its author has discarded the draft,
 where can an independent auditor obtain the declaration actually admitted?**
 
@@ -1006,6 +1012,25 @@ wrong-export counterexample above, C5 the matching-source recovery case, and
 C6 the advertised-root coverage case below. Final independent review is pending.
 
 The [independent follow-up](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45#issuecomment-7332968080) confirmed all four corrections at `f89154b`.
+
+#### Choice collection and intent context — boundary experiment
+
+Run `php docs/pips/PIP-0003/M05/probe-choice-boundary.php`. On PHP 8.3.36
+and 8.4.27, 17 controls exercised two experimental entries with the same
+resolver. A direct list and a checked record carrying root, network, set and
+choices matched all eight reference plans. Both rejected the outer typo for
+HASH160 and pair. Two valid sets under pair exchanged terminals. Selecting a
+whole row keeps its identity and choices together through lookup. Supplying
+the second list with the first identity still resolved successfully, as did
+putting that list into the first row before admission.
+
+The mainnet and testnet P2PKH fixtures have identical choices and different
+network-dependent plans. The [terminal junction probe](probe-terminal-junction.php)
+also rejects a terminal incompatible with the advertised policy. This requires
+an explicit association at intent selection. The collection alone cannot
+identify the intent. The experiment leaves open who authors the association,
+its storage and public spelling. The decision below concerns the collection
+within that context.
 
 #### Remaining joint work
 
