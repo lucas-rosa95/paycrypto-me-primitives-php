@@ -1048,8 +1048,7 @@ Passing an existing row avoids building a new outer map at the call site.
 Its measured saving over assembling the row was 110–129 ns in isolation.
 The full-admission sample ranges overlap on each runtime. This fixture gives
 no reliable end-to-end speed ranking or memory measurement. Both row paths
-check the delivered fields once and reuse the list entry. The experiment
-leaves the declaration shape open.
+check the delivered fields once and reuse the list entry. These timings informed the subsequent joint decision below.
 
 #### Required binding collections
 
@@ -1074,13 +1073,31 @@ The [selected fixture](authoring-lab/selected.php) and
 [integrated admission probe](probe-integrated-admission.php) exercise the
 revised rule. The [boundary experiment](probe-choice-boundary.php) checks both
 a required list argument and a checked record with a required list field. Both
-preserve the eight reference plans. The outer spelling remains open.
+preserve the eight reference plans. The concrete public field names remain open.
 
-The [explicit-collection review](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45#issuecomment-7348006530) verified all four required collections and eight reference plans at `1541484`. The reviewer reproduced rejection of `tragets` in both HASH160 and `pair` on PHP 8.3.36 and 8.4.27. For the pending location decision, compare null `hash160.sha.inputs` and null `hash160.outputs` while selecting `pair`. Both currently report only `binding-list-required`. For the outer choice decision, compare the caller’s lookup and the observable failure on omission.
+The [explicit-collection review](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45#issuecomment-7348006530) verified all four required collections and eight reference plans at `1541484`. The reviewer reproduced rejection of `tragets` in both HASH160 and `pair` on PHP 8.3.36 and 8.4.27. For the pending location decision, compare null `hash160.sha.inputs` and null `hash160.outputs` while selecting `pair`. Both currently report only `binding-list-required`. The selection decision below addresses the caller’s lookup.
+
+#### Selectable occurrence-choice declarations
+
+Joint decision, 2026-12-02. The caller selects and passes one record carrying
+the identity of the binding declaration and its required occurrence-choice list.
+Passing the selected record directly keeps the two together through lookup and
+avoids rebuilding it for admission. Admission checks the record fields and
+the list shape, then can forward the validated list and context to the existing
+resolver. An explicit empty list supplies zero choices. Each populated entry
+still requires exactly `at` and `composition`.
+
+The [sibling comparison](probe-choice-boundary.php) shows why selection matters.
+Under the same root, pairing the identity of the first set with the valid list
+from the second produces the second plan. Selecting the whole record removes
+that separate lookup. Choices misassigned when the record was authored can
+still pass. The direct-list entry remains comparison evidence. Public field
+names, whether every record carries network context, and C5 catalogue ownership
+and storage remain open.
 
 #### Remaining joint work
 
-1. Admission: choose the outer choice representation (direct list or intent record) and settle remaining observable errors and declaration location. Both shapes require the list. Each choice requires exactly `at` and `composition`.
+1. Admission: settle which logical location identifies a malformed field. Start with a null step input collection and a null composition export collection in an unreached flow.
 2. Admitted representation: settle guarantees after validation and resolution.
 
 Use the associative form for further examples and probes that address concrete uncertainties. The existing structural evidence does not settle semantic
