@@ -11,12 +11,14 @@ return [
                 'inputs' => [
                     ['bytes' => ['input' => 'bytes']],
                 ],
+                'parameters' => [],
             ],
             [
                 'id' => 'ripe', 'capability' => 'ripemd160',
                 'inputs' => [
                     ['bytes' => ['step' => 'sha', 'output' => 'digest']],
                 ],
+                'parameters' => [],
             ],
         ],
         'outputs' => [
@@ -31,6 +33,7 @@ return [
                 'inputs' => [
                     ['request' => ['input' => 'request']],
                 ],
+                'parameters' => [],
             ],
             [
                 'id' => 'depth', 'capability' => 'remaining-depth',
@@ -38,6 +41,7 @@ return [
                     ['node' => ['step' => 'admit', 'output' => 'node']],
                     ['request' => ['input' => 'request']],
                 ],
+                'parameters' => [],
             ],
             [
                 'id' => 'derive', 'capability' => 'ckd-public-path',
@@ -45,12 +49,14 @@ return [
                     ['parent' => ['step' => 'admit', 'output' => 'node']],
                     ['path' => ['step' => 'depth', 'output' => 'path']],
                 ],
+                'parameters' => [],
             ],
             [
                 'id' => 'keyhash', 'composition' => 'hash160',
                 'inputs' => [
                     ['bytes' => ['from' => ['step' => 'derive', 'output' => 'node'], 'field' => 'publicKey']],
                 ],
+                'parameters' => [],
             ],
             [
                 'id' => 'encode', 'intent' => 'key-hash-address',
@@ -67,6 +73,7 @@ return [
                     ['request' => ['input' => 'request']],
                     ['address' => ['step' => 'encode', 'output' => 'address']],
                 ],
+                'parameters' => [],
             ],
         ],
         'outputs' => [
@@ -90,6 +97,7 @@ return [
                 'inputs' => [
                     ['payload' => ['step' => 'payload', 'output' => 'payload']],
                 ],
+                'parameters' => [],
             ],
         ],
         'outputs' => [
@@ -104,12 +112,14 @@ return [
                 'inputs' => [
                     ['keyHash' => ['input' => 'keyHash']],
                 ],
+                'parameters' => [],
             ],
             [
                 'id' => 'scripthash', 'composition' => 'hash160',
                 'inputs' => [
                     ['bytes' => ['step' => 'script', 'output' => 'script']],
                 ],
+                'parameters' => [],
             ],
             [
                 'id' => 'payload', 'capability' => 'p2sh-payload',
@@ -125,6 +135,7 @@ return [
                 'inputs' => [
                     ['payload' => ['step' => 'payload', 'output' => 'payload']],
                 ],
+                'parameters' => [],
             ],
         ],
         'outputs' => [
@@ -156,6 +167,7 @@ return [
                 'inputs' => [
                     ['address' => ['input' => 'address']],
                 ],
+                'parameters' => [],
             ],
         ],
         'outputs' => [
@@ -170,6 +182,7 @@ return [
                 'inputs' => [
                     ['address' => ['input' => 'address']],
                 ],
+                'parameters' => [],
             ],
         ],
         'outputs' => [
@@ -184,6 +197,7 @@ return [
                 'inputs' => [
                     ['address' => ['input' => 'address']],
                 ],
+                'parameters' => [],
             ],
         ],
         'outputs' => [
@@ -198,12 +212,14 @@ return [
                 'inputs' => [
                     ['address' => ['input' => 'address']],
                 ],
+                'parameters' => [],
             ],
             [
                 'id' => 'right', 'composition' => 'finish',
                 'inputs' => [
                     ['address' => ['input' => 'address']],
                 ],
+                'parameters' => [],
             ],
         ],
         'outputs' => [

@@ -5,7 +5,7 @@ namespace M05C2Lab;
 
 function keyedTargetStep(mixed $entry, callable $readLinks): array
 {
-    $step = mapFields($entry, ['id'], ['capability', 'composition', 'intent', 'inputs', 'parameters']);
+    $step = mapFields($entry, ['id', 'inputs', 'parameters'], ['capability', 'composition', 'intent']);
     $kind = null;
     foreach (['capability', 'composition', 'intent'] as $candidate) {
         if (array_key_exists($candidate, $step)) {
@@ -16,8 +16,8 @@ function keyedTargetStep(mixed $entry, callable $readLinks): array
     demand($kind !== null, 'missing-target-kind');
     return [
         'id' => identifier($step['id']), 'kind' => $kind, 'target' => identifier($step[$kind]),
-        'inputs' => $readLinks(array_key_exists('inputs', $step) ? $step['inputs'] : []),
-        'parameters' => $readLinks(array_key_exists('parameters', $step) ? $step['parameters'] : []),
+        'inputs' => $readLinks($step['inputs']),
+        'parameters' => $readLinks($step['parameters']),
     ];
 }
 

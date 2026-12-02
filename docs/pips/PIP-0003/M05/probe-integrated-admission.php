@@ -110,7 +110,7 @@ foreach ($cases as $index => [$root, $targets, $network]) {
     $plan = admitSelected($selected, $root, ['targets' => $targets], $network, 'comparison');
     check("selected-case-$index", static fn () => $plan === $plans[$index]);
 }
-$hash = admitSelected($selected, 'hash160', [], 'mainnet', 'hash');
+$hash = admitSelected($selected, 'hash160', ['targets' => []], 'mainnet', 'hash');
 check('ripe-consumes-sha-and-exports-digest', static fn () =>
     $hash['nodes'][1]['inputs']['bytes'] === ['output', ['sha'], 'digest']
     && $hash['outputs']['digest'] === ['output', ['ripe'], 'digest']);
@@ -136,13 +136,59 @@ $badChoices = $pairTargets;
 $badChoices[1]['at'][1] = chr(255);
 rejects('fixture-unencodable-path', 'invalid-identifier', static fn () => $admitPair($badChoices, 'siblings'));
 
+// Shape errors in HASH160 fail even when admission selects an unrelated root.
+foreach (['inputs', 'parameters', 'outputs'] as $field) {
+    $bad = $selected;
+    if ($field === 'outputs') {
+        $record =& $bad[0];
+    } else {
+        $record =& $bad[0]['steps'][0];
+    }
+    $original = $record[$field];
+    unset($record[$field]);
+    $admitOtherRoot = static fn ($source) => admitSelected($source, 'pair', ['targets' => $pairTargets], 'synthetic', 'siblings');
+    rejects("absent-$field", 'missing-map-field', static fn () => $admitOtherRoot($bad));
+    $record[$field . 'x'] = $original;
+    rejects("misspelled-$field", 'unknown-map-field', static fn () => $admitOtherRoot($bad));
+    $record[$field] = [];
+    rejects("extra-field-alongside-$field", 'unknown-map-field', static fn () => $admitOtherRoot($bad));
+    unset($record[$field . 'x']);
+    $record[$field] = null;
+    rejects("null-$field", 'binding-list-required', static fn () => $admitOtherRoot($bad));
+    unset($record);
+}
+foreach (['hash160', 'pair'] as $root) {
+    foreach ([
+        'absent' => [[], 'missing-map-field'],
+        'misspelled' => [['tragets' => $pairTargets], 'unknown-map-field'],
+        'extra' => [['targets' => [], 'tragets' => $pairTargets], 'unknown-map-field'],
+        'null' => [['targets' => null], 'target-list-required'],
+    ] as $label => [$row, $reason]) {
+        rejects("choices-$label-$root", $reason, static fn () => admitSelected($selected, $root, $row, 'synthetic', 'choices'));
+    }
+}
+foreach (['inputs', 'outputs', 'parameters'] as $field) {
+    $draft = $selected;
+    if ($field === 'outputs') {
+        $draft[0]['outputs'] = [];
+    } elseif ($field === 'inputs') {
+        $draft[0]['steps'][0]['inputs'] = [];
+    } else {
+        $draft[1]['steps'][4]['parameters'] = [];
+    }
+    [$root, $targets, $network] = $cases[$field === 'parameters' ? 1 : 0];
+    rejects("required-port-empty-$field", 'missing-binding', static fn () =>
+        admitSelected($draft, $root, ['targets' => $targets], $network, 'choices'));
+}
+rejects('required-choices-empty', 'missing-occurrence-binding', static fn () => $admitPair([], 'siblings'));
+
 // Shape admission indexes all flows. Resource resolution visits the selected closure.
 $badSource = $selected;
 $badSource[0]['steps'][0]['capability'] = 'unknown-capability-fixture';
 check('unreached-unknown-capability', static fn () =>
     admitSelected($badSource, 'pair', ['targets' => $pairTargets], 'synthetic', 'siblings') === $pair);
 rejects('reached-unknown-capability', 'unknown-capability', static fn () =>
-    admitSelected($badSource, 'hash160', [], 'mainnet', 'hash'));
+    admitSelected($badSource, 'hash160', ['targets' => []], 'mainnet', 'hash'));
 
 function extraPeak(callable $admit): int
 {

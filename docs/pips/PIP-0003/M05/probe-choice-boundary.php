@@ -9,7 +9,7 @@ ob_end_clean();
 $before = count($checks);
 
 // Experimental entries only. Both hand the same explicit values to the resolver.
-function choiceListPlan(array $source, string $root, string $network, string $set, array $choices = []): array
+function choiceListPlan(array $source, string $root, string $network, string $set, array $choices): array
 {
     demand(array_is_list($choices), 'target-list-required');
     return integratedPlan($source, $root, $choices, $network, $set, selectedFlow(...));
@@ -17,9 +17,9 @@ function choiceListPlan(array $source, string $root, string $network, string $se
 
 function choiceRowPlan(array $source, array $row): array
 {
-    mapFields($row, ['root', 'network', 'set'], ['targets']);
+    mapFields($row, ['root', 'network', 'set', 'targets']);
     return choiceListPlan($source, $row['root'], $row['network'], $row['set'],
-        array_key_exists('targets', $row) ? $row['targets'] : []);
+        $row['targets']);
 }
 
 foreach ($cases as $i => [$root, $targets, $network]) {
@@ -28,8 +28,15 @@ foreach ($cases as $i => [$root, $targets, $network]) {
         && choiceListPlan($selected, $root, $network, 'ordinary', $targets) === $plans[$i]);
 }
 $base = ['root' => 'hash160', 'network' => 'mainnet', 'set' => 'hash'];
-check('omission', static fn () => choiceRowPlan($selected, $base) === $plans[0]
-    && choiceListPlan($selected, 'hash160', 'mainnet', 'hash') === $plans[0]);
+rejects('row-absent-choices', 'missing-map-field', static fn () => choiceRowPlan($selected, $base));
+check('list-argument-required', static function () use ($selected): bool {
+    try {
+        choiceListPlan($selected, 'hash160', 'mainnet', 'hash');
+    } catch (\ArgumentCountError) {
+        return true;
+    }
+    return false;
+});
 foreach (['hash160', 'pair'] as $root) {
     $row = ['root' => $root, 'network' => 'synthetic', 'set' => 'typo', 'tragets' => $pairTargets];
     rejects("row-typo-$root", 'unknown-map-field', static fn () => choiceRowPlan($selected, $row));

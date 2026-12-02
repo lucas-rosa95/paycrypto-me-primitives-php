@@ -44,7 +44,7 @@ function namedLinks(mixed $value): array
 
 function associativeFlow(mixed $entry, callable $readStep, callable $readLinks): array
 {
-    $flow = mapFields($entry, ['id', 'contract', 'steps'], ['outputs']);
+    $flow = mapFields($entry, ['id', 'contract', 'steps', 'outputs']);
     $id = identifier($flow['id']);
     $contract = identifier($flow['contract']);
     $catalogue = contracts();
@@ -54,7 +54,7 @@ function associativeFlow(mixed $entry, callable $readStep, callable $readLinks):
     return [
         'id' => $id, 'contract' => $contract,
         'inputs' => $catalogue[$contract]['inputs'], 'parameters' => $catalogue[$contract]['parameters'],
-        'steps' => array_map($readStep, $flow['steps']), 'outputs' => $readLinks(array_key_exists('outputs', $flow) ? $flow['outputs'] : []),
+        'steps' => array_map($readStep, $flow['steps']), 'outputs' => $readLinks($flow['outputs']),
     ];
 }
 
@@ -85,16 +85,16 @@ foreach ($cases as $index => [$root, $targets, $network]) {
 // Exercise only the occurrence-choice collection in an associative authoring fixture.
 function fixtureTargets(array $declaration): array
 {
-    $targets = array_key_exists('targets', $declaration) ? $declaration['targets'] : [];
+    mapFields($declaration, ['targets']);
+    $targets = $declaration['targets'];
     demand(is_array($targets) && array_is_list($targets), 'target-list-required');
     return $targets;
 }
 
-foreach (['omitted' => [], 'empty' => ['targets' => []]] as $label => $declaration) {
-    $choices = fixtureTargets($declaration);
-    check("targets-$label-hash160", static fn (): bool => Snapshot::admit($normalized, 'hash160', $choices)->view() === $plans[0]);
-    rejects("targets-$label-public-address", 'missing-occurrence-binding', static fn () => Snapshot::admit($normalized, 'public-address', $choices));
-}
+rejects('targets-absent', 'missing-map-field', static fn () => fixtureTargets([]));
+$emptyChoices = fixtureTargets(['targets' => []]);
+check('targets-empty-hash160', static fn () => Snapshot::admit($normalized, 'hash160', $emptyChoices)->view() === $plans[0]);
+rejects('targets-empty-public-address', 'missing-occurrence-binding', static fn () => Snapshot::admit($normalized, 'public-address', $emptyChoices));
 rejects('targets-null', 'target-list-required', static fn () => fixtureTargets(['targets' => null]));
 check('targets-explicit-pair', static fn (): bool =>
     Snapshot::admit($normalized, 'pair', fixtureTargets(['targets' => $pairTargets]), 'synthetic')->view() === $plans[7]

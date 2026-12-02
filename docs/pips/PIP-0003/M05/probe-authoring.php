@@ -44,10 +44,16 @@ function mapFields(mixed $value, array $required, array $optional = []): array
 {
     demand(is_array($value), 'map-required');
     foreach ($value as $key => $_) {
-        demand(is_string($key) && in_array($key, [...$required, ...$optional], true), 'unknown-map-field');
+        if (!in_array($key, $required, true) && !in_array($key, $optional, true)) {
+            // Include ordinary field typos without echoing arbitrary author-supplied bytes.
+            $field = is_string($key) && preg_match('/\A[a-zA-Z][a-zA-Z0-9_-]{0,63}\z/', $key) ? ": $key" : '';
+            throw new Rejected('unknown-map-field', 'Unknown field' . $field);
+        }
     }
     foreach ($required as $key) {
-        demand(array_key_exists($key, $value), 'missing-map-field');
+        if (!array_key_exists($key, $value)) {
+            throw new Rejected('missing-map-field', "Missing field: $key");
+        }
     }
     return $value;
 }

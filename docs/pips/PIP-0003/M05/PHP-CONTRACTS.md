@@ -1,6 +1,6 @@
 # M05 — Composition decisions and PHP contract proposals
 
-Current record, 2026-11-28. C1: [Issue #41](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/41)
+Current record, 2026-12-02. C1: [Issue #41](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/41)
 and [PR #44](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/44),
 merged at [`ee542e9`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/ee542e905b1b83f662356091bb2b4e59254186f5).
 Current C2 coordination: [Issue #45](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45),
@@ -25,7 +25,7 @@ codec is implemented by this proposal.
 | [Agreed composition direction](#agreed-composition-direction) and current policy relationships | Joint C1 architecture, including independent complete policy flows, direct local bindings, resource scope, responsibility and audit criteria. |
 | [Choice table](#preliminary-choices-for-joint-discussion) | C2 is the current separately tracked discussion: readable authoring, duplicate detection, scoped references and immutable representation. C3–C6 retain their stated open choices. |
 | [Source example](#preliminary-source-schema-and-immutable-form--c2c5), PHP signatures, provisioning and failure representation | Executor proposals for joint review. Examples and names are not accepted APIs or instructions to implement unchanged. |
-| [C2 authoring laboratory](#c2-authoring-laboratory--exploratory-findings) | C2 selected associative records. Named typed references remain historical comparison evidence. Explicit occurrence paths and the in-memory input are agreed. Final syntax and admitted representation remain open. |
+| [C2 authoring laboratory](#c2-authoring-laboratory--exploratory-findings) | C2 selected associative records with [required binding collections](#required-binding-collections). Named typed references remain historical comparison evidence. Explicit occurrence paths and the in-memory input are agreed. Final syntax and admitted representation remain open. |
 | [Fitness evidence](#exploratory-reuse-fitness-challenges--outside-pip-0003-delivery) | Bounded symbolic checks and contract analysis. They support C1's direction; they do not qualify actual future Taproot/CashAddr admission, providers or execution. |
 | [Downstream acceptance](#contract-review-and-downstream-acceptance) | Requirements for M06/M07 implementation and later assembled verification, not passed production tests. |
 
@@ -327,7 +327,7 @@ the matching source remains recoverable, including for dynamic inputs. C6 owns i
 
 The proposed C2/C5 form must preserve the agreed independent-flow, ordering
 and semantic-connection constraints.
-The following earlier **internal** source candidate repeats port signatures. The [joint checkpoint](#c2-joint-checkpoint--two-authoring-finalists) supersedes its repeated signatures and permits omission of empty step input, step parameter and composition export bindings. The grammar below documents the earlier experiment. `Record` means a PHP list
+The following earlier **internal** source candidate repeats port signatures. The [joint checkpoint](#c2-joint-checkpoint--two-authoring-finalists) superseded its repeated signatures. Its former omission convention was superseded by [required binding collections](#required-binding-collections). The grammar below documents the earlier experiment. `Record` means a PHP list
 of exact `[field, value]` pairs; every listed field is required exactly once,
 including empty lists where applicable. Unknown or duplicate fields fail.
 This experiment used the superseded ASCII pattern `[a-z][A-Za-z0-9-]*`. Current declarations and references follow the [project identifier convention](../../../../README.md#project-identifier-convention) within their existing scopes. All collections below are lists, not maps
@@ -455,7 +455,7 @@ agree across forms. No request or capability implementation is executed.
 | Pair-list verbosity | Complete fixtures occupy 211 lines / 8,676 bytes for pairs, 148 / 6,089 for records, and 113 / 4,764 for builders. | These figures reflect this formatting and exclude adapter/catalogue/builder machinery. They measure neither readability nor runtime performance; no winner follows. |
 | Fixed fields versus entry collections | Fixed-record direct calls reject unknown/repeated named arguments; ordered collections retain repeated flow, step and binding identifiers for rejection. A builder that appends also retains duplicates. | Final construction surface, owned failure normalization and author-location diagnostics. An associative map or indexed builder may already have discarded a duplicate. Named unpacking of such a map cannot restore it; native parameter typing also coerces scalars from a weak caller. |
 | Repeated contract metadata and naming | Catalogue signatures remove repeated port/type annotations while preserving these structural results. Pair-source annotations that contradict the catalogue fail. | Contract ownership and versioning remain open in C5. The joint checkpoint settles signature authorship. Existing step and port names remain in every candidate; implicit handles, reduced naming and final semantic types are not evaluated. Resolving a known contract does not certify HASH160 semantics. |
-| Explicit emptiness | Pair fixtures spell 21 empty arrays; typed fixtures spell none. Constructors establish empty entry collections, but the common routine still rejects omitted required inputs/network bindings and extra parameters. | The joint checkpoint accepts this convenience for step inputs, step parameters and composition exports. Other collection fields remain open. It supplies no required parameter value, successful result or failure fallback. |
+| Explicit emptiness | Pair fixtures spell 21 empty arrays; typed fixtures spell none. Constructors establish empty entry collections, but the common routine still rejects omitted required inputs/network bindings and extra parameters. | The historical joint checkpoint accepted this convenience for step inputs, step parameters and composition exports. Other collection fields remain open. It supplies no required parameter value, successful result or failure fallback. |
 | Nested binding identity | Flat occurrence paths and contextual binding trees resolve equally. Siblings cannot borrow bindings; duplicates, missing and unused targets fail. Inserting a wrapper requires updating both forms; old contextual bindings also fail. | The joint checkpoint selects ordered PHP lists of local step identifiers. Source ownership remains open. Contextual grouping does not remove structural coupling, and paths are not globally unique bare step names. |
 | Validated immutability | Scalar snapshots detach caller aliases; changing exported arrays or reusing a builder does not change an admitted plan. Mutable leaves and ordinary direct/serialized construction bypasses are rejected. | Final record layout and complete admission coverage. A readonly-array negative control still changes through an external alias. No protection against hostile in-process reflection is claimed. |
 
@@ -688,7 +688,7 @@ endpoints. Their binding belongs in the declaration. Repeating their types would
 give authors a second description to maintain. C3 owns the mechanism for checking
 semantic compatibility across these connections.
 
-**Step parameter bindings (joint decision, 2026-11-26).** In both authoring
+**Step parameter bindings (historical agreement, superseded by [required binding collections](#required-binding-collections), 2026-11-26).** In both authoring
 forms, omitting a step's `parameters` field and supplying `parameters: []`
 each declare zero parameter bindings. Either spelling is valid for a step
 whose contract requires none. If the target requires `hrp`, both spellings
@@ -698,7 +698,7 @@ network is known. Every required binding needs an explicit source. An explicit
 short or explicit spelling while giving the admitted step the same bindings.
 The rule applies specifically to the step's parameter-binding collection.
 
-**Step input bindings (joint decision).** In both finalists, omitting a step's
+**Step input bindings (historical agreement, superseded by [required binding collections](#required-binding-collections)).** In both finalists, omitting a step's
 `inputs` and supplying `inputs: []` each provide zero input bindings. Either
 spelling satisfies input binding requirements when the target requires none.
 If the target requires an input, admission rejects both spellings. For example,
@@ -706,7 +706,7 @@ If the target requires an input, admission rejects both spellings. For example,
 an input named `bytes`. An explicit `null` is invalid. This rule concerns step
 inputs only. Composition signatures and export bindings have separate roles.
 
-**Composition export bindings (joint decision).** Both finalists interpret an
+**Composition export bindings (historical agreement, superseded by [required binding collections](#required-binding-collections)).** Both finalists interpret an
 omitted `outputs` collection and an explicit empty list as zero export bindings.
 An explicit `null` is invalid. The author supplies the origin of every output
 advertised by the composition contract. For `hash160`, both empty spellings
@@ -968,7 +968,7 @@ complete result from an export with zero capability nodes and preserve the
 auditor's ability to identify the selected declaration from assembly inputs.
 These are consequences to assess, not approvals of either mechanism.
 
-**Occurrence choices (joint decision).** At the authoring boundary, omitting the
+**Occurrence choices (historical agreement, superseded by [required binding collections](#required-binding-collections)).** At the authoring boundary, omitting the
 collection of intent choices supplies the same empty list as an explicit `[]`.
 An explicit `null` is invalid. Every reached intent occurrence still requires
 its own explicit choice. The [associative probe](probe-named-references.php)
@@ -1015,7 +1015,7 @@ The [independent follow-up](https://github.com/paycrypto-me/paycrypto-me-primiti
 
 #### Choice collection and intent context — boundary experiment
 
-Run `php docs/pips/PIP-0003/M05/probe-choice-boundary.php`. On PHP 8.3.36
+At [the original boundary experiment](https://github.com/lucas-rosa95/paycrypto-me-primitives-php/blob/052282a/docs/pips/PIP-0003/M05/probe-choice-boundary.php), on PHP 8.3.36
 and 8.4.27, 17 controls exercised two experimental entries with the same
 resolver. A direct list and a checked record carrying root, network, set and
 choices matched all eight reference plans. Both rejected the outer typo for
@@ -1032,9 +1032,34 @@ identify the intent. The experiment leaves open who authors the association,
 its storage and public spelling. The decision below concerns the collection
 within that context.
 
+#### Required binding collections
+
+Joint decision, 2026-12-02. Each authored step supplies `inputs` and
+`parameters`, each composition supplies `outputs`, and the caller supplies
+the occurrence-choice list. Write `[]` to declare zero connections. At record
+admission, reject missing and unknown fields while the delivered keys are
+available. Reject explicit null and non-list collections. During resolution,
+check the supplied bindings against the reached contract and occurrences.
+An explicit empty list can still leave a required port or choice unbound.
+
+The [independent reviewer](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45#issuecomment-7332968080)
+showed that the old fixture ignored `tragets`. HASH160 succeeded and `pair`
+reported a missing nested choice. Unknown-field checks catch a typo, even
+alongside the correctly spelled field. Requiring presence also catches removal
+of the entire collection while reading a declaration, including an unreached
+flow. The pair accepted the extra explicit empties to keep these defects
+observable where they originate. The earlier omission agreements above and the
+original reviewer disposition remain historical evidence.
+
+The [selected fixture](authoring-lab/selected.php) and
+[integrated admission probe](probe-integrated-admission.php) exercise the
+revised rule. The [boundary experiment](probe-choice-boundary.php) checks both
+a required list argument and a checked record with a required list field. Both
+preserve the eight reference plans. The outer spelling remains open.
+
 #### Remaining joint work
 
-1. Admission: settle observable errors, detection stage and declaration location. Decide whether the enclosing binding declaration is authored input or trusted fixture scaffolding. The fixture helper defaults an absent `targets` to an empty list. With `tragets` as the only key, HASH160 resolves normally while `pair` reports a missing choice at `["left","end"]`. If the map is authored, check its allowed keys before defaulting and retain both roots as controls. If it is scaffolding, identify where author-facing admission begins. The agreed `at` and `composition` fields apply to each choice inside the collection.
+1. Admission: choose the outer choice representation (direct list or intent record) and settle remaining observable errors and declaration location. Both shapes require the list. Each choice requires exactly `at` and `composition`.
 2. Admitted representation: settle guarantees after validation and resolution.
 
 Use the associative form for further examples and probes that address concrete uncertainties. The existing structural evidence does not settle semantic
@@ -1047,7 +1072,7 @@ are exposed without being settled here.
 The following tables specify the other declarations at port level. They are
 readable expansions of the grammar, **not additional approved PHP APIs**.
 `$name` denotes an input, `@name` a parameter and `step.port` an earlier output;
-`derive.node.publicKey` abbreviates the permitted `field` reference. An unlisted parameter or target list in these tables represents zero bindings. Empty step input, step parameter and composition export binding lists may be omitted. Omission rules for other collections remain open. Each table row
+`derive.node.publicKey` abbreviates the permitted `field` reference. An unlisted parameter or target list in these tables represents zero bindings. In authored data, each of the four binding collections must be explicit. Omission rules for other collections remain open. Each table row
 is one step in execution order.
 
 Ports name semantic connections. The proposed mappings below illustrate how admitted values reach capabilities. For example, dispatch to `ExtendedPublicKeyAdmission::admit` extracts
