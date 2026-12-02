@@ -480,10 +480,15 @@ function check(string $name, callable $test): void
     $checks[] = $name;
 }
 
-function rejects(string $name, string $reason, callable $test): void
+function rejects(string $name, string $reason, callable $test, ?string $messageContains = null): void
 {
-    check($name, static function () use ($reason, $test): bool {
-        try { $test(); } catch (Rejected $error) { return $error->reason === $reason; }
+    check($name, static function () use ($reason, $test, $messageContains): bool {
+        try {
+            $test();
+        } catch (Rejected $error) {
+            return $error->reason === $reason
+                && ($messageContains === null || str_contains($error->getMessage(), $messageContains));
+        }
         return false;
     });
 }

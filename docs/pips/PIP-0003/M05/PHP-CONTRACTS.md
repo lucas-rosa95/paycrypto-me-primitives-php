@@ -1057,6 +1057,8 @@ revised rule. The [boundary experiment](probe-choice-boundary.php) checks both
 a required list argument and a checked record with a required list field. Both
 preserve the eight reference plans. The outer spelling remains open.
 
+The [explicit-collection review](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45#issuecomment-7348006530) verified all four required collections and eight reference plans at `1541484`. The reviewer reproduced rejection of `tragets` in both HASH160 and `pair` on PHP 8.3.36 and 8.4.27. For the pending location decision, compare null `hash160.sha.inputs` and null `hash160.outputs` while selecting `pair`. Both currently report only `binding-list-required`. For the outer choice decision, compare the caller’s lookup and the observable failure on omission.
+
 #### Remaining joint work
 
 1. Admission: choose the outer choice representation (direct list or intent record) and settle remaining observable errors and declaration location. Both shapes require the list. Each choice requires exactly `at` and `composition`.

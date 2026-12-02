@@ -164,7 +164,12 @@ foreach (['hash160', 'pair'] as $root) {
         'extra' => [['targets' => [], 'tragets' => $pairTargets], 'unknown-map-field'],
         'null' => [['targets' => null], 'target-list-required'],
     ] as $label => [$row, $reason]) {
-        rejects("choices-$label-$root", $reason, static fn () => admitSelected($selected, $root, $row, 'synthetic', 'choices'));
+        rejects(
+            "choices-$label-$root",
+            $reason,
+            static fn () => admitSelected($selected, $root, $row, 'synthetic', 'choices'),
+            array_key_exists('tragets', $row) ? 'tragets' : null
+        );
     }
 }
 foreach (['inputs', 'outputs', 'parameters'] as $field) {
