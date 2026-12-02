@@ -40,8 +40,8 @@ foreach ([[], ['a' => $sha, 'b' => $sha]] as $invalid) {
 // A text value and a PHP array key have different representable domains.
 demand(namedLinks([['port' => '0', 'source' => $sha]])[0]['port'] === '0', 'text-port');
 rejects('integer-key', 'non-text-field', static fn () => keyedLinks([['0' => $sha]], namedSource(...)));
-foreach (['0port', '_bytes', 'éclair'] as $invalidPort) {
-    rejects('invalid-port-initial', 'invalid-port-initial', static fn () => keyedLinks([[$invalidPort => $sha]], namedSource(...)));
+foreach (['0port', '_bytes', 'x÷'] as $invalidPort) {
+    rejects('invalid-port-name', 'invalid-identifier', static fn () => keyedLinks([[$invalidPort => $sha]], namedSource(...)));
 }
 // Both scopes expose the same name. Only the authored category selects its value.
 $inputs = ['network' => ['input-value']];

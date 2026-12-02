@@ -27,6 +27,19 @@ function demand(bool $condition, string $reason): void
     }
 }
 
+function identifier(mixed $value): string
+{
+    demand(is_string($value) && $value !== '', 'non-text-field');
+    $letters = 'A-Za-zÀ-ÖØ-öø-ſ';
+    if (preg_match("/\\A[$letters][{$letters}0-9_-]*\\z/u", $value) === 1) {
+        return $value;
+    }
+    // Only the failure branch locates the offending character for display.
+    $found = preg_match("/\\A([^$letters])|([^{$letters}0-9_-])/u", $value, $match);
+    $detail = $found === 1 ? json_encode($match[0], JSON_THROW_ON_ERROR) : 'invalid UTF-8';
+    throw new Rejected('invalid-identifier', "Invalid identifier character: $detail");
+}
+
 function mapFields(mixed $value, array $required, array $optional = []): array
 {
     demand(is_array($value), 'map-required');
@@ -304,7 +317,7 @@ function pathKey(mixed $path): string
 {
     demand(is_array($path) && $path !== [] && array_is_list($path), 'empty-occurrence-path');
     foreach ($path as $part) {
-        demand(is_string($part) && $part !== '', 'invalid-occurrence-path');
+        identifier($part);
     }
     $key = json_encode($path);
     demand($key !== false, 'invalid-occurrence-path');
@@ -407,6 +420,7 @@ function resolvePlan(
 ): array
 {
     $catalogue = $fixtureCatalogue ?? contracts();
+    identifier($root);
     demand(isset($flows[$root]) && isset($catalogue[$flows[$root]['contract']]), 'unknown-root');
     $contract = $catalogue[$flows[$root]['contract']];
     $bindings = [];
@@ -416,7 +430,7 @@ function resolvePlan(
         if (array_key_exists($key, $bindings)) {
             throw Rejected::occurrence('duplicate-occurrence-binding', $declaration, $root, $key);
         }
-        demand(is_string($entry['composition']), 'invalid-selected-composition');
+        identifier($entry['composition']);
         $bindings[$key] = $entry['composition'];
     }
     $inputs = [];

@@ -71,6 +71,8 @@ simple they appear. Research and validate suitable libraries or runtime
 facilities before selecting implementations. Reference implementation internals
 are evidence to study, not code or architecture to reproduce.
 
+Apply the [project identifier convention](README.md#project-identifier-convention) consistently when defining or referencing Primitives-owned textual domain identifiers.
+
 # Resource scope and reuse
 
 Choose a component's scope from its responsibility and semantic contract, not

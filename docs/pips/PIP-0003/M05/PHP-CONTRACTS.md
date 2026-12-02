@@ -324,8 +324,7 @@ and semantic-connection constraints.
 The following earlier **internal** source candidate repeats port signatures. The [joint checkpoint](#c2-joint-checkpoint--two-authoring-finalists) supersedes its repeated signatures and permits omission of empty step input, step parameter and composition export bindings. The grammar below documents the earlier experiment. `Record` means a PHP list
 of exact `[field, value]` pairs; every listed field is required exactly once,
 including empty lists where applicable. Unknown or duplicate fields fail.
-Identifiers are nonempty ASCII strings matching `[a-z][A-Za-z0-9-]*`, scoped to
-their containing catalogue/record. All collections below are lists, not maps
+This experiment used the superseded ASCII pattern `[a-z][A-Za-z0-9-]*`. Current declarations and references follow the [project identifier convention](../../../../README.md#project-identifier-convention) within their existing scopes. All collections below are lists, not maps
 that may have overwritten duplicates. No JSON/YAML parser or executable PHP
 file loader is part of this proposal; assembly receives data already in memory.
 
@@ -860,11 +859,7 @@ the input binding in `ripe` reads:
 
 Here `bytes` names the destination on `ripe`; the inner `output` identifies the
 output on `sha`. Keeping one entry per binding preserves repeated destinations
-for rejection. Contract port names start with an ASCII letter. This keeps a
-valid destination name textual when PHP receives it as an array key. A zero
-index can be a port's value, but `'0'` cannot name the port. Initial-case
-conventions and the grammar after the first character remain open. The
-earlier lowercase-first identifier regex is historical.
+for rejection. Contract port names follow the project identifier convention. The required initial letter keeps a destination textual when PHP receives it as an array key.
 
 The [binding entry probe](probe-binding-entry.php) normalized all 37 fixture
 bindings identically on PHP 8.3.36 and 8.4.27. Both outer lists retained
@@ -990,25 +985,17 @@ controls exercise this same entry with two binding sets. Only admission needs
 the set identity.
 
 The fixture validates the exact choice fields `at` and `composition`. Omitting either
-required field or adding `compositon` alongside a valid selection fails admission. With the fixture's JSON path key, a segment
-containing byte FF now yields an owned path rejection. C2 must settle the
-identifier grammar and revisit that case with a valid segment before freezing
-the spelling. JSON encoding is a laboratory detail.
+required field or adding `compositon` alongside a valid selection fails admission.
 
-**Local step text (review item 4, exploratory).** The [text
-probe](probe-local-step-text.php) compares ASCII, ASCII plus the fixed Latin
-letters in U+00C0–00D6, U+00D8–00F6 and U+00F8–00FF, and any nonempty UTF-8.
-The first two candidates require an initial letter and also admit ASCII digits,
-hyphen and underscore after it. In 13 cases on PHP 8.3.36 and 8.4.27, the
-existing integrated route preserved valid UTF-8 bytes, including a zero-width
-space, a bidi override and a newline. An invalid FF byte failed path construction.
-Composed and decomposed spellings of the same Portuguese word could select
-different sibling implementations. The fixed Latin candidate admits the composed
-Portuguese spelling and excludes the decomposed spelling, Greek and Czech Š.
-It requires no normalization or script database. Its limited repertoire is a
-deliberate trade-off. A broader Unicode identifier profile and its treatment
-of equivalent spellings remain alternatives for joint discussion. No grammar
-has been selected.
+**Project identifier profile (joint decision, review item 4).** The
+[project convention](../../../../README.md#project-identifier-convention) supersedes
+both the lowercase-first candidate and the earlier ASCII port initial.
+Admission applies the profile to names and their references before resolving
+them. The [route controls](probe-local-step-text.php) admit precomposed
+`revisão` and `krokŠ` and reject decomposed accents, invisible controls,
+pictograms and malformed UTF-8. Escaped offending characters help locate
+invisible input. The earlier [comparison](https://github.com/lucas-rosa95/paycrypto-me-primitives-php/commit/ae9eb6e)
+records how unrestricted UTF-8 admitted two visually equivalent siblings.
 
 Including the historical associative adapter in the HASH160 heap comparison
 gave 105,216 extra peak PHP heap bytes for snapshot construction and 57,560
@@ -1020,7 +1007,7 @@ C6 the advertised-root coverage case below. Final independent review is pending.
 
 **Remaining joint work** for the selected associative form:
 
-1. Decide the identifier grammar, including occurrence path segments. The receiving dependency was resolved for C2 in the joint decision below.
+1. Return the four partial-review dispositions to the independent reviewer.
 2. Admission: observable errors, detection stage and declaration location.
 3. Admitted representation: guarantees after validation and resolution.
 

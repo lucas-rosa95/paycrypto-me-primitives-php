@@ -124,6 +124,18 @@ Architecture, tests, definitions, dependency boundaries, and documentation are t
 
 ---
 
+## Project identifier convention
+
+Use this profile wherever Primitives owns a textual domain identifier, for both
+its declaration and every reference. The first character is an ASCII letter
+or a letter in U+00C0–U+00D6, U+00D8–U+00F6 or U+00F8–U+017F. Subsequent
+characters may also be ASCII digits, hyphen or underscore. Validate the entire
+UTF-8 string and compare its bytes exactly, preserving case. Accents use the
+admitted precomposed spelling. Reject invalid bytes and out-of-range characters
+at admission, including combining marks. For example, `revisão`, `krokŠ` and
+`Left-2` are valid. Fixed protocol values, externally specified identifiers and
+language-level names follow their own contracts.
+
 ## Current architectural direction
 
 The first concrete capability that grounded the architecture is:

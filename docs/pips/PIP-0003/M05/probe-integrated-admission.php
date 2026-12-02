@@ -134,7 +134,7 @@ $badChoices[1]['compositon'] = 'result-a';
 rejects('unknown-choice-field', 'unknown-map-field', static fn () => $admitPair($badChoices, 'siblings'));
 $badChoices = $pairTargets;
 $badChoices[1]['at'][1] = chr(255);
-rejects('fixture-unencodable-path', 'invalid-occurrence-path', static fn () => $admitPair($badChoices, 'siblings'));
+rejects('fixture-unencodable-path', 'invalid-identifier', static fn () => $admitPair($badChoices, 'siblings'));
 
 // Shape admission indexes all flows. Resource resolution visits the selected closure.
 $badSource = $selected;

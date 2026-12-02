@@ -45,8 +45,8 @@ function namedLinks(mixed $value): array
 function associativeFlow(mixed $entry, callable $readStep, callable $readLinks): array
 {
     $flow = mapFields($entry, ['id', 'contract', 'steps'], ['outputs']);
-    $id = textField($flow['id']);
-    $contract = textField($flow['contract']);
+    $id = identifier($flow['id']);
+    $contract = identifier($flow['contract']);
     $catalogue = contracts();
     demand(isset($catalogue[$contract]), 'unknown-contract');
     demand(is_array($flow['steps']) && array_is_list($flow['steps']), 'step-list-required');
