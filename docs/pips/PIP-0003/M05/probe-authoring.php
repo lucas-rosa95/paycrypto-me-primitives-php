@@ -40,7 +40,7 @@ function identifier(mixed $value): string
     throw new Rejected('invalid-identifier', "Invalid identifier character: $detail");
 }
 
-function mapFields(mixed $value, array $required, array $optional = []): array
+function mapFields(mixed $value, array $required, array $optional = [], ?string $flow = null, ?int $stepIndex = null): array
 {
     demand(is_array($value), 'map-required');
     foreach ($value as $key => $_) {
@@ -52,7 +52,10 @@ function mapFields(mixed $value, array $required, array $optional = []): array
     }
     foreach ($required as $key) {
         if (!array_key_exists($key, $value)) {
-            throw new Rejected('missing-map-field', "Missing field: $key");
+            $location = $key === 'id' && $flow !== null && $stepIndex !== null
+                ? " in composition '$flow', step " . ($stepIndex + 1)
+                : '';
+            throw new Rejected('missing-map-field', "Missing field: $key$location");
         }
     }
     return $value;

@@ -97,7 +97,7 @@ function selectedLinks(mixed $entries, ?string $flow = null, ?string $field = nu
 
 function selectedFlow(mixed $entry): array
 {
-    return associativeFlow($entry, static fn ($step, $flow) => keyedTargetStep($step, selectedLinks(...), $flow), selectedLinks(...));
+    return associativeFlow($entry, static fn ($step, $flow, $index) => keyedTargetStep($step, selectedLinks(...), $flow, $index), selectedLinks(...));
 }
 
 function admitSelected(array $source, string $root, array $choices, string $network, string $set): array
@@ -135,6 +135,17 @@ rejects('unknown-choice-field', 'unknown-map-field', static fn () => $admitPair(
 $badChoices = $pairTargets;
 $badChoices[1]['at'][1] = chr(255);
 rejects('fixture-unencodable-path', 'invalid-identifier', static fn () => $admitPair($badChoices, 'siblings'));
+
+foreach ([0, 1] as $index) {
+    $draft = $selected;
+    unset($draft[0]['steps'][$index]['id']);
+    rejects(
+        "missing-step-id-$index",
+        'missing-map-field',
+        static fn () => admitSelected($draft, 'pair', ['targets' => $pairTargets], 'synthetic', 'siblings'),
+        "Missing field: id in composition 'hash160', step " . ($index + 1)
+    );
+}
 
 // Shape errors in HASH160 fail even when admission selects an unrelated root.
 foreach (['inputs', 'parameters', 'outputs'] as $field) {

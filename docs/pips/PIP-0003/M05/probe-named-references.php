@@ -51,10 +51,14 @@ function associativeFlow(mixed $entry, callable $readStep, callable $readLinks):
     demand(isset($catalogue[$contract]), 'unknown-contract');
     demand(is_array($flow['steps']) && array_is_list($flow['steps']), 'step-list-required');
     demand($flow['steps'] !== [], 'steps-not-nonempty-list');
+    $steps = [];
+    foreach ($flow['steps'] as $index => $step) {
+        $steps[] = $readStep($step, $id, $index);
+    }
     return [
         'id' => $id, 'contract' => $contract,
         'inputs' => $catalogue[$contract]['inputs'], 'parameters' => $catalogue[$contract]['parameters'],
-        'steps' => array_map(static fn ($step) => $readStep($step, $id), $flow['steps']),
+        'steps' => $steps,
         'outputs' => $readLinks($flow['outputs'], $id, 'outputs'),
     ];
 }

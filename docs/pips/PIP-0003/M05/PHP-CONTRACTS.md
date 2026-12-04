@@ -1138,9 +1138,23 @@ checks step parameters. The location probe exercises the selected reader
 alongside the historical comparison, including both declarations with an
 `encode` step, for 76 controls on each tested PHP version.
 
+#### Missing step identifier
+
+Joint decision, 2026-12-04. When a step lacks its required `id` and its
+composition id is valid and unambiguous, preserve the missing-field reason
+and identify the composition, the field and the step position in the supplied
+list. The selected reader obtains the index in its existing traversal. The
+shape check formats the one-based position on failure. No position enters
+the admitted plan.
+
+The integrated probe selects `pair` and removes the id from each of two
+`hash160` steps in separate calls. Both calls retain `missing-map-field`
+and identify their respective positions. All 17 composition probes pass
+on PHP 8.3.36 and 8.4.27.
+
 #### Remaining joint work
 
-1. Admission: settle what identifies the record to edit when an owning id is unavailable or conflicting. Start with a missing step id in a composition whose id is valid.
+1. Admission: settle what identifies the record to edit when an owning id is unavailable or conflicting. The missing step field is covered above. Continue with conflicting ids and cases where the composition id itself is unavailable.
 2. Admitted representation: settle guarantees after validation and resolution.
 
 Use the associative form for further examples and probes that address concrete uncertainties. The existing structural evidence does not settle semantic
