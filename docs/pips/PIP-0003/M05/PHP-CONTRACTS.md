@@ -1152,6 +1152,23 @@ The integrated probe selects `pair` and removes the id from each of two
 and identify their respective positions. All 17 composition probes pass
 on PHP 8.3.36 and 8.4.27.
 
+#### Duplicate local step positions — experiment
+
+The [duplicate-step probe](probe-duplicate-step.php) sends a 256-step synthetic
+composition through selected admission. A unique list succeeds. Collisions at
+positions 1/2, 1/256 and 255/256 each produce `duplicate-step`. A separate
+model counts local bookkeeping operations on those same lists. During expansion
+each successfully resolved step adds exactly one key to the local outputs map.
+Thus the current one-based position equals both the traversal index plus one
+and the map count plus one at the collision. An earlier match has no ordinal
+stored in that map. Scanning for it on failure compares 1, 1 and 255 ids in
+the three cases. Recording each first position in a separate local map stores
+1, 255 and 255 entries respectively, or 256 for the valid list. Such a map
+can be discarded when the current expansion returns. The direct caller path
+and the bookkeeping model passed 16 controls per runtime on PHP 8.3.36 and
+8.4.27. These counts measure work, not elapsed time or allocated bytes.
+The required diagnostic content and coverage of unreached steps remain open.
+
 #### Remaining joint work
 
 1. Admission: settle what identifies the record to edit when an owning id is unavailable or conflicting. The missing step field is covered above. Continue with conflicting ids and cases where the composition id itself is unavailable.
