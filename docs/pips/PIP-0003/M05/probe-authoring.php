@@ -349,10 +349,13 @@ function expand(
     $steps = $flow['steps'];
     demand(array_is_list($steps) && ($steps !== [] || ($contract['testEmptySteps'] ?? false)), 'steps-not-nonempty-list');
     $earlier = [];
-    foreach ($flow['steps'] as $call) {
+    foreach ($steps as $stepIndex => $call) {
         $local = $call['id'];
         demand(is_string($local) && $local !== '', 'invalid-step-id');
-        demand(!array_key_exists($local, $earlier), 'duplicate-step');
+        if (array_key_exists($local, $earlier)) {
+            $ordinal = $stepIndex + 1;
+            throw new Rejected('duplicate-step', "Duplicate step id '$local' in composition '$id', step $ordinal.");
+        }
         $position = [...$at, $local];
         $kind = $call['kind'];
         $target = $call['target'];

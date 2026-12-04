@@ -1167,11 +1167,24 @@ the three cases. Recording each first position in a separate local map stores
 can be discarded when the current expansion returns. The direct caller path
 and the bookkeeping model passed 16 controls per runtime on PHP 8.3.36 and
 8.4.27. These counts measure work, not elapsed time or allocated bytes.
-The required diagnostic content and coverage of unreached steps remain open.
+#### Duplicate local step diagnostic
+
+Joint decision, 2026-12-04. On detecting a repeated step id, retain the
+`duplicate-step` reason and report the owning composition, repeated id and
+one-based position of the entry that triggered rejection. The resolver reads
+the current iteration index and formats the message only on collision.
+
+**Deferred performance question.** Recovery of the first position is outside
+the current implementation. Revisit if a maintenance case shows that the
+reported location and id are insufficient to find the other entry. Compare
+a failure-only search with storing positions per resolved step. Measure their
+contribution to full admission on representative nested flows, including time
+on success and failure and peak memory. The operation counts above are the
+baseline for that comparison. Coverage of unreached steps remains open.
 
 #### Remaining joint work
 
-1. Admission: settle what identifies the record to edit when an owning id is unavailable or conflicting. The missing step field is covered above. Continue with conflicting ids and cases where the composition id itself is unavailable.
+1. Admission: settle what identifies the record to edit when an owning id is unavailable or conflicting. The missing step field is covered above. Continue with missing or conflicting composition ids and the coverage of duplicate local ids outside the selected flow.
 2. Admitted representation: settle guarantees after validation and resolution.
 
 Use the associative form for further examples and probes that address concrete uncertainties. The existing structural evidence does not settle semantic
