@@ -1182,6 +1182,19 @@ contribution to full admission on representative nested flows, including time
 on success and failure and peak memory. The operation counts above are the
 baseline for that comparison. Coverage of unreached steps remains open.
 
+**Coverage experiment, pending joint decision.** The
+[reproduction scripts and measurements](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45#issuecomment-7446356332)
+compare the current reached-only check with three reader variants. All
+preserved the eight reference plans. A temporary set in the existing read
+loop caught the second sibling with the same ID even under an unrelated root.
+On PHP 8.3.36 and 8.4.27 it added about 2.5–2.6 µs to median admission of the
+ordinary pair fixture. For a collision at step 2 of 256, it rejected in about
+15 µs. Checking the normalized list in a separate pass took about 1 ms there.
+An ordered map keyed by ID also caught the collision during reading and raised
+the full valid admission heap peak by 5,376 bytes in the long fixture. Timing
+depends on workload. Whether an invalid declaration should prevent admission
+of an unrelated root remains the open question.
+
 #### Missing composition identifier
 
 Joint decision, 2026-12-04. When an authored composition lacks its required
