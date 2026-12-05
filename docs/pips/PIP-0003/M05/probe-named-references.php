@@ -52,8 +52,16 @@ function associativeFlow(mixed $entry, callable $readStep, callable $readLinks, 
     demand(is_array($flow['steps']) && array_is_list($flow['steps']), 'step-list-required');
     demand($flow['steps'] !== [], 'steps-not-nonempty-list');
     $steps = [];
+    $seen = [];
     foreach ($flow['steps'] as $index => $step) {
-        $steps[] = $readStep($step, $id, $index);
+        $parsed = $readStep($step, $id, $index);
+        $local = $parsed['id'];
+        if (isset($seen[$local])) {
+            $ordinal = $index + 1;
+            throw new Rejected('duplicate-step', "Duplicate step id '$local' in composition '$id', step $ordinal.");
+        }
+        $seen[$local] = true;
+        $steps[] = $parsed;
     }
     return [
         'id' => $id, 'contract' => $contract,

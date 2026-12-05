@@ -161,6 +161,15 @@ foreach ([0, 1] as $index) {
     );
 }
 
+// The same sibling ID collision blocks both roots before either is expanded.
+$draft = $selected;
+$draft[0]['steps'][1]['id'] = 'sha';
+foreach ([['hash160', [], 'mainnet'], ['pair', $pairTargets, 'synthetic']] as [$root, $choices, $network]) {
+    rejects("duplicate-sibling-step-$root", 'duplicate-step', static fn () =>
+        admitSelected($draft, $root, ['targets' => $choices], $network, 'siblings'),
+        "Duplicate step id 'sha' in composition 'hash160', step 2.");
+}
+
 // Shape errors in HASH160 fail even when admission selects an unrelated root.
 foreach (['inputs', 'parameters', 'outputs'] as $field) {
     $bad = $selected;

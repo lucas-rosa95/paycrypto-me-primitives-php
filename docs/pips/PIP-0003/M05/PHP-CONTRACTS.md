@@ -1171,7 +1171,7 @@ and the bookkeeping model passed 16 controls per runtime on PHP 8.3.36 and
 
 Joint decision, 2026-12-04. On detecting a repeated step id, retain the
 `duplicate-step` reason and report the owning composition, repeated id and
-one-based position of the entry that triggered rejection. The resolver reads
+one-based position of the entry that triggered rejection. The original resolver check reads
 the current iteration index and formats the message only on collision.
 
 **Deferred performance question.** Recovery of the first position is outside
@@ -1180,11 +1180,11 @@ reported location and id are insufficient to find the other entry. Compare
 a failure-only search with storing positions per resolved step. Measure their
 contribution to full admission on representative nested flows, including time
 on success and failure and peak memory. The operation counts above are the
-baseline for that comparison. Coverage of unreached steps remains open.
+baseline for that comparison. The subsequent coverage decision appears below.
 
-**Coverage experiment, pending joint decision.** The
+**Coverage experiment.** The
 [reproduction scripts and measurements](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45#issuecomment-7446356332)
-compare the current reached-only check with three reader variants. All
+compare the earlier reached-only check with three reader variants. All
 preserved the eight reference plans. A temporary set in the existing read
 loop caught the second sibling with the same ID even under an unrelated root.
 On PHP 8.3.36 and 8.4.27 it added about 2.5–2.6 µs to median admission of the
@@ -1192,8 +1192,23 @@ ordinary pair fixture. For a collision at step 2 of 256, it rejected in about
 15 µs. Checking the normalized list in a separate pass took about 1 ms there.
 An ordered map keyed by ID also caught the collision during reading and raised
 the full valid admission heap peak by 5,376 bytes in the long fixture. Timing
-depends on workload. Whether an invalid declaration should prevent admission
-of an unrelated root remains the open question.
+depends on workload. The experiment moved uniqueness checking to the reader on its isolated
+selected entry path.
+
+#### Sibling step ID coverage
+
+Joint decision, 2026-12-05. Every supplied composition must have unique local
+step IDs, including a composition outside the selected root. While reading its
+ordered steps, use a temporary set of validated IDs scoped to that declaration.
+On collision, abort with `duplicate-step`, the owner, the repeated ID and the
+current one-based position. Preserve authored IDs. Different compositions may
+use the same ID, and distinct steps may call the same resource. Each expansion
+of a reused composition still resolves its own bindings and earlier outputs.
+
+The [integrated controls](probe-integrated-admission.php) repeat the same
+collision with roots `hash160` and `pair`. The shared lab resolver still checks
+duplicates because some historical experiments pass normalized arrays directly.
+The timings above describe the isolated candidate, which checked uniqueness once.
 
 #### Missing composition identifier
 
@@ -1257,8 +1272,7 @@ recovering the locations.
 
 #### Remaining joint work
 
-1. Admission: settle what identifies the record to edit when an owning id is unavailable or conflicting. The missing step field is covered above. Continue with coverage of duplicate local step ids outside the selected flow.
-2. Admitted representation: settle guarantees after validation and resolution.
+Admitted representation: settle guarantees after validation and resolution.
 
 Use the associative form for further examples and probes that address concrete uncertainties. The existing structural evidence does not settle semantic
 qualification or performance. Omission for other collections,
