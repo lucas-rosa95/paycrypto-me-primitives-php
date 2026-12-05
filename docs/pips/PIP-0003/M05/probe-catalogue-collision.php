@@ -53,7 +53,8 @@ $inputs = ['valid' => $catalogue];
 foreach ([2, 249] as $first) {
     $draft = $catalogue;
     $draft[$first - 1]['id'] = $draft[255]['id'];
-    rejects("actual-collision-$first", 'duplicate-flow', static fn () => $admit($draft));
+    rejects("actual-collision-$first", 'duplicate-flow', static fn () => $admit($draft),
+        "Duplicate composition id 'generated-256' at entries $first and 256.");
     $inputs["first-$first"] = $draft;
     $repair = $draft;
     $repair[$first - 1]['id'] = "generated-$first";

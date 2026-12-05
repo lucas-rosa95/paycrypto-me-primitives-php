@@ -264,7 +264,18 @@ function indexFlow(array &$flows, array $flow): void
 {
     $id = $flow['id'];
     demand(is_string($id) && $id !== '', 'invalid-id');
-    demand(!isset($flows[$id]), 'duplicate-flow');
+    if (isset($flows[$id])) {
+        // A fresh catalogue appends one key per accepted entry, in source order.
+        $first = 0;
+        foreach ($flows as $previousId => $_) {
+            ++$first;
+            if ((string) $previousId === $id) {
+                break;
+            }
+        }
+        $current = count($flows) + 1;
+        throw new Rejected('duplicate-flow', "Duplicate composition id '$id' at entries $first and $current.");
+    }
     $flows[$id] = $flow;
 }
 

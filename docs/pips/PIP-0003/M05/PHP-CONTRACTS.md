@@ -1209,11 +1209,42 @@ respectively, and zero on valid input. Saving positions used 255 entries
 before rejection or 256 on success. Both strategies identified the same pair.
 These are operation counts on synthetic inputs. Human repair time, wall-clock
 latency, peak memory and recovery of generator source locations were outside
-the experiment. The minimum composition collision diagnostic awaits agreement.
+the original experiment.
+
+#### Duplicate composition identifier
+
+Joint decision, 2026-12-04. A catalogue collision reports `duplicate-flow`,
+the repeated id and both one-based composition positions. The selected index
+already appends one validated id per accepted declaration in source order.
+On a collision it walks those existing keys until the first match, takes the
+current position from the number of accepted entries plus one, and throws.
+A valid catalogue performs zero diagnostic scans and stores zero ordinals.
+An invalid catalogue incurs at most one such scan per admission.
+
+The [cost probe](authoring-lab/catalogue-cost.php) compares full experimental
+admissions of 16, 256 and 1,024 generated two-step declarations on PHP 8.3.36
+and 8.4.27. Run with CLI OPcache disabled. After warm-up, eight batches rotate
+four variants: current position alone, search the source, search the indexed
+keys, or save an ordinal inside each normalized record. Each checks the
+resulting plan or failure. At 1,024 entries all four had the same median
+incremental PHP heap peak on valid input (3,913,160 bytes) and for a duplicate
+at 1,023/1,024 (3,903,712 bytes). The elapsed ranges overlap for those cases.
+Inline storage eliminates the linear search but adds an assignment to every
+accepted record. This fixture does not establish a material overall timing
+or heap advantage for that alternative.
+
+With 1,023 records already indexed, the probe separately times the actual
+selected collision branch including throwing and catching. At first positions
+2 and 1,023 its medians were 0.83 and 28.33 µs on PHP 8.3, and 0.84 and
+26.46 µs on PHP 8.4. The corresponding full late-failure key-search trials
+took 13.70 and 13.85 ms. These synthetic admission measurements cover PHP
+heap and elapsed time for this workload. Revisit if a representative workload
+repeatedly rejects large catalogues and profiles attribute material time to
+recovering the locations.
 
 #### Remaining joint work
 
-1. Admission: settle what identifies the record to edit when an owning id is unavailable or conflicting. The missing step field is covered above. Continue with conflicting composition ids and the coverage of duplicate local ids outside the selected flow.
+1. Admission: settle what identifies the record to edit when an owning id is unavailable or conflicting. The missing step field is covered above. Continue with coverage of duplicate local step ids outside the selected flow.
 2. Admitted representation: settle guarantees after validation and resolution.
 
 Use the associative form for further examples and probes that address concrete uncertainties. The existing structural evidence does not settle semantic
