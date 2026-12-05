@@ -1192,6 +1192,25 @@ on failure. With `pair` selected, the integrated probe independently removes
 the ids of `p2pkh-address` and `nested-witness-address`. Both use the
 `key-hash-address` contract. Their positions distinguish entries 3 and 4.
 
+#### Generated catalogue collision experiment
+
+The [catalogue probe](probe-catalogue-collision.php) generates 256 unique
+declarations and admits the catalogue with HASH160 selected. Two mutations
+independently replace the id at entry 2 or 249 with the valid id from entry
+256. Both fail with `duplicate-flow`. The experimental current-position
+diagnostic gives the same id and entry 256 for both faults. Adding the first
+position distinguishes the two records the generator changed. Renaming only
+entry 256 also restores admission and the selected plan, but leaves the
+catalogue different from the generator's expected output. Which entry to
+edit depends on the author's expected declaration.
+
+On PHP 8.3.36 and 8.4.27 a forward search on failure compared 2 or 249 ids,
+respectively, and zero on valid input. Saving positions used 255 entries
+before rejection or 256 on success. Both strategies identified the same pair.
+These are operation counts on synthetic inputs. Human repair time, wall-clock
+latency, peak memory and recovery of generator source locations were outside
+the experiment. The minimum composition collision diagnostic awaits agreement.
+
 #### Remaining joint work
 
 1. Admission: settle what identifies the record to edit when an owning id is unavailable or conflicting. The missing step field is covered above. Continue with conflicting composition ids and the coverage of duplicate local ids outside the selected flow.
