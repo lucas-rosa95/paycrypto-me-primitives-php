@@ -42,9 +42,9 @@ function namedLinks(mixed $value): array
     }, $value);
 }
 
-function associativeFlow(mixed $entry, callable $readStep, callable $readLinks): array
+function associativeFlow(mixed $entry, callable $readStep, callable $readLinks, ?int $entryIndex = null): array
 {
-    $flow = mapFields($entry, ['id', 'contract', 'steps', 'outputs']);
+    $flow = mapFields($entry, ['id', 'contract', 'steps', 'outputs'], entryIndex: $entryIndex);
     $id = identifier($flow['id']);
     $contract = identifier($flow['contract']);
     $catalogue = contracts();

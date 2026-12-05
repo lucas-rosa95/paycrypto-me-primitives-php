@@ -28,11 +28,11 @@ function integratedPlan(
 {
     demand(array_is_list($source), 'flows-not-list');
     $flows = [];
-    foreach ($source as $flow) {
+    foreach ($source as $entryIndex => $flow) {
         if ($readFlow === null) {
             checkLeaves($flow);
         } else {
-            $flow = $readFlow($flow);
+            $flow = $readFlow($flow, $entryIndex);
         }
         indexFlow($flows, $flow);
     }
@@ -95,9 +95,14 @@ function selectedLinks(mixed $entries, ?string $flow = null, ?string $field = nu
     return keyedLinks($entries, selectedSource(...), $flow, $field, $step);
 }
 
-function selectedFlow(mixed $entry): array
+function selectedFlow(mixed $entry, ?int $entryIndex = null): array
 {
-    return associativeFlow($entry, static fn ($step, $flow, $index) => keyedTargetStep($step, selectedLinks(...), $flow, $index), selectedLinks(...));
+    return associativeFlow(
+        $entry,
+        static fn ($step, $flow, $index) => keyedTargetStep($step, selectedLinks(...), $flow, $index),
+        selectedLinks(...),
+        $entryIndex
+    );
 }
 
 function admitSelected(array $source, string $root, array $choices, string $network, string $set): array
@@ -136,6 +141,15 @@ $badChoices = $pairTargets;
 $badChoices[1]['at'][1] = chr(255);
 rejects('fixture-unencodable-path', 'invalid-identifier', static fn () => $admitPair($badChoices, 'siblings'));
 
+foreach (['p2pkh-address', 'nested-witness-address'] as $owner) {
+    $draft = $selected;
+    $index = array_search($owner, array_column($draft, 'id'), true);
+    demand($index !== false && $draft[$index]['contract'] === 'key-hash-address', 'expected-shared-contract');
+    unset($draft[$index]['id']);
+    rejects("missing-composition-id-$owner", 'missing-map-field',
+        static fn () => admitSelected($draft, 'pair', ['targets' => $pairTargets], 'synthetic', 'siblings'),
+        'Missing field: id in composition entry ' . ($index + 1));
+}
 foreach ([0, 1] as $index) {
     $draft = $selected;
     unset($draft[0]['steps'][$index]['id']);

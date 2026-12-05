@@ -1182,9 +1182,19 @@ contribution to full admission on representative nested flows, including time
 on success and failure and peak memory. The operation counts above are the
 baseline for that comparison. Coverage of unreached steps remains open.
 
+#### Missing composition identifier
+
+Joint decision, 2026-12-04. When an authored composition lacks its required
+`id`, admission retains `missing-map-field` and reports the field and the
+one-based position of the composition in the supplied list. The selected
+reader receives the index from the existing traversal and formats the location
+on failure. With `pair` selected, the integrated probe independently removes
+the ids of `p2pkh-address` and `nested-witness-address`. Both use the
+`key-hash-address` contract. Their positions distinguish entries 3 and 4.
+
 #### Remaining joint work
 
-1. Admission: settle what identifies the record to edit when an owning id is unavailable or conflicting. The missing step field is covered above. Continue with missing or conflicting composition ids and the coverage of duplicate local ids outside the selected flow.
+1. Admission: settle what identifies the record to edit when an owning id is unavailable or conflicting. The missing step field is covered above. Continue with conflicting composition ids and the coverage of duplicate local ids outside the selected flow.
 2. Admitted representation: settle guarantees after validation and resolution.
 
 Use the associative form for further examples and probes that address concrete uncertainties. The existing structural evidence does not settle semantic
