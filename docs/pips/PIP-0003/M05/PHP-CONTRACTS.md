@@ -1270,6 +1270,30 @@ heap and elapsed time for this workload. Revisit if a representative workload
 repeatedly rejects large catalogues and profiles attribute material time to
 recovering the locations.
 
+#### Inspection views and admission provenance — experiment
+
+At revision `59f2199`, the selected C2 reader returns an array with nodes and
+exports. The [plan view probe](probe-plan-view.php) swaps the two distinct
+exports of `pair` in a copy, then requests the same swap through a fresh authored
+declaration. The edited copy and the independently admitted view compare
+strictly equal. The original stays intact. Passing the edited view to the
+selected authoring entry fails with `flows-not-list`. Comparing contents can
+establish wiring equality but cannot establish how the caller obtained them.
+
+A separate control uses the historical symbolic runner in its own fixture
+format. Redirecting just the result origin from the result builder to the
+terminal preserves the entire invocation trace and returns a different
+symbolic value. Running the original plan again reproduces the original value.
+There is no route from the selected C2 view into this runner or into a shipped
+executor at the examined revision. Both controls passed on PHP 8.3.36 and 8.4.27.
+
+**Proposed guarantee for joint review.** A consumer relying on completed
+admission uses the state owned by that admission. An inspection view may be
+copied and edited without granting the copy the standing of an admitted plan.
+An internal array held exclusively by the library could satisfy the guarantee.
+No public import, wrapper type or additional declaration copy is assumed.
+C6 should exercise the real consumer boundary once assembly and invocation exist.
+
 #### Remaining joint work
 
 Admitted representation: settle guarantees after validation and resolution.
@@ -1451,6 +1475,13 @@ The integrated probe indexes every fixture declaration. With an unknown
 capability in HASH160, selecting `pair` still succeeds and selecting `hash160`
 fails. C6 must verify every advertised binding at assembly before exposing a
 usable operation. A successful single-root probe cannot establish that coverage.
+
+When assembly and invocation are available, repeat the [plan view
+control](#inspection-views-and-admission-provenance--experiment) through the
+supported inspection and invocation paths. Editing a returned view must leave
+the originally selected producer observable in the result. If a consumer
+accepts caller-supplied plan data, verify how it establishes admission before
+use. The C2 guarantee is under discussion. C6 owns this integration check.
 
 Propose three admission passes followed by one execution rule:
 
