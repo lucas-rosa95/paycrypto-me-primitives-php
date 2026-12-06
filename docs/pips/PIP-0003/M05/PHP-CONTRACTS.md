@@ -1287,12 +1287,14 @@ symbolic value. Running the original plan again reproduces the original value.
 There is no route from the selected C2 view into this runner or into a shipped
 executor at the examined revision. Both controls passed on PHP 8.3.36 and 8.4.27.
 
-**Proposed guarantee for joint review.** A consumer relying on completed
-admission uses the state owned by that admission. An inspection view may be
-copied and edited without granting the copy the standing of an admitted plan.
-An internal array held exclusively by the library could satisfy the guarantee.
-No public import, wrapper type or additional declaration copy is assumed.
-C6 should exercise the real consumer boundary once assembly and invocation exist.
+#### Operation bound to admitted state
+
+Joint decision, 2026-12-06. Assembly binds the operation to its validated,
+resolved state. A caller may edit a detached inspection view. Subsequent
+invocations use the bindings established at admission, without accepting a
+replacement plan or comparing plan arrays per call. To change the wiring,
+submit the revised declaration for admission. The internal PHP layout remains
+open. C6 owns the integration check and the [assembly sizing follow-up](#assembly-sizing-follow-up--c6).
 
 #### Invocation cost and expanded plan size — experiment
 
@@ -1323,12 +1325,14 @@ difference about 0.23 µs and a final export difference 304–317 µs. Comparing
 contents answers equality, even when two equal values have different histories.
 In a separate six-node symbolic runner, full invocation measured 4.82/5.43 µs
 and invocation with an independent equality guard 7.07/7.29 µs, respectively.
-These measurements include no providers or production runtime. The proposal
-requires no plan comparison on invocation.
+These symbolic measurements cover invocation and array comparison. Assembly
+time and peak heap under the intended workload still need measurement.
 
 #### Remaining joint work
 
-Admitted representation: settle guarantees after validation and resolution.
+Next, review the supported construction paths against the agreed admission
+guarantee, including direct construction and reconstruction from serialized
+data. The concrete immutable layout and final C2 review remain open.
 
 Use the associative form for further examples and probes that address concrete uncertainties. The existing structural evidence does not settle semantic
 qualification or performance. Omission for other collections,
@@ -1511,15 +1515,27 @@ usable operation. A successful single-root probe cannot establish that coverage.
 When assembly and invocation are available, repeat the [plan view
 control](#inspection-views-and-admission-provenance--experiment) through the
 supported inspection and invocation paths. Editing a returned view must leave
-the originally selected producer observable in the result. If a consumer
-accepts caller-supplied plan data, verify how it establishes admission before
-use. The C2 guarantee is under discussion. C6 owns this integration check.
+the originally selected producer observable in the result. C6 owns this
+integration check for the [agreed C2 guarantee](#operation-bound-to-admitted-state).
 
-Expanded size is also relevant at setup even without a per-invocation comparison.
-When qualifying the setup workload, measure expanded occurrences, path depth
-and heap for the admitted catalogues. Use the [repeated-child fixture](#invocation-cost-and-expanded-plan-size--experiment)
-to distinguish declared step count from expanded size. Whether setup needs a
-resource budget, and its unit and value if justified, remain open in C6.
+#### Assembly sizing follow-up — C6
+
+Before qualifying assembly, once a representative construction path exists,
+measure the catalogues and plans built together for the intended workload.
+Record expanded occurrence count, occurrence-path depth, total assembly time
+and peak heap. Include the [repeated-child control](#invocation-cost-and-expanded-plan-size--experiment):
+20 authored steps produced 1,024 expanded nodes, while the eight reference
+plans contained 2–11. The timing table measures comparison of already built
+arrays and cannot supply an assembly budget.
+
+Use the measured workload and the target environment to decide whether a
+resource limit is warranted, its unit, threshold and enforcement point. A
+limit intended to bound peak allocation must take effect during or before
+the allocation it protects. No numeric ceiling has been agreed. Revisit
+earlier if a binding memory or latency budget emerges or a concrete C2 layout
+choice materially changes expansion cost.
+
+#### Proposed admission passes and invocation
 
 Propose three admission passes followed by one execution rule:
 
