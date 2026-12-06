@@ -1294,6 +1294,38 @@ An internal array held exclusively by the library could satisfy the guarantee.
 No public import, wrapper type or additional declaration copy is assumed.
 C6 should exercise the real consumer boundary once assembly and invocation exist.
 
+#### Invocation cost and expanded plan size — experiment
+
+The [bound invocation control](probe-plan-view.php) captures the compiled
+scalar fixture by value. Inspection returns a view. Redirecting its export
+changes the editable copy. Invoking the bound operation still yields the
+original result builder's value without receiving or comparing a plan.
+This tests one fixture ownership model. The public C6 assembly remains open.
+
+The eight reference plans contain 2–11 expanded capability nodes. No numeric
+maximum for an expanded plan is agreed. In the [cost probe](authoring-lab/plan-comparison-cost.php)
+two calls per parent reuse the same child. Twenty authored steps across ten
+acyclic declarations expand to 1,024 capability occurrences. This is a
+structural stress fixture with an unused branch, not a qualified HASH160 flow.
+Cycle rejection alone does not bound the size across different catalogues.
+
+| Expanded nodes | Independently admitted equal arrays, PHP 8.3.36 | PHP 8.4.27 |
+| ---: | ---: | ---: |
+| 2 | 0.49 µs | 0.46 µs |
+| 32 | 6.80 µs | 6.29 µs |
+| 256 | 70.28 µs | 72.02 µs |
+| 1,024 | 299.87 µs | 317.01 µs |
+
+Each cell is the median of nine batches of strict comparisons in offline PHP
+CLI with OPcache disabled, including loop and callback time. At 1,024 nodes,
+ordinary PHP assignment with shared storage measured about 0.05 µs, a first-node
+difference about 0.23 µs and a final export difference 304–317 µs. Comparing
+contents answers equality, even when two equal values have different histories.
+In a separate six-node symbolic runner, full invocation measured 4.82/5.43 µs
+and invocation with an independent equality guard 7.07/7.29 µs, respectively.
+These measurements include no providers or production runtime. The proposal
+requires no plan comparison on invocation.
+
 #### Remaining joint work
 
 Admitted representation: settle guarantees after validation and resolution.
@@ -1482,6 +1514,12 @@ supported inspection and invocation paths. Editing a returned view must leave
 the originally selected producer observable in the result. If a consumer
 accepts caller-supplied plan data, verify how it establishes admission before
 use. The C2 guarantee is under discussion. C6 owns this integration check.
+
+Expanded size is also relevant at setup even without a per-invocation comparison.
+When qualifying the setup workload, measure expanded occurrences, path depth
+and heap for the admitted catalogues. Use the [repeated-child fixture](#invocation-cost-and-expanded-plan-size--experiment)
+to distinguish declared step count from expanded size. Whether setup needs a
+resource budget, and its unit and value if justified, remain open in C6.
 
 Propose three admission passes followed by one execution rule:
 

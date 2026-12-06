@@ -41,4 +41,12 @@ demand($actual['trace'] === $expected['trace'], 'expected-same-trace');
 demand($expected['values']['result']['capability'] === 'make-result'
     && $actual['values']['result']['capability'] === 'p2pkh-terminal', 'expected-changed-producer');
 demand(\fitnessRun($compiled) === $expected, 'original-changed');
+// Model binding an operation to the compiled scalar fixture at assembly.
+// Its invocation takes no replacement plan. Both closures capture by value.
+$inspect = static fn (): array => $compiled;
+$invoke = static fn (): array => \fitnessRun($compiled);
+$inspection = $inspect();
+$inspection['outputs']['result'] = $redirected['outputs']['result'];
+demand($inspection === $redirected, 'expected-redirected-inspection');
+demand($invoke() === $expected && $inspect() === $compiled, 'bound-invocation-changed');
 echo PHP_VERSION, ": plan view controls passed\n";
