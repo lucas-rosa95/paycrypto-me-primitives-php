@@ -49,7 +49,14 @@ function compareConstruction(array $operations): array
     return $samples;
 }
 
-foreach (['reference-1', 'chain', 'sparse'] as $name) {
+$exportComparison = in_array('--exports', $argv, true);
+$names = $exportComparison
+    ? ['reference-1', 'unused-child-export', 'consumed-child-export', '64-unused-child-exports']
+    : ['reference-1', 'chain', 'sparse'];
+$builds = $exportComparison
+    ? [ProbeOriginBuild::AtProducer, ProbeOriginBuild::FirstUseIndexed, ProbeOriginBuild::RetainedUse]
+    : [ProbeOriginBuild::AtProducer, ProbeOriginBuild::FirstUse, ProbeOriginBuild::FirstUseIndexed];
+foreach ($names as $name) {
     [$catalogue, $root, $choices, $network] = $workloads[$name];
     $flows = [];
     foreach ($catalogue as $index => $entry) {

@@ -1463,10 +1463,55 @@ construction if a representative workload shows enough unreferenced ports to
 change assembly cost. The [C6 sizing handoff](#assembly-sizing-follow-up--c6)
 owns production measurements.
 
+#### Validating an unused child export before constructing its record
+
+In the [integrated probe](probe-output-construction.php), `unused.ripe.digest`
+is a declared export of a reached child composition. The parent ignores it.
+The fourth variant validates the producer and port in the child's own frame and
+forwards the node index and port through nested bindings. Only a capability
+input, capability parameter or root export needs the readonly object. A table
+local to admission shares each constructed origin by node index and port.
+All child nodes remain in the plan. The eight reference inspection views and
+the nested identity controls still pass.
+
+Changing the ignored child's export port to `typo` rejects admission with
+`unknown-or-future-output`. With an additional unknown capability later in
+the parent, the same child error occurs first. Repairing only the child exposes
+the parent error. An invalid field projection at the ignored export is also
+rejected. In a temporary negative control, bypassing just the ignored child's
+export resolution admitted the port typo with all four capability nodes still
+present. These checks exercise the existing structural resolver.
+
+The [cost probe](authoring-lab/output-construction-cost.php) accepts `--exports`.
+It compares producer construction, indexed first lookup and construction at
+retained use with the same rotating batches and separate PHP heap measurement
+as above. The table shows producer / retained-use results for **full admission**.
+Constructor counts came from a separate instrumented run, outside the timings.
+An unused capability output port and a valid child export ignored by its parent
+are distinct workloads.
+
+| Workload | Records | Extra peak bytes (both PHP versions) | Median µs, PHP 8.3.36 | Median µs, PHP 8.4.27 |
+| --- | --- | --- | --- | --- |
+| Mainnet P2PKH reference | 8 / 8 | 70,680 / 71,664 | 266.75 / 282.63 | 269.95 / 279.02 |
+| One ignored child export | 4 / 3 | 26,592 / 26,568 | 84.11 / 89.18 | 84.50 / 87.10 |
+| Same child export consumed | 4 / 4 | 26,592 / 26,616 | 84.14 / 84.00 | 85.80 / 88.40 |
+| 64 ignored child exports | 130 / 66 | 274,600 / 291,880 | 1,583.25 / 1,633.01 | 1,572.42 / 1,634.04 |
+
+With 64 ignored exports, switching from a table per producer in the initial
+prototype to a single table keyed by node index and port reduced the variant's
+peak from 312,864 to 291,880 bytes. The indexed first-lookup comparison still
+built all 130 records and peaked at 274,520 bytes. Full-admission timing ranges
+overlapped for the ignored-child cases. Fewer constructor calls saved 24 bytes
+at peak in the original four-node case and increased peak heap by 17,280 bytes
+in the larger fixture relative to producer construction. These results support
+producer construction for the present scope. The construction point awaits
+joint decision. Production sizing remains with C6.
+
 #### Remaining joint work
 
-Next, review [construction at the producer versus first use](#output-construction-during-resolution--experiment)
-and decide where to create each shared output reference. The rest of the
+Next, consider the [unused child export results](#validating-an-unused-child-export-before-constructing-its-record)
+alongside the producer and first-use comparison, then decide where to create
+each shared output reference. The rest of the
 immutable layout and final C2 review remain open.
 
 Use the associative form for further examples and probes that address concrete uncertainties. The existing structural evidence does not settle semantic
@@ -1664,6 +1709,7 @@ plans contained 2–11. The timing table measures comparison of already built
 arrays and cannot supply an assembly budget. If representative workloads have
 many unreferenced capability ports, compare declared, constructed and retained
 origins using the [output construction experiment](#output-construction-during-resolution--experiment).
+For ignored composition exports, use the [separate child workload](#validating-an-unused-child-export-before-constructing-its-record).
 
 Use the measured workload and the target environment to decide whether a
 resource limit is warranted, its unit, threshold and enforcement point. A

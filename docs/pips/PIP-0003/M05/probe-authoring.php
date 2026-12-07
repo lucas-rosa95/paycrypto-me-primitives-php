@@ -325,6 +325,27 @@ enum ProbeOriginBuild
     case AtProducer;
     case FirstUse;
     case FirstUseIndexed;
+    case RetainedUse;
+}
+
+// Assembly-local identity for references forwarded across composition boundaries.
+final class ProbeRetainedOrigins
+{
+    private array $records = [];
+
+    public function materialize(array $source, array $nodes): array|ProbeOutputOrigin
+    {
+        if (is_int($source[0])) {
+            [$index, $port] = $source;
+            // The numeric node index ends at the first colon.
+            $key = $index . ':' . $port;
+            return $this->records[$key] ??= new ProbeOutputOrigin($nodes[$index]['at'], $port);
+        }
+        if ($source[0] === 'field') {
+            $source[1] = $this->materialize($source[1], $nodes);
+        }
+        return $source;
+    }
 }
 
 function source(array $ref, array $inputs, array $parameters, array $earlier): array
@@ -333,7 +354,7 @@ function source(array $ref, array $inputs, array $parameters, array $earlier): a
 }
 
 // Only the first-use variants write back into this expansion's earlier-output table.
-function resolveSource(array $ref, array $inputs, array $parameters, array &$earlier, array $at, array $nodes = []): array|ProbeOutputOrigin
+function resolveSource(array $ref, array $inputs, array $parameters, array &$earlier, array $at, array $nodes = [], bool $forwardIndex = false): array|ProbeOutputOrigin
 {
     $kind = $ref[0] ?? '';
     if (in_array($kind, ['input', 'parameter'], true)) {
@@ -353,6 +374,9 @@ function resolveSource(array $ref, array $inputs, array $parameters, array &$ear
         }
         // The indexed variant retains the producer node index until first use.
         if (is_int($origin)) {
+            if ($forwardIndex) {
+                return [$origin, $ref[2]];
+            }
             return $earlier[$ref[1]][$ref[2]] = new ProbeOutputOrigin($nodes[$origin]['at'], $ref[2]);
         }
         return $origin;
@@ -362,7 +386,7 @@ function resolveSource(array $ref, array $inputs, array $parameters, array &$ear
         demand(in_array($ref[1][0] ?? '', ['input', 'parameter', 'output'], true), 'nested-projection');
         // Only a fixture field-name gate. NO producer/type/lineage proof is claimed.
         demand(in_array($ref[2], ['publicKey', 'p2pkhVersion', 'p2shVersion', 'segwitHrp'], true), 'unknown-field-projection');
-        return ['field', resolveSource($ref[1], $inputs, $parameters, $earlier, $at, $nodes), $ref[2]];
+        return ['field', resolveSource($ref[1], $inputs, $parameters, $earlier, $at, $nodes, $forwardIndex), $ref[2]];
     }
     throw new Rejected('unknown-reference-kind');
 }
@@ -382,6 +406,7 @@ function expand(
     string $id, array $flows, array $bindings, array &$used, array &$nodes,
     string $declaration, array $at = [], array $inputs = [], array $parameters = [], array $stack = [],
     ?array $fixtureCatalogue = null, ProbeOriginBuild $originBuild = ProbeOriginBuild::Tuple,
+    ?ProbeRetainedOrigins $retained = null,
 ): array {
     demand(isset($flows[$id]), 'unknown-composition');
     demand(!in_array($id, $stack, true), 'composition-cycle');
@@ -424,19 +449,22 @@ function expand(
             demand($kind === 'capability' && isset(capabilities()[$target]), 'unknown-capability');
             $spec = capabilities()[$target];
         }
+        $consumer = $kind === 'capability' ? $retained : null;
         $boundInputs = [];
         foreach (links($call['inputs'], $spec['inputs']) as $port => $ref) {
-            $boundInputs[$port] = resolveSource($ref, $inputs, $parameters, $earlier, $at, $nodes);
+            $origin = resolveSource($ref, $inputs, $parameters, $earlier, $at, $nodes, $retained !== null);
+            $boundInputs[$port] = $consumer ? $consumer->materialize($origin, $nodes) : $origin;
         }
         $boundParameters = [];
         foreach (links($call['parameters'], $spec['parameters']) as $port => $ref) {
-            $boundParameters[$port] = resolveSource($ref, $inputs, $parameters, $earlier, $at, $nodes);
+            $origin = resolveSource($ref, $inputs, $parameters, $earlier, $at, $nodes, $retained !== null);
+            $boundParameters[$port] = $consumer ? $consumer->materialize($origin, $nodes) : $origin;
         }
         if ($kind === 'capability') {
             $nodes[] = ['at' => $position, 'capability' => $target, 'inputs' => $boundInputs, 'parameters' => $boundParameters];
             if ($originBuild === ProbeOriginBuild::FirstUse) {
                 $outputs = $spec['outputs'];
-            } elseif ($originBuild === ProbeOriginBuild::FirstUseIndexed) {
+            } elseif ($originBuild === ProbeOriginBuild::FirstUseIndexed || $retained !== null) {
                 $outputs = array_fill_keys(array_keys($spec['outputs']), array_key_last($nodes));
             } else {
                 $outputs = [];
@@ -447,13 +475,15 @@ function expand(
                 }
             }
         } else {
-            $outputs = expand($target, $flows, $bindings, $used, $nodes, $declaration, $position, $boundInputs, $boundParameters, $stack, $fixtureCatalogue, $originBuild);
+            $outputs = expand($target, $flows, $bindings, $used, $nodes, $declaration, $position, $boundInputs, $boundParameters, $stack, $fixtureCatalogue, $originBuild, $retained);
         }
         $earlier[$local] = $outputs;
     }
     $exports = [];
     foreach (links($flow['outputs'], $contract['outputs']) as $port => $ref) {
-        $exports[$port] = resolveSource($ref, $inputs, $parameters, $earlier, $at, $nodes);
+        // Always validate the declared export, including when no parent reads it.
+        $origin = resolveSource($ref, $inputs, $parameters, $earlier, $at, $nodes, $retained !== null);
+        $exports[$port] = $retained !== null && $at === [] ? $retained->materialize($origin, $nodes) : $origin;
     }
     return $exports;
 }
@@ -508,7 +538,8 @@ function resolvePlan(
         $parameters[$port] = ['parameter', $port, $network];
     }
     $used = $nodes = [];
-    $exports = expand($root, $flows, $bindings, $used, $nodes, $declaration, [], $inputs, $parameters, [], $fixtureCatalogue, $originBuild);
+    $retained = $originBuild === ProbeOriginBuild::RetainedUse ? new ProbeRetainedOrigins() : null;
+    $exports = expand($root, $flows, $bindings, $used, $nodes, $declaration, [], $inputs, $parameters, [], $fixtureCatalogue, $originBuild, $retained);
     demand(count($used) === count($bindings), 'unused-occurrence-binding');
     return ['nodes' => $nodes, 'outputs' => $exports];
 }

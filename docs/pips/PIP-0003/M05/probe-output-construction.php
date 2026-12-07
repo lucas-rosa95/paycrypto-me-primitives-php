@@ -27,7 +27,7 @@ function inspectOriginPlan(array $tree, array &$seen): array
     return $view;
 }
 
-$builds = [ProbeOriginBuild::AtProducer, ProbeOriginBuild::FirstUse, ProbeOriginBuild::FirstUseIndexed];
+$builds = [ProbeOriginBuild::AtProducer, ProbeOriginBuild::FirstUse, ProbeOriginBuild::FirstUseIndexed, ProbeOriginBuild::RetainedUse];
 // Each workload carries a literal catalogue, selected root, choices and network.
 $workloads = [];
 foreach ($cases as $i => [$root, $choices, $network]) {
@@ -61,6 +61,20 @@ array_unshift($parent['steps'], [
 ]);
 $workloads['unused-child-export'] = [[$selected[0], $parent], 'ignores-child', ['targets' => []], 'synthetic'];
 
+$consumes = $parent;
+$consumes['steps'][1]['inputs'][0]['bytes'] = ['step' => 'unused', 'output' => 'digest'];
+$workloads['consumed-child-export'] = [[$selected[0], $consumes], $parent['id'], ['targets' => []], 'synthetic'];
+
+$many = $parent;
+$many['steps'] = [];
+for ($i = 0; $i < 64; ++$i) {
+    $child = $parent['steps'][0];
+    $child['id'] = 'child-' . $i;
+    $many['steps'][] = $child;
+}
+array_push($many['steps'], ...$selected[0]['steps']);
+$workloads['64-unused-child-exports'] = [[$selected[0], $many], $parent['id'], ['targets' => []], 'synthetic'];
+
 foreach ($workloads as $name => [$catalogue, $root, $choices, $network]) {
     $baseline = admitSelected($catalogue, $root, $choices, $network, 'construction');
     $declared = 0;
@@ -72,6 +86,11 @@ foreach ($workloads as $name => [$catalogue, $root, $choices, $network]) {
         $seen = [];
         demand(inspectOriginPlan($plan, $seen) === $baseline, 'different-inspection-view');
         $usedPorts = array_sum(array_map('count', $seen));
+        if (in_array($name, ['unused-child-export', 'consumed-child-export', '64-unused-child-exports'], true)) {
+            $expected = ['unused-child-export' => 3, 'consumed-child-export' => 4, '64-unused-child-exports' => 66];
+            demand($usedPorts === $expected[$name], 'wrong-retained-origins');
+            demand(count($plan['nodes']) === $declared, 'child-node-dropped');
+        }
         if ($name === 'reference-1') {
             $depth = $plan['nodes'][1]['inputs']['node'];
             $derive = $plan['nodes'][2]['inputs']['parent'];
@@ -115,6 +134,18 @@ foreach ($builds as $build) {
     $unusedBad['outputs'][0]['digest']['output'] = 'typo';
     rejects('unused-child-export-' . $build->name, 'unknown-or-future-output', static fn () =>
         admitSelected([$unusedBad, $parent], 'ignores-child', ['targets' => []], 'synthetic', 'unused', $build));
+    // A later failure distinguishes checking the ignored child at its own boundary
+    // from delaying that check until a parent consumes the result.
+    $laterFault = $parent;
+    $laterFault['steps'][1]['capability'] = 'unknown-later';
+    rejects('child-export-checked-before-later-step-' . $build->name, 'unknown-or-future-output', static fn () =>
+        admitSelected([$unusedBad, $laterFault], $parent['id'], ['targets' => []], 'synthetic', 'unused', $build));
+    rejects('later-step-reached-with-valid-child-' . $build->name, 'unknown-capability', static fn () =>
+        admitSelected([$selected[0], $laterFault], $parent['id'], ['targets' => []], 'synthetic', 'unused', $build));
+    $invalidProjection = $selected[0];
+    $invalidProjection['outputs'][0]['digest'] = ['from' => ['step' => 'ripe', 'output' => 'digest'], 'field' => 'typo'];
+    rejects('unused-child-projection-' . $build->name, 'unknown-field-projection', static fn () =>
+        admitSelected([$invalidProjection, $parent], $parent['id'], ['targets' => []], 'synthetic', 'unused', $build));
     $bad = $flow;
     $bad['steps'][1]['inputs'][0]['bytes']['output'] = 'typo';
     rejects('unknown-output-' . $build->name, 'unknown-or-future-output', static fn () => $admit([$bad, $wrapper]));
