@@ -1550,9 +1550,40 @@ The wide sparse fixture establishes a reason to reconsider first-use
 construction if a representative catalogue acquires that shape. The
 [C6 sizing follow-up](#assembly-sizing-follow-up--c6) owns that measurement.
 
+#### Resolved field projection experiment
+
+The [projection reader probe](probe-resolved-projection.php) admits the selected
+mainnet P2PKH declaration using producer-built output origins. At
+`keyhash.sha.bytes` the source is a tuple containing the field tag, the existing
+readonly `derive.node` origin and `publicKey`. At `encode.payload.version` the
+tuple contains the resolved network parameter and `p2pkhVersion`. The candidate
+wraps each resolved pair at the reader boundary for comparison. The reader
+returns distinct symbolic values for the imported and derived keys and for the
+two version fields.
+
+| Control | Tuple | Readonly projection |
+| --- | --- | --- |
+| Ordinary reads | Derived key and P2PKH version | Same values, preserving the producer origin object |
+| In the consumer, replace the origin with the existing `admit.node` | Local read returns the imported key | PHP rejects the property write, subsequent read returns the derived key |
+| In the consumer, replace the field with `p2shVersion` | Local read returns the P2SH version | PHP rejects the property write, subsequent read returns the P2PKH version |
+| Change the declaration to select `admit.node.publicKey` before admission | Structural resolver accepts it, reader returns the imported key | Same result |
+| Write an unknown field name in the declaration | Structural resolver rejects it before the reader | Same gate |
+
+The local tuple edits leave the admitted plan intact. Seven controls passed on
+PHP 8.3.36 and 8.4.27. The wrong initial origin is an existing C3 lineage case
+in the [semantic obligations](#schema-and-execution-obligations). The reader is
+symbolic and models an internal error. There is no production invocation in this
+experiment.
+
+**Proposal for joint review.** Bind the already resolved origin and field together
+in a private readonly projection. A direct implementation could construct the
+record in place of the tuple at field resolution and forward it to the consumer.
+The experiment measured write protection at the reader boundary. Integrated
+construction costs and the final types of the other origins remain open.
+
 #### Remaining joint work
 
-Next, examine the private representation of a field projection. Trace
+Next, compare the [field projection reader controls](#resolved-field-projection-experiment). Trace
 `derive.node.publicKey` from the [selected declaration](authoring-lab/selected.php)
 to the resolved source and ask what concrete misuse a separate record would
 prevent. The remaining source and node layout and final C2 review stay open.
