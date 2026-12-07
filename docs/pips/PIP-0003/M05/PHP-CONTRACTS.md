@@ -1391,11 +1391,25 @@ factory also incurs a call when used. Setup time, heap and invocation time were
 not measured. The experiment does not establish a need for an object per
 destination binding or per node.
 
+#### Resolved output reference — decision
+
+Joint C2 decision. Represent the origin of a resolved capability output with
+an internal readonly record holding the full producer occurrence path and its
+output port. Once constructed from admitted, detached data, an attempt by a
+consumer to rewrite either field must fail at the write. In the sibling fixture,
+this catches a local edit before the consumer can read the other producer's
+value. Selecting the wrong valid sibling at the outset is still a wiring error.
+The destination port already identifies its binding in the plan.
+
+This decision covers the resolved output reference. The experiment's adapter
+and class name illustrate one implementation. The private layout of other
+source kinds and nodes, and the production assembly cost, remain open.
+
 #### Remaining joint work
 
-Next, decide whether an internal reader of a resolved output needs immediate
-rejection of local rewrites or of a different source kind at the call. Use the
-[output reference experiment](#resolved-output-reference--experiment) to assess those guarantees. The concrete
+Next, examine where the resolver first has the complete producer path and port
+and how it passes that origin to downstream bindings. Compare construction at
+that point with wrapping an existing tuple at the reader. The rest of the
 immutable layout and final C2 review remain open.
 
 Use the associative form for further examples and probes that address concrete uncertainties. The existing structural evidence does not settle semantic
