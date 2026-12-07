@@ -14,6 +14,15 @@ $edited['outputs']['first'] = $original['outputs']['second'];
 $edited['outputs']['second'] = $original['outputs']['first'];
 demand($edited !== $original, 'expected-distinct-occurrences');
 
+// Resubmitting a declaration exercises admission again, including required fields.
+$admitHash = static fn (array $catalogue): array =>
+    admitSelected($catalogue, 'hash160', ['targets' => []], 'mainnet', 'hash');
+demand($admitHash($selected) === $hash, 'readmission-changed-hash160');
+$missingInputs = $selected;
+unset($missingInputs[0]['steps'][0]['inputs']);
+rejects('readmission-checks-required-inputs', 'missing-map-field', static fn () => $admitHash($missingInputs),
+    'inputs');
+
 // An independent author can legitimately ask for exactly this second wiring.
 $draft = $selected;
 $index = array_search('pair', array_column($draft, 'id'), true);

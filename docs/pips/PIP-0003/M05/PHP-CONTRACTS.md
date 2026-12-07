@@ -1,6 +1,6 @@
 # M05 — Composition decisions and PHP contract proposals
 
-Current record, 2026-12-02. C1: [Issue #41](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/41)
+Current record, 2026-12-07. C1: [Issue #41](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/41)
 and [PR #44](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/44),
 merged at [`ee542e9`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/ee542e905b1b83f662356091bb2b4e59254186f5).
 Current C2 coordination: [Issue #45](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45),
@@ -1138,6 +1138,12 @@ checks step parameters. The location probe exercises the selected reader
 alongside the historical comparison, including both declarations with an
 `encode` step, for 76 controls on each tested PHP version.
 
+A later readmission control removed `inputs` entirely from `hash160.sha`.
+The selected reader returned `missing-map-field` with `Missing field: inputs`.
+The location agreement above covers a supplied value with the wrong shape.
+At final C2 diagnostic review, consider whether a missing collection also
+needs the owning record in its diagnostic when several steps require that field.
+
 #### Missing step identifier
 
 Joint decision, 2026-12-04. When a step lacks its required `id` and its
@@ -1328,11 +1334,29 @@ and invocation with an independent equality guard 7.07/7.29 µs, respectively.
 These symbolic measurements cover invocation and array comparison. Assembly
 time and peak heap under the intended workload still need measurement.
 
+#### Public construction of admitted plans
+
+Joint decision, 2026-12-07. Every supported public route that turns author-supplied
+data into a usable plan must admit the declaration. This includes any route for
+reconstruction from stored data. An auditor can resubmit the corresponding
+declaration with the same root, choices, network and catalogue. Changes to wiring
+require a fresh admission. C2 does not require a persistence format for the plan.
+
+The [historical object probe](probe-authoring.php) uses a private constructor and
+rejects reconstruction from serialized data. The [selected associative entry](probe-integrated-admission.php)
+returns a resolved array for inspection. In the [plan view probe](probe-plan-view.php),
+resubmitting the same HASH160 declaration reproduces its resolved bindings. Removing
+the required `inputs` from `sha` fails admission. Submitting the edited `pair` view
+as a declaration fails even though its contents equal the view of a separately
+admitted declaration. These controls passed on PHP 8.3.36 and 8.4.27. When a
+concrete layout exposes its public construction routes, verify this guarantee
+through each route before qualifying it.
+
 #### Remaining joint work
 
-Next, review the supported construction paths against the agreed admission
-guarantee, including direct construction and reconstruction from serialized
-data. The concrete immutable layout and final C2 review remain open.
+Next, compare the private representation of resolved nodes and bindings against
+the agreed detachment, inspection and construction guarantees. The concrete
+immutable layout and final C2 review remain open.
 
 Use the associative form for further examples and probes that address concrete uncertainties. The existing structural evidence does not settle semantic
 qualification or performance. Omission for other collections,
