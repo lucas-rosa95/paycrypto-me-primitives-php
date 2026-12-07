@@ -1405,11 +1405,68 @@ This decision covers the resolved output reference. The experiment's adapter
 and class name illustrate one implementation. The private layout of other
 source kinds and nodes, and the production assembly cost, remain open.
 
+#### Output construction during resolution — experiment
+
+The [integrated experiment](probe-output-construction.php) runs three optional
+record layouts through selected associative admission. One constructs a record
+when expansion registers a capability port. Two construct it on first lookup
+during assembly and write it back into the existing table of earlier outputs.
+One initially shares the signature's port map and reconstructs the occurrence
+path on first use. The other stores the producer node index per declared port
+and reads the path already retained by that node. Both check that the step and
+port exist before materializing the reference. No invocation cache is involved.
+
+On PHP 8.3.36 and 8.4.27, all eight inspection views matched the historical
+tuple plans. Strict object identity held between `depth.node` and `derive.parent`,
+including separate instances across fresh admissions. A nested export forwarded
+one instance to both its parent's input and its export. Sibling occurrences
+and two ports of the same producer remained distinct. Unknown and forward
+references still failed.
+
+| Workload | Constructed at producer | Constructed on first use (either variant) |
+| --- | ---: | ---: |
+| Eight reference admissions combined | 56 | 56 |
+| 64 two-output nodes in a chain, one port per node used | 128 | 64 |
+| Same 64 nodes, only the final digest used | 128 | 1 |
+| Parent ignores a child's export | 4 | 4 |
+
+Constructor counts were checked separately in a temporary copy using a
+constructor counter. The last plan retained only three distinct origins:
+first use includes resolving the child's declared export even when the parent
+does not consume it. A malformed child export still fails admission. The
+64-node workloads are structural fixtures outside protocol qualification.
+
+The [cost probe](authoring-lab/output-construction-cost.php) times resolution
+on pre-indexed flows and full selected admission. Run it with CLI OPcache
+disabled. The table gives median microseconds per full admission (PHP 8.3.36 /
+8.4.27) over twelve rotating batches of 100, and incremental PHP heap peak in
+bytes in a separate call (equal readings on both runtimes). The constructor
+counter and inspection comparisons were outside the timed calls.
+
+| Workload | At producer (µs, bytes) | First use, rebuild path (µs, bytes) | First use, index into nodes (µs, bytes) |
+| --- | --- | --- | --- |
+| Mainnet P2PKH reference | 260.43 / 263.96, 70,680 | 259.91 / 262.77, 71,304 | 263.38 / 263.25, 70,600 |
+| Two-output chain | 789.24 / 787.73, 189,760 | 771.13 / 785.89, 197,656 | 788.15 / 791.76, 184,640 |
+| Sparse | 714.31 / 764.27, 189,760 | 690.93 / 731.78, 155,992 | 708.36 / 735.79, 179,680 |
+
+Full-admission timing ranges overlapped. Sparse resolution alone fell from
+456.51 / 462.38 µs at the producer to 427.76 / 431.61 µs with path rebuilding.
+In the chain, indexing reused stored paths and reduced peak heap, while path
+rebuilding raised it despite halving record constructions. In the sparse
+fixture, sharing the signature map until use gave the lowest peak. These are
+setup measurements of the lab resolver. They do not measure payment processing
+or establish a production threshold.
+
+The C2 proposal is construction at the producer for the current reference
+flows. All their declared capability outputs are used. Reconsider first-use
+construction if a representative workload shows enough unreferenced ports to
+change assembly cost. The [C6 sizing handoff](#assembly-sizing-follow-up--c6)
+owns production measurements.
+
 #### Remaining joint work
 
-Next, examine where the resolver first has the complete producer path and port
-and how it passes that origin to downstream bindings. Compare construction at
-that point with wrapping an existing tuple at the reader. The rest of the
+Next, review [construction at the producer versus first use](#output-construction-during-resolution--experiment)
+and decide where to create each shared output reference. The rest of the
 immutable layout and final C2 review remain open.
 
 Use the associative form for further examples and probes that address concrete uncertainties. The existing structural evidence does not settle semantic
@@ -1604,7 +1661,9 @@ Record expanded occurrence count, occurrence-path depth, total assembly time
 and peak heap. Include the [repeated-child control](#invocation-cost-and-expanded-plan-size--experiment):
 20 authored steps produced 1,024 expanded nodes, while the eight reference
 plans contained 2–11. The timing table measures comparison of already built
-arrays and cannot supply an assembly budget.
+arrays and cannot supply an assembly budget. If representative workloads have
+many unreferenced capability ports, compare declared, constructed and retained
+origins using the [output construction experiment](#output-construction-during-resolution--experiment).
 
 Use the measured workload and the target environment to decide whether a
 resource limit is warranted, its unit, threshold and enforcement point. A

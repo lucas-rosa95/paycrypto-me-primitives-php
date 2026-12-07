@@ -1,0 +1,125 @@
+<?php
+declare(strict_types=1);
+
+namespace M05C2Lab;
+
+ob_start();
+require __DIR__ . '/probe-integrated-admission.php';
+ob_end_clean();
+
+// Project object plans back to the historical inspection view. Also prove that
+// all retained uses of an occurrence/port share one object within this admission.
+function inspectOriginPlan(array $tree, array &$seen): array
+{
+    $view = [];
+    foreach ($tree as $key => $value) {
+        if ($value instanceof ProbeOutputOrigin) {
+            $path = pathKey($value->path);
+            $seen[$path][$value->port] ??= $value;
+            demand($seen[$path][$value->port] === $value, 'origin-was-reconstructed');
+            $value = ['output', $value->path, $value->port];
+        } elseif (is_array($value)) {
+            demand(($value[0] ?? null) !== 'output' || !is_array($value[1] ?? null), 'unconverted-output-tuple');
+            $value = inspectOriginPlan($value, $seen);
+        }
+        $view[$key] = $value;
+    }
+    return $view;
+}
+
+$builds = [ProbeOriginBuild::AtProducer, ProbeOriginBuild::FirstUse, ProbeOriginBuild::FirstUseIndexed];
+// Each workload carries a literal catalogue, selected root, choices and network.
+$workloads = [];
+foreach ($cases as $i => [$root, $choices, $network]) {
+    $workloads["reference-$i"] = [$selected, $root, ['targets' => $choices], $network];
+}
+
+// Same 64 two-output producers in both fixtures. One wires a chain and the
+// other wires every input to the root. Only the last digest is exported.
+foreach (['chain', 'sparse'] as $shape) {
+    $flow = $selected[0];
+    $flow['steps'] = [];
+    for ($i = 0; $i < 64; ++$i) {
+        $step = $selected[0]['steps'][0];
+        $step['id'] = 'hash-' . $i;
+        $step['capability'] = 'two-digests-fixture';
+        if ($shape === 'chain' && $i > 0) {
+            $step['inputs'] = [['bytes' => ['step' => 'hash-' . ($i - 1), 'output' => 'digest']]];
+        }
+        $flow['steps'][] = $step;
+    }
+    $flow['outputs'] = [['digest' => ['step' => 'hash-63', 'output' => 'digest']]];
+    $workloads[$shape] = [[$flow], 'hash160', ['targets' => []], 'synthetic'];
+}
+
+// The parent ignores an entire child. Its declared export still needs resolving.
+$parent = $selected[0];
+$parent['id'] = 'ignores-child';
+array_unshift($parent['steps'], [
+    'id' => 'unused', 'composition' => 'hash160',
+    'inputs' => [['bytes' => ['input' => 'bytes']]], 'parameters' => [],
+]);
+$workloads['unused-child-export'] = [[$selected[0], $parent], 'ignores-child', ['targets' => []], 'synthetic'];
+
+foreach ($workloads as $name => [$catalogue, $root, $choices, $network]) {
+    $baseline = admitSelected($catalogue, $root, $choices, $network, 'construction');
+    $declared = 0;
+    foreach ($baseline['nodes'] as $node) {
+        $declared += count(capabilities()[$node['capability']]['outputs']);
+    }
+    foreach ($builds as $build) {
+        $plan = admitSelected($catalogue, $root, $choices, $network, 'construction', $build);
+        $seen = [];
+        demand(inspectOriginPlan($plan, $seen) === $baseline, 'different-inspection-view');
+        $usedPorts = array_sum(array_map('count', $seen));
+        if ($name === 'reference-1') {
+            $depth = $plan['nodes'][1]['inputs']['node'];
+            $derive = $plan['nodes'][2]['inputs']['parent'];
+            demand($depth instanceof ProbeOutputOrigin && $depth === $derive, 'fanout-not-identical');
+            $fresh = admitSelected($catalogue, $root, $choices, $network, 'construction', $build);
+            demand($fresh['nodes'][1]['inputs']['node'] !== $depth, 'cross-admission-sharing');
+        }
+        if ($name === 'reference-7') {
+            demand($plan['outputs']['first'] !== $plan['outputs']['second'], 'siblings-shared');
+        }
+        if ($name === 'chain' || $name === 'sparse') {
+            demand($declared === 128 && $usedPorts === ($name === 'chain' ? 64 : 1), 'synthetic-coverage');
+        }
+    }
+    printf("%s declared=%d retained=%d\n", $name, $declared, $usedPorts);
+}
+
+// Two ports from the same occurrence must also resolve independently. A nested
+// composition exports one of them for two uses in its parent.
+$flow = $selected[0];
+$flow['steps'][0]['capability'] = 'two-digests-fixture';
+$flow['steps'][1]['inputs'][0]['bytes']['output'] = 'other';
+$flow['outputs'][0]['digest'] = ['step' => 'sha', 'output' => 'digest'];
+$wrapper = $selected[0];
+$wrapper['id'] = 'outer';
+$wrapper['steps'] = [
+    ['id' => 'inner', 'composition' => 'hash160', 'inputs' => [['bytes' => ['input' => 'bytes']]], 'parameters' => []],
+    $selected[0]['steps'][1],
+];
+$wrapper['steps'][1]['inputs'][0]['bytes'] = ['step' => 'inner', 'output' => 'digest'];
+$wrapper['outputs'][0]['digest'] = ['step' => 'inner', 'output' => 'digest'];
+foreach ($builds as $build) {
+    $admit = static fn ($draft) => admitSelected($draft, 'outer', ['targets' => []], 'synthetic', 'nested', $build);
+    $plan = $admit([$flow, $wrapper]);
+    $other = $plan['nodes'][1]['inputs']['bytes'];
+    $digest = $plan['nodes'][2]['inputs']['bytes'];
+    demand($other->path === ['inner', 'sha'] && $other->path === $digest->path, 'wrong-nested-producer');
+    demand($other !== $digest && $other->port === 'other' && $digest->port === 'digest', 'ports-shared');
+    demand($digest === $plan['outputs']['digest'], 'nested-export-rewrapped');
+    $unusedBad = $selected[0];
+    $unusedBad['outputs'][0]['digest']['output'] = 'typo';
+    rejects('unused-child-export-' . $build->name, 'unknown-or-future-output', static fn () =>
+        admitSelected([$unusedBad, $parent], 'ignores-child', ['targets' => []], 'synthetic', 'unused', $build));
+    $bad = $flow;
+    $bad['steps'][1]['inputs'][0]['bytes']['output'] = 'typo';
+    rejects('unknown-output-' . $build->name, 'unknown-or-future-output', static fn () => $admit([$bad, $wrapper]));
+    $bad = $flow;
+    $bad['steps'][0]['inputs'][0]['bytes'] = ['step' => 'ripe', 'output' => 'digest'];
+    rejects('future-output-' . $build->name, 'unknown-or-future-output', static fn () => $admit([$bad, $wrapper]));
+}
+echo PHP_VERSION, ": identity, isolation and rejection controls passed\n";

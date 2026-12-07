@@ -10,11 +10,6 @@ $previousChecks = count($checks);
 
 // Only the source of a binding that comes from a capability output is under test.
 // The destination port remains the key in the selected plan.
-final readonly class ProbeOutputOrigin
-{
-    public function __construct(public array $path, public string $port) {}
-}
-
 function outputOriginRecord(array $source): ProbeOutputOrigin
 {
     demand($source[0] === 'output', 'expected-output-origin');

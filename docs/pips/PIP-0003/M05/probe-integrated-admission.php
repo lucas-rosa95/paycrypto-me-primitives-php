@@ -24,6 +24,7 @@ function checkLeaves(array $values): void
 function integratedPlan(
     array $source, string $root, array $targets, string $network,
     string $declaration = 'standalone', ?callable $readFlow = null,
+    ProbeOriginBuild $originBuild = ProbeOriginBuild::Tuple,
 ): array
 {
     demand(array_is_list($source), 'flows-not-list');
@@ -36,7 +37,7 @@ function integratedPlan(
         }
         indexFlow($flows, $flow);
     }
-    return resolvePlan($flows, $root, $targets, $network, declaration: $declaration);
+    return resolvePlan($flows, $root, $targets, $network, declaration: $declaration, originBuild: $originBuild);
 }
 
 foreach (['associative' => fromAssociative($associative), 'named' => fromNamedRecords($named)] as $form => $flows) {
@@ -105,9 +106,11 @@ function selectedFlow(mixed $entry, ?int $entryIndex = null): array
     );
 }
 
-function admitSelected(array $source, string $root, array $choices, string $network, string $set): array
-{
-    return integratedPlan($source, $root, fixtureTargets($choices), $network, $set, selectedFlow(...));
+function admitSelected(
+    array $source, string $root, array $choices, string $network, string $set,
+    ProbeOriginBuild $originBuild = ProbeOriginBuild::Tuple,
+): array {
+    return integratedPlan($source, $root, fixtureTargets($choices), $network, $set, selectedFlow(...), $originBuild);
 }
 
 $selected = require __DIR__ . '/authoring-lab/selected.php';
