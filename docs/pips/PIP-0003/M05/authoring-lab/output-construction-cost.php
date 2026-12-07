@@ -53,6 +53,9 @@ $exportComparison = in_array('--exports', $argv, true);
 $names = $exportComparison
     ? ['reference-1', 'unused-child-export', 'consumed-child-export', '64-unused-child-exports']
     : ['reference-1', 'chain', 'sparse'];
+if (in_array('--wide', $argv, true)) {
+    $names = ['wide-single', 'wide-repeated', 'wide-all'];
+}
 $builds = $exportComparison
     ? [ProbeOriginBuild::AtProducer, ProbeOriginBuild::FirstUseIndexed, ProbeOriginBuild::RetainedUse]
     : [ProbeOriginBuild::AtProducer, ProbeOriginBuild::FirstUse, ProbeOriginBuild::FirstUseIndexed];

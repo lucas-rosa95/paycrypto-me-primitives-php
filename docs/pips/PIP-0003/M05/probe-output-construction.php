@@ -52,6 +52,24 @@ foreach (['chain', 'sparse'] as $shape) {
     $workloads[$shape] = [[$flow], 'hash160', ['targets' => []], 'synthetic'];
 }
 
+// Keep the producer fixed. The last two controls also keep the number and
+// order of export bindings fixed, varying only the number of distinct sources.
+$wideCases = ['wide-single' => [1, 1], 'wide-repeated' => [128, 1], 'wide-all' => [128, 128]];
+foreach ($wideCases as $name => [$exports, $distinctPorts]) {
+    $flow = $selected[0];
+    $flow['id'] = 'wide';
+    $flow['contract'] = $exports === 1 ? 'hash160' : 'wide-exports-fixture';
+    $flow['steps'] = [$flow['steps'][0]];
+    $flow['steps'][0]['capability'] = 'wide-producer-fixture';
+    $flow['outputs'] = [];
+    for ($i = 0; $i < $exports; ++$i) {
+        $destination = $exports === 1 ? 'digest' : 'port-' . $i;
+        $source = $distinctPorts === 1 ? 'port-127' : 'port-' . $i;
+        $flow['outputs'][] = [$destination => ['step' => 'sha', 'output' => $source]];
+    }
+    $workloads[$name] = [[$flow], 'wide', ['targets' => []], 'synthetic'];
+}
+
 // The parent ignores an entire child. Its declared export still needs resolving.
 $parent = $selected[0];
 $parent['id'] = 'ignores-child';
@@ -90,6 +108,15 @@ foreach ($workloads as $name => [$catalogue, $root, $choices, $network]) {
             $expected = ['unused-child-export' => 3, 'consumed-child-export' => 4, '64-unused-child-exports' => 66];
             demand($usedPorts === $expected[$name], 'wrong-retained-origins');
             demand(count($plan['nodes']) === $declared, 'child-node-dropped');
+        }
+        if (isset($wideCases[$name])) {
+            [$exports, $distinctPorts] = $wideCases[$name];
+            demand(count($plan['nodes']) === 1 && $declared === 128, 'wide-producer-count');
+            demand(count($plan['outputs']) === $exports && $usedPorts === $distinctPorts, 'wide-port-coverage');
+            foreach ($plan['outputs'] as $destination => $origin) {
+                $expectedPort = $distinctPorts === 1 ? 'port-127' : $destination;
+                demand($origin->path === ['sha'] && $origin->port === $expectedPort, 'wrong-wide-origin');
+            }
         }
         if ($name === 'reference-1') {
             $depth = $plan['nodes'][1]['inputs']['node'];

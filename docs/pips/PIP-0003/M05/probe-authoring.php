@@ -125,6 +125,20 @@ function signature(array $inputs, array $parameters, array $outputs): array
     return compact('inputs', 'parameters', 'outputs');
 }
 
+// Prebuild this synthetic signature once, outside the timed admission calls.
+function wideDigestSignature(): array
+{
+    static $signature = null;
+    if ($signature === null) {
+        $ports = [];
+        for ($i = 0; $i < 128; ++$i) {
+            $ports['port-' . $i] = 'digest20';
+        }
+        $signature = signature(['bytes' => 'bytes'], [], $ports);
+    }
+    return $signature;
+}
+
 function contracts(): array
 {
     // Fixture-owned catalogue, not an accepted C3 type or lineage system.
@@ -133,6 +147,7 @@ function contracts(): array
         'public-address' => signature(['request' => 'request'], ['network' => 'network'], ['result' => 'result']),
         'key-hash-address' => signature(['keyHash' => 'digest20'], ['network' => 'network'], ['address' => 'address']),
         'make-result' => signature(['address' => 'address'], [], ['result' => 'result']),
+        'wide-exports-fixture' => wideDigestSignature(),
         'two-results' => signature(['address' => 'address'], [], ['first' => 'result', 'second' => 'result']),
     ];
 }
@@ -153,6 +168,7 @@ function capabilities(): array
         'segwit-v0-keyhash-encode' => signature(['program' => 'digest20'], ['hrp' => 'hrp'], ['address' => 'address']),
         'make-result' => signature(['address' => 'address'], [], ['result' => 'result']),
         'second-result-fixture' => signature(['address' => 'address'], [], ['result' => 'result']),
+        'wide-producer-fixture' => wideDigestSignature(),
         'two-digests-fixture' => signature(['bytes' => 'bytes'], [], ['digest' => 'digest32', 'other' => 'digest32']),
     ];
 }

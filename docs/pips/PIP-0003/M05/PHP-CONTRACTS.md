@@ -1457,7 +1457,7 @@ fixture, sharing the signature map until use gave the lowest peak. These are
 setup measurements of the lab resolver. They do not measure payment processing
 or establish a production threshold.
 
-The C2 proposal is construction at the producer for the current reference
+The initial C2 proposal was construction at the producer for the current reference
 flows. All their declared capability outputs are used. Reconsider first-use
 construction if a representative workload shows enough unreferenced ports to
 change assembly cost. The [C6 sizing handoff](#assembly-sizing-follow-up--c6)
@@ -1503,16 +1503,59 @@ peak from 312,864 to 291,880 bytes. The indexed first-lookup comparison still
 built all 130 records and peaked at 274,520 bytes. Full-admission timing ranges
 overlapped for the ignored-child cases. Fewer constructor calls saved 24 bytes
 at peak in the original four-node case and increased peak heap by 17,280 bytes
-in the larger fixture relative to producer construction. These results support
-producer construction for the present scope. The construction point awaits
-joint decision. Production sizing remains with C6.
+in the larger fixture relative to producer construction. The wide-producer control below tests a different
+source of unused records before the joint decision.
+
+#### One capability with many output ports
+
+The earlier sparse fixture distributed 128 ports across 64 producer occurrences.
+The [wide-producer control](probe-output-construction.php) offers 128 distinct
+named ports on **one** occurrence. Its prebuilt signature is shared across
+admissions. The ordinary sparse case exports one port once. Two further cases
+hold 128 destination bindings fixed and change only their sources. All layouts
+produced the expected occurrence and port for every destination. Repeated uses
+shared the same object. A separate constructor count confirmed the figures below.
+
+Run the [cost probe](authoring-lab/output-construction-cost.php) with `--wide`
+and CLI OPcache disabled. Each cell gives median full-admission time in µs on
+PHP 8.3.36 / 8.4.27 and incremental PHP heap peak in bytes (same on both).
+The protocol above measures a warmed resolver with twelve batches of 100.
+
+| Distinct ports used, export bindings | Records, producer / first use | At producer | First use, rebuild path | First use, index into nodes |
+| --- | --- | --- | --- | --- |
+| 1 of 128, one binding | 128 / 1 | 52.80 / 65.24 µs, 29,592 B | 30.74 / 35.86 µs, 19,648 B | 33.46 / 39.71 µs, 27,680 B |
+| 1 of 128, 128 bindings | 128 / 1 | 398.54 / 424.21 µs, 125,480 B | 376.57 / 400.43 µs, 115,536 B | 383.03 / 407.78 µs, 123,568 B |
+| 128 of 128, 128 bindings | 128 / 128 | 403.01 / 384.78 µs, 125,480 B | 416.32 / 399.94 µs, 150,568 B | 413.03 / 395.98 µs, 131,168 B |
+
+With a single binding, sharing the port map until first use saved 9,944 peak
+bytes and reduced resolution alone from 42.16 / 42.65 to 16.88 / 16.90 µs.
+The full-admission batch ranges for those two strategies were disjoint on
+both runtimes in that case. With 128 bindings to one port the same byte
+saving remained, but full-admission timing ranges overlapped. When all ports
+were used, first use with path rebuilding added 25,088 peak bytes. Even the
+indexed variant added 5,688 bytes. These are admission costs for synthetic
+signatures. Production port utilization and budgets remain C6 questions.
+
+#### Construction at the producer for the current flows
+
+Joint C2 decision. During assembly of the current flows, create one readonly
+output origin per declared port at its producer occurrence. Reuse it at each
+binding that consumes or forwards the same output. Resolve every declared
+export of a reached composition, including one ignored by its parent. An
+unknown export source aborts admission in that composition.
+
+All 56 ports across the eight reference admissions were used. Creating the
+record at the producer reuses the occurrence path already available there.
+The wide sparse fixture establishes a reason to reconsider first-use
+construction if a representative catalogue acquires that shape. The
+[C6 sizing follow-up](#assembly-sizing-follow-up--c6) owns that measurement.
 
 #### Remaining joint work
 
-Next, consider the [unused child export results](#validating-an-unused-child-export-before-constructing-its-record)
-alongside the producer and first-use comparison, then decide where to create
-each shared output reference. The rest of the
-immutable layout and final C2 review remain open.
+Next, examine the private representation of a field projection. Trace
+`derive.node.publicKey` from the [selected declaration](authoring-lab/selected.php)
+to the resolved source and ask what concrete misuse a separate record would
+prevent. The remaining source and node layout and final C2 review stay open.
 
 Use the associative form for further examples and probes that address concrete uncertainties. The existing structural evidence does not settle semantic
 qualification or performance. Omission for other collections,
@@ -1709,6 +1752,9 @@ plans contained 2–11. The timing table measures comparison of already built
 arrays and cannot supply an assembly budget. If representative workloads have
 many unreferenced capability ports, compare declared, constructed and retained
 origins using the [output construction experiment](#output-construction-during-resolution--experiment).
+Distinguish ports per producer, distinct ports referenced and total bindings.
+Repeat the [single wide producer control](#one-capability-with-many-output-ports)
+alongside representative admission before revising the construction point.
 For ignored composition exports, use the [separate child workload](#validating-an-unused-child-export-before-constructing-its-record).
 
 Use the measured workload and the target environment to decide whether a
