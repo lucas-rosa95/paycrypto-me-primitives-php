@@ -1138,11 +1138,25 @@ checks step parameters. The location probe exercises the selected reader
 alongside the historical comparison, including both declarations with an
 `encode` step, for 76 controls on each tested PHP version.
 
-A later readmission control removed `inputs` entirely from `hash160.sha`.
-The selected reader returned `missing-map-field` with `Missing field: inputs`.
-The location agreement above covers a supplied value with the wrong shape.
-At final C2 diagnostic review, consider whether a missing collection also
-needs the owning record in its diagnostic when several steps require that field.
+#### Missing binding collection diagnostics
+
+At `9c6d4b8`, removing `inputs` from either `hash160.sha` or `hash160.ripe`
+produced the same message, `Missing field: inputs`. The reason was correct,
+but the engineer could not tell which step to edit from the diagnostic.
+
+Joint decision, 2026-12-07. Preserve `missing-map-field` and name the missing
+field. For absent step `inputs` or `parameters`, identify the validated
+composition id and the one-based step position. For absent composition
+`outputs`, identify the one-based catalogue entry. The field check runs before
+validation of the current record's id. It formats the position already supplied
+by the reader only on failure.
+
+The [integrated probe](probe-integrated-admission.php) selects the unrelated
+`pair` root and omits each step collection separately from `sha` and `ripe`.
+The diagnostics distinguish steps 1 and 2. Missing `outputs` identifies the
+catalogue entry. Supplying an invalid id alongside a missing collection still
+reports the missing field and its location. A present null collection keeps
+its distinct shape diagnostic.
 
 #### Missing step identifier
 

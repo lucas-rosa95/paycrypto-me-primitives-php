@@ -53,7 +53,7 @@ function mapFields(mixed $value, array $required, array $optional = [], ?string 
     foreach ($required as $key) {
         if (!array_key_exists($key, $value)) {
             $location = '';
-            if ($key === 'id' && $entryIndex !== null) {
+            if ($entryIndex !== null) {
                 $ordinal = $entryIndex + 1;
                 $location = $flow === null
                     ? " in composition entry $ordinal"

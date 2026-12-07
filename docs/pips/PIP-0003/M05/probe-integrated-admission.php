@@ -171,6 +171,7 @@ foreach ([['hash160', [], 'mainnet'], ['pair', $pairTargets, 'synthetic']] as [$
 }
 
 // Shape errors in HASH160 fail even when admission selects an unrelated root.
+$admitOtherRoot = static fn ($source) => admitSelected($source, 'pair', ['targets' => $pairTargets], 'synthetic', 'siblings');
 foreach (['inputs', 'parameters', 'outputs'] as $field) {
     $bad = $selected;
     if ($field === 'outputs') {
@@ -180,8 +181,8 @@ foreach (['inputs', 'parameters', 'outputs'] as $field) {
     }
     $original = $record[$field];
     unset($record[$field]);
-    $admitOtherRoot = static fn ($source) => admitSelected($source, 'pair', ['targets' => $pairTargets], 'synthetic', 'siblings');
-    rejects("absent-$field", 'missing-map-field', static fn () => $admitOtherRoot($bad));
+    $location = $field === 'outputs' ? 'composition entry 1' : "composition 'hash160', step 1";
+    rejects("absent-$field", 'missing-map-field', static fn () => $admitOtherRoot($bad), "Missing field: $field in $location");
     $record[$field . 'x'] = $original;
     rejects("misspelled-$field", 'unknown-map-field', static fn () => $admitOtherRoot($bad));
     $record[$field] = [];
@@ -192,6 +193,19 @@ foreach (['inputs', 'parameters', 'outputs'] as $field) {
     rejects("null-$field", 'binding-list-required', static fn () => $admitOtherRoot($bad), "$owner, field '$field'");
     unset($record);
 }
+foreach (['inputs', 'parameters'] as $field) {
+    $draft = $selected;
+    unset($draft[0]['steps'][1][$field]);
+    $expected = "Missing field: $field in composition 'hash160', step 2";
+    rejects("absent-$field-ripe", 'missing-map-field', static fn () => $admitOtherRoot($draft), $expected);
+    $draft[0]['steps'][1]['id'] = 42;
+    rejects("absent-$field-invalid-step-id", 'missing-map-field', static fn () => $admitOtherRoot($draft), $expected);
+}
+$draft = $selected;
+unset($draft[1]['outputs']);
+$draft[1]['id'] = 42;
+rejects('absent-outputs-invalid-composition-id', 'missing-map-field', static fn () => $admitOtherRoot($draft),
+    'Missing field: outputs in composition entry 2');
 foreach (['hash160', 'pair'] as $root) {
     foreach ([
         'absent' => [[], 'missing-map-field'],
