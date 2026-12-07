@@ -1366,10 +1366,36 @@ admitted declaration. These controls passed on PHP 8.3.36 and 8.4.27. When a
 concrete layout exposes its public construction routes, verify this guarantee
 through each route before qualifying it.
 
+#### Resolved output reference — experiment
+
+The [output reference probe](probe-resolved-output.php) follows the selected
+HASH160 declaration into the resolved input of `ripe.bytes`. Its destination
+is already the key `bytes`. Its source is `['output', ['sha'], 'digest']`.
+Expansion uses the full producer occurrence path, including enclosing steps.
+The experiment feeds the selected plan to a symbolic reader which looks up a
+producer token. The readonly candidate wraps only the resolved output source.
+The adapter exists for comparison. No production consumer or layout is qualified.
+
+| Injected error | Observed outcome on PHP 8.3.36 and 8.4.27 |
+| --- | --- |
+| Exchange the authored names `sha` and `digest` in this fixture | Selected admission rejects the nonexistent earlier output before either reader runs. |
+| Exchange the resolved path (array) and port (string) | A literal tuple can carry the error until the typed lookup call. Both the record constructor and a typed function returning the original tuple reject the swap at construction. |
+| Supply a field projection to the output reader | The object parameter rejects the raw projection at the call. The array reader rejects its tag. The record adapter also checks the tag. Ignoring the tag when constructing the record accepts the projection payload as an array and a string, then fails later at path lookup. |
+| Pick the other valid sibling export from `pair` | Both readers return the sibling's producer token. An output of the right type can still be the wrong occurrence. |
+| Overwrite the path of the first export inside the consumer | The local array copy then reads the sibling's value. The admitted array still reads the original. The readonly record rejects the property write immediately and still reads the original. |
+
+Fifteen controls passed on each runtime. The record demonstrates a local write
+that PHP can catch and a consumer signature specific to one kind of source.
+Constructing a record costs an object allocation in this model. A typed tuple
+factory also incurs a call when used. Setup time, heap and invocation time were
+not measured. The experiment does not establish a need for an object per
+destination binding or per node.
+
 #### Remaining joint work
 
-Next, compare the private representation of resolved nodes and bindings against
-the agreed detachment, inspection and construction guarantees. The concrete
+Next, decide whether an internal reader of a resolved output needs immediate
+rejection of local rewrites or of a different source kind at the call. Use the
+[output reference experiment](#resolved-output-reference--experiment) to assess those guarantees. The concrete
 immutable layout and final C2 review remain open.
 
 Use the associative form for further examples and probes that address concrete uncertainties. The existing structural evidence does not settle semantic
