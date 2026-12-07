@@ -1556,8 +1556,8 @@ The [projection reader probe](probe-resolved-projection.php) admits the selected
 mainnet P2PKH declaration using producer-built output origins. At
 `keyhash.sha.bytes` the source is a tuple containing the field tag, the existing
 readonly `derive.node` origin and `publicKey`. At `encode.payload.version` the
-tuple contains the resolved network parameter and `p2pkhVersion`. The candidate
-wraps each resolved pair at the reader boundary for comparison. The reader
+tuple contains the resolved network parameter and `p2pkhVersion`. The [initial candidate](https://github.com/lucas-rosa95/paycrypto-me-primitives-php/blob/433608ca8d7b0ffecd74066b9f4f66c8d6a5f1d9/docs/pips/PIP-0003/M05/probe-resolved-projection.php)
+wrapped each resolved pair at the reader boundary for comparison. The reader
 returns distinct symbolic values for the imported and derived keys and for the
 two version fields.
 
@@ -1575,18 +1575,40 @@ in the [semantic obligations](#schema-and-execution-obligations). The reader is
 symbolic and models an internal error. There is no production invocation in this
 experiment.
 
-**Proposal for joint review.** Bind the already resolved origin and field together
-in a private readonly projection. A direct implementation could construct the
-record in place of the tuple at field resolution and forward it to the consumer.
-The experiment measured write protection at the reader boundary. Integrated
-construction costs and the final types of the other origins remain open.
+#### Constructing the resolved field projection
+
+Joint C2 decision. When resolving a field projection, construct a private
+readonly record from the resolved origin and selected field. Reuse an existing
+producer origin directly. A consumer receiving the projection must encounter
+an error at the write if it tries to replace either property.
+
+The [integrated reader controls](probe-resolved-projection.php) now receive
+records created by the resolver at its existing field branch. The branch
+checks the fixture field name and resolves the origin once. Forwarding a
+projected input to two child steps gives both the same projection instance.
+A separate binding to the underlying output gives the identical producer
+origin held in that projection. All eight reference inspection views still
+match the tuple baseline. A local tuple edit changed what the symbolic reader
+returned. That observation ends at the read. The experiment performs no hash,
+address encoding or payment operation.
+
+The [cost comparison](authoring-lab/output-construction-cost.php) with
+`--projections` measures pre-indexed resolution and full selected admission,
+with CLI OPcache disabled, in twelve warmed batches of 100 per variant.
+For mainnet P2PKH, tuple and record full-admission medians were 277.40 and
+276.85 µs on PHP 8.3.36, and 270.95 and 272.11 µs on PHP 8.4.27. The timing
+ranges overlapped for each of the three mainnet policies and for the HASH160
+control. On both runtimes, incremental peak heap was 272 bytes lower for
+P2PKH, 136 lower for each other policy, and equal for HASH160. This comparison
+supports direct construction without a second traversal. C6 retains production
+assembly sizing.
 
 #### Remaining joint work
 
-Next, compare the [field projection reader controls](#resolved-field-projection-experiment). Trace
-`derive.node.publicKey` from the [selected declaration](authoring-lab/selected.php)
-to the resolved source and ask what concrete misuse a separate record would
-prevent. The remaining source and node layout and final C2 review stay open.
+Next, examine the representation of a root input forwarded to a capability.
+Start with `request` in the [selected declaration](authoring-lab/selected.php)
+and check what a distinct private input record would protect. Other root
+sources, node layout and final C2 review remain open.
 
 Use the associative form for further examples and probes that address concrete uncertainties. The existing structural evidence does not settle semantic
 qualification or performance. Omission for other collections,
@@ -1771,6 +1793,18 @@ control](#inspection-views-and-admission-provenance--experiment) through the
 supported inspection and invocation paths. Editing a returned view must leave
 the originally selected producer observable in the result. C6 owns this
 integration check for the [agreed C2 guarantee](#operation-bound-to-admitted-state).
+
+#### Projection lineage and field roles to verify in C3
+
+When evaluating the C3 checker, repeat two [structurally admitted mutations](probe-resolved-projection.php)
+through semantic setup. Change only the public-key source from `derive.node` to
+`admit.node`, then independently change only the P2PKH payload version field
+from `p2pkhVersion` to `p2shVersion`. Both selections exist. Setup must reject
+each for the violated lineage or role before invocation, including a role
+fixture with equal parameter values. The unmodified bindings must pass these
+checks. C2 demonstrated that a readonly projection preserves either initial
+choice and prevents later writes. The [required relations](#proposed-admission-passes-and-invocation)
+remain the basis for C3 to decide and verify the checking mechanism.
 
 #### Assembly sizing follow-up — C6
 

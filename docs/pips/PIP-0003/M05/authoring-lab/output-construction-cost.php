@@ -59,6 +59,10 @@ if (in_array('--wide', $argv, true)) {
 $builds = $exportComparison
     ? [ProbeOriginBuild::AtProducer, ProbeOriginBuild::FirstUseIndexed, ProbeOriginBuild::RetainedUse]
     : [ProbeOriginBuild::AtProducer, ProbeOriginBuild::FirstUse, ProbeOriginBuild::FirstUseIndexed];
+if (in_array('--projections', $argv, true)) {
+    $names = ['reference-0', 'reference-1', 'reference-2', 'reference-3'];
+    $builds = [ProbeOriginBuild::AtProducer, ProbeOriginBuild::AtProducerWithProjections];
+}
 foreach ($names as $name) {
     [$catalogue, $root, $choices, $network] = $workloads[$name];
     $flows = [];

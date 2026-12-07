@@ -335,10 +335,17 @@ final readonly class ProbeOutputOrigin
     public function __construct(public array $path, public string $port) {}
 }
 
+// A forwarded input can already carry a resolved projection in the structural lab.
+final readonly class ProbeFieldProjection
+{
+    public function __construct(public ProbeOutputOrigin|self|array $from, public string $field) {}
+}
+
 enum ProbeOriginBuild
 {
     case Tuple;
     case AtProducer;
+    case AtProducerWithProjections;
     case FirstUse;
     case FirstUseIndexed;
     case RetainedUse;
@@ -370,7 +377,7 @@ function source(array $ref, array $inputs, array $parameters, array $earlier): a
 }
 
 // Only the first-use variants write back into this expansion's earlier-output table.
-function resolveSource(array $ref, array $inputs, array $parameters, array &$earlier, array $at, array $nodes = [], bool $forwardIndex = false): array|ProbeOutputOrigin
+function resolveSource(array $ref, array $inputs, array $parameters, array &$earlier, array $at, array $nodes = [], ProbeOriginBuild $build = ProbeOriginBuild::Tuple): array|ProbeOutputOrigin|ProbeFieldProjection
 {
     $kind = $ref[0] ?? '';
     if (in_array($kind, ['input', 'parameter'], true)) {
@@ -390,7 +397,7 @@ function resolveSource(array $ref, array $inputs, array $parameters, array &$ear
         }
         // The indexed variant retains the producer node index until first use.
         if (is_int($origin)) {
-            if ($forwardIndex) {
+            if ($build === ProbeOriginBuild::RetainedUse) {
                 return [$origin, $ref[2]];
             }
             return $earlier[$ref[1]][$ref[2]] = new ProbeOutputOrigin($nodes[$origin]['at'], $ref[2]);
@@ -402,7 +409,10 @@ function resolveSource(array $ref, array $inputs, array $parameters, array &$ear
         demand(in_array($ref[1][0] ?? '', ['input', 'parameter', 'output'], true), 'nested-projection');
         // Only a fixture field-name gate. NO producer/type/lineage proof is claimed.
         demand(in_array($ref[2], ['publicKey', 'p2pkhVersion', 'p2shVersion', 'segwitHrp'], true), 'unknown-field-projection');
-        return ['field', resolveSource($ref[1], $inputs, $parameters, $earlier, $at, $nodes, $forwardIndex), $ref[2]];
+        $from = resolveSource($ref[1], $inputs, $parameters, $earlier, $at, $nodes, $build);
+        return $build === ProbeOriginBuild::AtProducerWithProjections
+            ? new ProbeFieldProjection($from, $ref[2])
+            : ['field', $from, $ref[2]];
     }
     throw new Rejected('unknown-reference-kind');
 }
@@ -468,12 +478,12 @@ function expand(
         $consumer = $kind === 'capability' ? $retained : null;
         $boundInputs = [];
         foreach (links($call['inputs'], $spec['inputs']) as $port => $ref) {
-            $origin = resolveSource($ref, $inputs, $parameters, $earlier, $at, $nodes, $retained !== null);
+            $origin = resolveSource($ref, $inputs, $parameters, $earlier, $at, $nodes, $originBuild);
             $boundInputs[$port] = $consumer ? $consumer->materialize($origin, $nodes) : $origin;
         }
         $boundParameters = [];
         foreach (links($call['parameters'], $spec['parameters']) as $port => $ref) {
-            $origin = resolveSource($ref, $inputs, $parameters, $earlier, $at, $nodes, $retained !== null);
+            $origin = resolveSource($ref, $inputs, $parameters, $earlier, $at, $nodes, $originBuild);
             $boundParameters[$port] = $consumer ? $consumer->materialize($origin, $nodes) : $origin;
         }
         if ($kind === 'capability') {
@@ -485,9 +495,9 @@ function expand(
             } else {
                 $outputs = [];
                 foreach ($spec['outputs'] as $port => $_type) {
-                    $outputs[$port] = $originBuild === ProbeOriginBuild::AtProducer
-                        ? new ProbeOutputOrigin($position, $port)
-                        : ['output', $position, $port];
+                    $outputs[$port] = $originBuild === ProbeOriginBuild::Tuple
+                        ? ['output', $position, $port]
+                        : new ProbeOutputOrigin($position, $port);
                 }
             }
         } else {
@@ -498,7 +508,7 @@ function expand(
     $exports = [];
     foreach (links($flow['outputs'], $contract['outputs']) as $port => $ref) {
         // Always validate the declared export, including when no parent reads it.
-        $origin = resolveSource($ref, $inputs, $parameters, $earlier, $at, $nodes, $retained !== null);
+        $origin = resolveSource($ref, $inputs, $parameters, $earlier, $at, $nodes, $originBuild);
         $exports[$port] = $retained !== null && $at === [] ? $retained->materialize($origin, $nodes) : $origin;
     }
     return $exports;
