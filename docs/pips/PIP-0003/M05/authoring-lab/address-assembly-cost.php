@@ -7,6 +7,30 @@ ob_start();
 require dirname(__DIR__) . '/probe-integrated-admission.php';
 ob_end_clean();
 
+// Only the six-route workload has an agreed review threshold. Compare before display rounding.
+function addressBudgetCrossings(int $p95Nanoseconds, int $peakBytes): array
+{
+    $crossings = [];
+    if ($p95Nanoseconds > 2_000_000) {
+        $crossings[] = 'p95';
+    }
+    if ($peakBytes > 128 * 1024) {
+        $crossings[] = 'peak';
+    }
+    return $crossings;
+}
+
+// Strict edges and independent signals, including a crossing smaller than the printed precision.
+foreach ([
+    [1_999_999, 131_071, []],
+    [2_000_000, 131_072, []],
+    [2_000_001, 131_072, ['p95']],
+    [2_000_000, 131_073, ['peak']],
+    [2_000_001, 131_073, ['p95', 'peak']],
+] as [$duration, $bytes, $expectedSignals]) {
+    demand(addressBudgetCrossings($duration, $bytes) === $expectedSignals, 'budget-boundary');
+}
+
 // Keep the advertised routes alive together. Fixture generation is outside the timer.
 function assembleAddressSet(array $source, array $routes, ProbeOriginBuild $build, bool $indexOnce): array
 {
@@ -94,14 +118,32 @@ foreach (['one-policy', 'three-policies'] as $scope) {
             $plans = $operations[$name]();
             $elapsed = hrtime(true) - $start;
             unset($plans);
-            $times[$name][] = $elapsed / 1000;
+            $times[$name][] = $elapsed;
         }
     }
     foreach ($times as $name => $samples) {
         sort($samples);
+        $review = $full ? ['crossings' => addressBudgetCrossings($samples[189], $memory[$name]['peak_B'])] : [];
         echo json_encode(['scope' => $scope, 'routes' => count($routes), 'nodes' => $nodeCount, 'depth' => $maxDepth,
-            'mode' => $name, 'median_us' => round(($samples[99] + $samples[100]) / 2, 2),
-            'p95_us' => round($samples[189], 2)] + $memory[$name], JSON_THROW_ON_ERROR), PHP_EOL;
+            'mode' => $name, 'median_us' => round(($samples[99] + $samples[100]) / 2000, 2),
+            'p95_us' => round($samples[189] / 1000, 2)] + $memory[$name] + $review, JSON_THROW_ON_ERROR), PHP_EOL;
+    }
+}
+
+// Independent sensitivity control after all ordinary samples. Keep an identical
+// payload live through each six-route assembly and measure the actual PHP peak.
+if (in_array('--budget-fitness', $argv, true)) {
+    foreach ($operations as $name => $operation) {
+        memory_reset_peak_usage();
+        $base = memory_get_usage(false);
+        $payload = str_repeat('x', 24 * 1024);
+        $plans = $operation();
+        $peak = memory_get_peak_usage(false) - $base;
+        unset($plans, $payload);
+        $p95 = $times[$name];
+        sort($p95);
+        echo json_encode(['control' => 'retained-24-KiB', 'mode' => $name, 'peak_B' => $peak,
+            'crossings' => addressBudgetCrossings($p95[189], $peak)], JSON_THROW_ON_ERROR), PHP_EOL;
     }
 }
 

@@ -1822,12 +1822,52 @@ measures agreed across the measured processes. Host CPU: Xeon E5-2680 v4.
 | 6 | 1 | Array | 645–729 | 111,064 | 65,032 |
 | 6 | 1 | Record | 654–736 | 97,864 | 51,304 |
 
-**Proposed lab review threshold.** For the six-route workload on this host,
-revisit a reproducible p95 above 2 ms or incremental peak above 128 KiB.
-These round values leave about 31% and 18% above the largest respective
-observations across both layouts. A repeat crossing would trigger investigation.
-This proposal is open for joint review. It establishes neither a CI gate nor
-a runtime admission limit. C6 owns the [production sizing question](#assembly-sizing-follow-up--c6).
+#### Six-route laboratory review threshold
+
+**Joint decision.** Investigate a reproducible six-route assembly p95 above
+2 ms or incremental PHP peak above 128 KiB on the reference host. The original
+proposal allowed about 31% and 18% above the largest respective observations
+in the [first measurement](#address-route-set-assembly-baseline). Both signals
+use the same threshold for each node layout and catalogue reading strategy.
+The benchmark reports each crossing and completes the run. The C2 node layout
+decision remains open. C6 owns [production sizing](#assembly-sizing-follow-up--c6).
+
+Repeat a crossing in a fresh process with the same workload, runtime, OPcache
+setting and strategy. On recurrence, compare the candidate with a matched
+baseline and investigate the source of the change. A single aggregate can flag
+an excursion; attributing a regression needs a comparison. Continue comparing
+measurements within the budget too. For example, both source reading strategies
+in the original baseline stayed within 2 ms even though reading the catalogue
+per route roughly doubled the record p95.
+
+The [benchmark](authoring-lab/address-assembly-cost.php) classifies raw integer
+nanoseconds and bytes before rounding for display. Exact equality is within
+budget. Controls exercise values below both limits, equality, time alone one
+nanosecond over, heap alone one byte over, and both over. Classification takes
+only the two measurements; the two-route scenario has no agreed threshold.
+
+A fresh series of three processes per runtime, 200 samples per mode per process,
+produced one crossing among the 24 six-route measurements. The per-route array
+on PHP 8.3.36 reached 2.165 ms with a 111,448-byte peak. The ordinary phase
+of two subsequent PHP 8.3.36 processes measured 1.380 and 1.355 ms for that
+mode. The excursion did not reproduce. Its cause remains unknown.
+
+For a counterexample with unequal headroom, run the same benchmark with
+`--budget-fitness`. After the ordinary samples, each mode holds an extra
+24 KiB string through a separate peak measurement. The control reports the
+resulting peak with the original timing sample. Two fresh processes per runtime
+gave the following peaks in bytes on PHP 8.3.36 and 8.4.27:
+
+| Source reads | Array, ordinary | Array, extra payload | Record, ordinary | Record, extra payload |
+| ---: | ---: | ---: | ---: | ---: |
+| 6 | 111,448 | 140,120 | 98,248 | 126,920 |
+| 1 | 111,064 | 139,736 | 97,864 | 126,536 |
+
+The measured increase was 28,672 bytes in all four modes. Only the arrays
+crossed 131,072 bytes with the extra payload. This injected cost illustrates
+how the same signal can identify a genuine difference in headroom. It adds
+no work to the ordinary six-route assembly and establishes no requirement to
+prefer a layout or to reject an assembly at runtime.
 
 #### Remaining joint work
 
