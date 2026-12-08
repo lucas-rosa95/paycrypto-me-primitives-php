@@ -1679,6 +1679,26 @@ choice. The [assembly comparison](#root-input-assembly-cost-follow-up) found
 overlapping timing ranges for the two input layouts. The observed peak heap
 difference was secondary.
 
+#### Root parameter reference experiment
+
+The [integrated parameter probe](probe-root-parameter.php) compares the
+existing tuple with a readonly record holding the port and the fixture network
+marker. The candidate builds the record in the existing root parameter loop.
+Both variants forward the origin through the selected intent to the terminal.
+
+In the three address policies on both networks, changing the network in a local
+tuple copy redirected a symbolic field read while the stored projection kept
+the original network. With the candidate, PHP raised an error at the assignment
+to either the network context or the port. A two-consumer P2PKH fixture produced
+distinct projections referencing the same parameter object. Separate admissions
+for mainnet and testnet retained distinct objects and contexts. All 27 controls
+passed on PHP 8.3.36 and 8.4.27.
+
+The candidate protects an already bound port and context. The exercise uses
+string markers and symbolic reads. Production network qualification, encoder
+behavior and assembly performance require separate evidence. The choice of
+private representation remains open for joint discussion.
+
 #### Remaining joint work
 
 Next, examine the private representation of a resolved root parameter. In the

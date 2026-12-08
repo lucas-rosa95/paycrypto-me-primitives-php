@@ -335,6 +335,11 @@ final readonly class ProbeRootInput
     public function __construct(public string $port) {}
 }
 
+final readonly class ProbeRootParameter
+{
+    public function __construct(public string $port, public string $context) {}
+}
+
 final readonly class ProbeOutputOrigin
 {
     public function __construct(public array $path, public string $port) {}
@@ -343,7 +348,7 @@ final readonly class ProbeOutputOrigin
 // A forwarded input can already carry a resolved projection in the structural lab.
 final readonly class ProbeFieldProjection
 {
-    public function __construct(public ProbeRootInput|ProbeOutputOrigin|self|array $from, public string $field) {}
+    public function __construct(public ProbeRootInput|ProbeRootParameter|ProbeOutputOrigin|self|array $from, public string $field) {}
 }
 
 enum ProbeOriginBuild
@@ -352,6 +357,7 @@ enum ProbeOriginBuild
     case AtProducer;
     case AtProducerWithProjections;
     case WithRootInputRecords;
+    case WithRootParameterRecords;
     case FirstUse;
     case FirstUseIndexed;
     case RetainedUse;
@@ -383,7 +389,7 @@ function source(array $ref, array $inputs, array $parameters, array $earlier): a
 }
 
 // Only the first-use variants write back into this expansion's earlier-output table.
-function resolveSource(array $ref, array $inputs, array $parameters, array &$earlier, array $at, array $nodes = [], ProbeOriginBuild $build = ProbeOriginBuild::Tuple): array|ProbeOutputOrigin|ProbeFieldProjection|ProbeRootInput
+function resolveSource(array $ref, array $inputs, array $parameters, array &$earlier, array $at, array $nodes = [], ProbeOriginBuild $build = ProbeOriginBuild::Tuple): array|ProbeOutputOrigin|ProbeFieldProjection|ProbeRootInput|ProbeRootParameter
 {
     $kind = $ref[0] ?? '';
     if (in_array($kind, ['input', 'parameter'], true)) {
@@ -416,7 +422,7 @@ function resolveSource(array $ref, array $inputs, array $parameters, array &$ear
         // Only a fixture field-name gate. NO producer/type/lineage proof is claimed.
         demand(in_array($ref[2], ['publicKey', 'p2pkhVersion', 'p2shVersion', 'segwitHrp'], true), 'unknown-field-projection');
         $from = resolveSource($ref[1], $inputs, $parameters, $earlier, $at, $nodes, $build);
-        return ($build === ProbeOriginBuild::AtProducerWithProjections || $build === ProbeOriginBuild::WithRootInputRecords)
+        return in_array($build, [ProbeOriginBuild::AtProducerWithProjections, ProbeOriginBuild::WithRootInputRecords, ProbeOriginBuild::WithRootParameterRecords], true)
             ? new ProbeFieldProjection($from, $ref[2])
             : ['field', $from, $ref[2]];
     }
@@ -563,13 +569,15 @@ function resolvePlan(
     }
     $inputs = [];
     foreach ($contract['inputs'] as $port => $_type) {
-        $inputs[$port] = $originBuild === ProbeOriginBuild::WithRootInputRecords
+        $inputs[$port] = in_array($originBuild, [ProbeOriginBuild::WithRootInputRecords, ProbeOriginBuild::WithRootParameterRecords], true)
             ? new ProbeRootInput($port)
             : ['input', $port];
     }
     $parameters = [];
     foreach ($contract['parameters'] as $port => $_type) {
-        $parameters[$port] = ['parameter', $port, $network];
+        $parameters[$port] = $originBuild === ProbeOriginBuild::WithRootParameterRecords
+            ? new ProbeRootParameter($port, $network)
+            : ['parameter', $port, $network];
     }
     $used = $nodes = [];
     $retained = $originBuild === ProbeOriginBuild::RetainedUse ? new ProbeRetainedOrigins() : null;
