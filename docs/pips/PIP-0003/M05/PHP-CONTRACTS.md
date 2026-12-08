@@ -1696,19 +1696,30 @@ passed on PHP 8.3.36 and 8.4.27.
 
 The candidate protects an already bound port and context. The exercise uses
 string markers and symbolic reads. Production network qualification, encoder
-behavior and assembly performance require separate evidence. The choice of
-private representation remains open for joint discussion. Revisit [retained network
-context](#network-context-stability-to-verify-in-c3) when a concrete value type is available.
+behavior and assembly performance require separate evidence. The comparison informed
+the following decision.
+
+#### Resolved root parameter reference decision
+
+Joint C2 decision. In the loop that prepares the selected root's parameter
+scope, construct one private readonly reference per root parameter. It holds
+the port and the context bound at assembly. Every connection to that parameter
+within the assembly reuses the same reference. An attempted write to either
+property must fail at the assignment.
+
+The [parameter experiment](#root-parameter-reference-experiment) demonstrates
+why the readonly projection alone is insufficient once a reader takes its
+origin into a local variable. C3 will [verify context stability](#network-context-stability-to-verify-in-c3)
+through the actual construction and access paths before accepting a concrete
+network context type.
 
 #### Remaining joint work
 
-Next, examine the private representation of a resolved root parameter. In the
-[selected P2PKH declaration](authoring-lab/selected.php), `encode` receives
-`network` and the payload step projects `p2pkhVersion` from it. The structural
-probe currently represents the parameter with its tag, port and network marker.
-Determine what the parameter reference itself needs to preserve given that
-the selected field is already protected by the readonly projection. The node
-layout and final C2 review also remain open.
+Next, examine the private representation of an expanded capability node. The
+[resolver](probe-authoring.php) currently stores its occurrence path, selected
+capability, resolved inputs and resolved parameters together. Which internal
+misuse, if any, would an immutable node record prevent after resolution? Final
+C2 review follows the remaining representation decisions.
 
 Use the associative form for further examples and probes that address concrete uncertainties. The existing structural evidence does not settle semantic
 qualification or performance. Omission for other collections,
