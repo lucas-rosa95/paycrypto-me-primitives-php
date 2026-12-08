@@ -1,6 +1,6 @@
 # M05 — Composition decisions and PHP contract proposals
 
-Current record, 2026-12-07. C1: [Issue #41](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/41)
+Current record, 2026-12-08. C1: [Issue #41](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/41)
 and [PR #44](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/44),
 merged at [`ee542e9`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/ee542e905b1b83f662356091bb2b4e59254186f5).
 Current C2 coordination: [Issue #45](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45),
@@ -1629,7 +1629,7 @@ from 70,408 to 70,248 bytes for mainnet P2PKH and from 57,840 to 57,680
 bytes for standalone HASH160 on both runtimes. The twelve warmed batch
 timing ranges overlapped for each full admission. Invocation was symbolic.
 
-**Proposal for joint review.** Construct one private readonly input reference
+**Initial proposal.** Construct one private readonly input reference
 per root input in the existing setup loop. An input-specific consumer would
 get native type checking at its entry and a failed write at the attempted
 edit. The guarded tuple already detects an unknown port at lookup with the
@@ -1664,14 +1664,30 @@ on PHP 8.4.27. Batch ranges overlapped. Rerunning `--root-inputs` with the
 revised resolver still showed overlapping full-admission timing ranges for
 the two root input layouts and a 160-byte lower incremental peak for the
 record in P2PKH and HASH160. The catalogue change is specific to the probe.
-Root input representation remains a proposal for joint review.
+
+#### Resolved root input reference decision
+
+Joint C2 decision. During assembly, create one private readonly reference per
+input of the selected root contract in the loop that prepares its input scope.
+The reference holds the port name. Each binding to that input reuses the same
+reference, and each invocation supplies its own argument value. An attempted
+write to the port must fail at the write. In the P2PKH fixture, one reference
+serves `admit`, `depth` and `result`.
+
+Immediate detection of an internal edit and reuse across bindings justify the
+choice. The [assembly comparison](#root-input-assembly-cost-follow-up) found
+overlapping timing ranges for the two input layouts. The observed peak heap
+difference was secondary.
 
 #### Remaining joint work
 
-Next, examine the representation of a root input forwarded to a capability.
-Start with `request` in the [selected declaration](authoring-lab/selected.php)
-and compare the [root input reader controls](#root-input-reference-experiment). Other root
-sources, node layout and final C2 review remain open.
+Next, examine the private representation of a resolved root parameter. In the
+[selected P2PKH declaration](authoring-lab/selected.php), `encode` receives
+`network` and the payload step projects `p2pkhVersion` from it. The structural
+probe currently represents the parameter with its tag, port and network marker.
+Determine what the parameter reference itself needs to preserve given that
+the selected field is already protected by the readonly projection. The node
+layout and final C2 review also remain open.
 
 Use the associative form for further examples and probes that address concrete uncertainties. The existing structural evidence does not settle semantic
 qualification or performance. Omission for other collections,
@@ -1884,6 +1900,9 @@ Distinguish ports per producer, distinct ports referenced and total bindings.
 Repeat the [single wide producer control](#one-capability-with-many-output-ports)
 alongside representative admission before revising the construction point.
 For ignored composition exports, use the [separate child workload](#validating-an-unused-child-export-before-constructing-its-record).
+If a representative root has many unused inputs or a binding assembly budget
+emerges, repeat the [root input construction counts](#root-input-assembly-cost-follow-up)
+and measure the effect on full admission before revisiting the construction point.
 
 Use the measured workload and the target environment to decide whether a
 resource limit is warranted, its unit, threshold and enforcement point. A
