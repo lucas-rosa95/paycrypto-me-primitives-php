@@ -1730,8 +1730,58 @@ the assignment. A reader can still extract a separate working map, rewrite it
 and consume that copy. The guarantee covers the node and reads through it.
 
 All 15 controls passed on PHP 8.3.36 and 8.4.27. The experiment exercises
-structural admission and symbolic consumption. Assembly cost and production
-invocation remain unmeasured here. The node representation awaits agreement.
+structural admission and symbolic consumption. The [follow-up](#expanded-node-consumption-and-construction-cost) measures
+fixture assembly and traces symbolic exports. The node representation awaits agreement.
+
+#### Expanded node consumption and construction cost
+
+The [consumption probe](probe-node-consumption.php) admits the selected source,
+uses four symbolic operations and reads the declared exports. For both node
+layouts it tests the ordinary sibling choices, reversed choice-list order,
+exchanged targets, a common target and an absent sibling choice. Resolution
+kept the two occurrence paths distinct. Only exchanging the declared targets
+exchanged the two distinct results. The absent choice failed at admission.
+
+In the fault control a reader consumed a copy with the right target assigned
+to the left node. Both exports then returned the right marker. An invocation
+bound to the original plan still returned the two expected markers. In HASH160
+a detached map edit alone left two bound invocations intact. Feeding that map
+to a permissive internal consumer changed the exported marker from
+`ripemd160(sha256(A))` to `ripemd160(A)`. A fixture dispatcher taking the
+admitted node as a typed argument rejected a map at the call. A typed argument
+checks the kind of value supplied; choosing the correct occurrence and using
+its admitted wiring are still the dispatcher's responsibilities. The 14
+follow-up controls passed on PHP 8.3.36 and 8.4.27.
+
+The [construction benchmark](authoring-lab/output-construction-cost.php)
+compares the array, the record created in the expansion loop and conversion
+of completed array nodes in a second pass. Run it with `--nodes` and
+`php -d opcache.enable_cli=0`. The table reports median time in microseconds
+for full admission, including resolution, as PHP 8.3.36 / 8.4.27. The heap
+column is incremental PHP peak usage for array / direct record / second pass
+in bytes and agreed across runtimes.
+
+| Case | Array (µs) | Direct (µs) | Second pass (µs) | Peak bytes |
+| --- | ---: | ---: | ---: | ---: |
+| HASH160, 2 nodes | 194.99 / 190.34 | 195.88 / 188.99 | 198.55 / 189.65 | 57,680 / 57,416 / 57,680 |
+| P2PKH, 8 nodes | 257.68 / 253.75 | 258.95 / 254.98 | 260.38 / 258.75 | 70,112 / 68,528 / 70,112 |
+| 64 ignored child exports, 130 nodes | 1,266.72 / 1,293.38 | 1,285.82 / 1,311.24 | 1,305.33 / 1,322.04 | 274,440 / 240,384 / 274,440 |
+| 512 calls to HASH160, 1,024 nodes | 9,803.74 / 9,868.09 | 9,880.86 / 9,830.57 | 10,079.87 / 10,193.89 | 1,945,264 / 1,675,192 / 1,945,264 |
+
+Each mode ran in rotating order over 12 warmed CLI batches, with 100, 100, 31
+and 4 admissions per batch respectively. Full-admission ranges for array and
+direct record overlapped in every case. With 1,024 nodes the direct record
+saved 270,072 peak bytes. The second pass kept the original peak and visited
+every node again. For resolution alone at that size the array/direct medians
+were 7.58/7.71 ms on 8.3 and 7.62/7.77 ms on 8.4.
+
+Separately, building and releasing 1,024 nodes with the same four already
+resolved fields cost 133.81/221.00 µs for array/direct on 8.3 and
+141.74/233.75 µs on 8.4. The isolated ranges were disjoint. Holding all
+nodes raised the peak by 405,560/135,224 bytes. This isolates the container
+construction trade-off. The full admissions include catalogue reading, binding
+validation and expansion. These workloads establish neither a production
+latency budget nor a need to pool or lazily reconstruct nodes.
 
 #### Remaining joint work
 
@@ -1924,6 +1974,10 @@ control](#inspection-views-and-admission-provenance--experiment) through the
 supported inspection and invocation paths. Editing a returned view must leave
 the originally selected producer observable in the result. C6 owns this
 integration check for the [agreed C2 guarantee](#operation-bound-to-admitted-state).
+Repeat the [sibling and copied-map controls](#expanded-node-consumption-and-construction-cost)
+through the supported dispatcher. Observe both sibling exports and the HASH160
+export after inspection data is edited. Verify that invocation obtains its
+wiring from the admitted occurrence. The C2 typed reader is one fixture design.
 
 #### Projection lineage and field roles to verify in C3
 

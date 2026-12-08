@@ -16,7 +16,7 @@ function batchMicros(callable $operation, int $repeats): float
     return (hrtime(true) - $start) / ($repeats * 1000);
 }
 
-function compareConstruction(array $operations): array
+function compareConstruction(array $operations, int $repeats = 100): array
 {
     foreach ($operations as $operation) {
         $operation();
@@ -29,7 +29,7 @@ function compareConstruction(array $operations): array
         }
         foreach ($names as $index => $_name) {
             $name = $names[($index + intdiv($batch, 2)) % count($names)];
-            $samples[$name][] = batchMicros($operations[$name], 100);
+            $samples[$name][] = batchMicros($operations[$name], $repeats);
         }
     }
     foreach ($operations as $name => $operation) {
@@ -67,6 +67,43 @@ if (in_array('--root-inputs', $argv, true)) {
     $names = ['reference-0', 'reference-1'];
     $builds = [ProbeOriginBuild::AtProducerWithProjections, ProbeOriginBuild::WithRootInputRecords];
 }
+$nodeComparison = in_array('--nodes', $argv, true);
+if ($nodeComparison) {
+    // Hold already resolved fields constant to isolate building and releasing the node list.
+    $sample = admitSelected($selected, 'public-address', ['targets' => $cases[1][1]], 'mainnet',
+        'isolated-node', ProbeOriginBuild::WithRootParameterRecords)['nodes'][0];
+    ['at' => $at, 'capability' => $capability, 'inputs' => $inputs, 'parameters' => $parameters] = $sample;
+    $isolated = [
+        'Array' => static function () use ($at, $capability, $inputs, $parameters) {
+            $nodes = [];
+            for ($i = 0; $i < 1024; ++$i) {
+                $nodes[] = ['at' => $at, 'capability' => $capability, 'inputs' => $inputs, 'parameters' => $parameters];
+            }
+            return $nodes;
+        },
+        'Record' => static function () use ($at, $capability, $inputs, $parameters) {
+            $nodes = [];
+            for ($i = 0; $i < 1024; ++$i) {
+                $nodes[] = new ProbeCapabilityNode($at, $capability, $inputs, $parameters);
+            }
+            return $nodes;
+        },
+    ];
+    printf("%s isolated-1024 %s\n", PHP_VERSION, json_encode(compareConstruction($isolated), JSON_THROW_ON_ERROR));
+
+    // Compare a single change of layout with a second-pass conversion control.
+    $names = ['reference-0', 'reference-1', '64-unused-child-exports', '512-child-calls'];
+    $builds = [ProbeOriginBuild::WithRootParameterRecords, ProbeOriginBuild::WithNodeRecords];
+    $parent = $selected[0];
+    $parent['id'] = 'many-children';
+    $parent['steps'] = [];
+    for ($i = 0; $i < 512; ++$i) {
+        $parent['steps'][] = ['id' => 'child-' . $i, 'composition' => 'hash160',
+            'inputs' => [['bytes' => ['input' => 'bytes']]], 'parameters' => []];
+    }
+    $parent['outputs'] = [['digest' => ['step' => 'child-511', 'output' => 'digest']]];
+    $workloads['512-child-calls'] = [[$selected[0], $parent], 'many-children', ['targets' => []], 'synthetic'];
+}
 foreach ($names as $name) {
     [$catalogue, $root, $choices, $network] = $workloads[$name];
     $flows = [];
@@ -81,7 +118,29 @@ foreach ($names as $name) {
         $admission[$build->name] = static fn () =>
             admitSelected($catalogue, $root, $choices, $network, 'cost', $build);
     }
+    $repeats = 100;
+    if ($nodeComparison) {
+        $convert = static function (array $plan): array {
+            foreach ($plan['nodes'] as $i => $node) {
+                $plan['nodes'][$i] = new ProbeCapabilityNode($node['at'], $node['capability'], $node['inputs'], $node['parameters']);
+            }
+            return $plan;
+        };
+        $arrayResolve = $resolve['WithRootParameterRecords'];
+        $arrayAdmission = $admission['WithRootParameterRecords'];
+        $resolve['SecondPass'] = static fn () => $convert($arrayResolve());
+        $admission['SecondPass'] = static fn () => $convert($arrayAdmission());
+        $direct = $admission['WithNodeRecords']();
+        demand($direct == $admission['SecondPass'](), 'node-conversion-differs');
+        $count = count($direct['nodes']);
+        if ($name === '512-child-calls') {
+            demand($count === 1024, 'expected-expanded-size');
+        }
+        $repeats = min(100, max(4, intdiv(4096, $count)));
+        printf("nodes=%d repeats=%d\n", $count, $repeats);
+        unset($direct);
+    }
     foreach (['resolve' => $resolve, 'admission' => $admission] as $scope => $operations) {
-        printf("%s %s %s %s\n", PHP_VERSION, $name, $scope, json_encode(compareConstruction($operations), JSON_THROW_ON_ERROR));
+        printf("%s %s %s %s\n", PHP_VERSION, $name, $scope, json_encode(compareConstruction($operations, $repeats), JSON_THROW_ON_ERROR));
     }
 }
