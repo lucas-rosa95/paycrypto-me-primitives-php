@@ -1731,7 +1731,8 @@ and consume that copy. The guarantee covers the node and reads through it.
 
 All 15 controls passed on PHP 8.3.36 and 8.4.27. The experiment exercises
 structural admission and symbolic consumption. The [follow-up](#expanded-node-consumption-and-construction-cost) measures
-fixture assembly and traces symbolic exports. The node representation awaits agreement.
+fixture assembly and traces symbolic exports. Both experiments informed the
+[expanded node decision](#resolved-capability-node-decision).
 
 #### Expanded node consumption and construction cost
 
@@ -1829,14 +1830,14 @@ measures agreed across the measured processes. Host CPU: Xeon E5-2680 v4.
 proposal allowed about 31% and 18% above the largest respective observations
 in the [first measurement](#address-route-set-assembly-baseline). Both signals
 use the same threshold for each node layout and catalogue reading strategy.
-The benchmark reports each crossing and completes the run. The C2 node layout
-decision remains open. C6 owns [production sizing](#assembly-sizing-follow-up--c6).
+The benchmark reports each crossing and completes the run. C6 owns [production sizing](#assembly-sizing-follow-up--c6).
 
 Repeat a crossing in a fresh process with the same workload, runtime, OPcache
 setting and strategy. On recurrence, compare the candidate with a matched
 baseline and investigate the source of the change. A single aggregate can flag
-an excursion; attributing a regression needs a comparison. Continue comparing
-measurements within the budget too. For example, both source reading strategies
+an excursion; attributing a regression needs a comparison. For implementation
+changes that could affect assembly cost, compare with the matched baseline
+even when both results are within budget. For example, both source reading strategies
 in the original baseline stayed within 2 ms even though reading the catalogue
 per route roughly doubled the record p95.
 
@@ -1869,13 +1870,32 @@ how the same signal can identify a genuine difference in headroom. It adds
 no work to the ordinary six-route assembly and establishes no requirement to
 prefer a layout or to reject an assembly at runtime.
 
+#### Resolved capability node decision
+
+Joint C2 decision. When expansion appends a capability occurrence to the plan,
+construct one private readonly node holding its occurrence path, selected
+capability, resolved input bindings and resolved parameter bindings. The
+resolver already has all four values at that point. Preserve the resolved
+references in those bindings. Attempts to replace the target or reassign a
+binding on the node must fail at the write.
+
+The [symbolic reader controls](#expanded-node-consumption-and-construction-cost)
+showed how changing a local array node could redirect a read or select a sibling
+target while the original plan stayed intact. The direct record blocked both
+writes and used less peak heap than converting completed array nodes in a
+second pass. C6 owns the integration check that dispatch consumes the wiring
+of the admitted occurrence. The concrete dispatcher signature, catalogue
+index reuse and production assembly budget remain open.
+
 #### Remaining joint work
 
-Next, examine the private representation of an expanded capability node. The
-[resolver](probe-authoring.php) currently stores its occurrence path, selected
-capability, resolved inputs and resolved parameters together. Which internal
-misuse, if any, would an immutable node record prevent after resolution? Final
-C2 review follows the remaining representation decisions.
+Next, review the assembled plan as a whole against the [operation bound to
+admitted state](#operation-bound-to-admitted-state). The [structural
+resolver](probe-authoring.php) returns an ordered node collection and the
+export bindings together. In the sibling fixture, exchanging the two exports
+in a detached view leaves the individual node records intact. Check what the
+agreed ownership and admission guarantees already cover and whether any
+additional C2 representation decision is needed before final review.
 
 Use the associative form for further examples and probes that address concrete uncertainties. The existing structural evidence does not settle semantic
 qualification or performance. Omission for other collections,
