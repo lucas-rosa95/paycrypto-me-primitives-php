@@ -1713,6 +1713,26 @@ origin into a local variable. C3 will [verify context stability](#network-contex
 through the actual construction and access paths before accepting a concrete
 network context type.
 
+#### Expanded capability node experiment
+
+The [node probe](probe-capability-node.php) compares the existing array with
+a readonly record constructed where expansion already appends each capability
+occurrence. Both retain the path, selected capability and two resolved binding
+maps. The eight reference plans produced equivalent node and export values.
+
+In HASH160, changing the local array node's `bytes` binding made a symbolic
+reader of the RIPEMD-160 step read the original input bytes instead of the
+SHA-256 digest. Both origin records remained intact. In the sibling fixture,
+assigning the right node's capability to the local left node selected the
+other symbolic operation with the same ports. The stored array plan retained
+its original bindings in both cases. The readonly node rejected both writes at
+the assignment. A reader can still extract a separate working map, rewrite it
+and consume that copy. The guarantee covers the node and reads through it.
+
+All 15 controls passed on PHP 8.3.36 and 8.4.27. The experiment exercises
+structural admission and symbolic consumption. Assembly cost and production
+invocation remain unmeasured here. The node representation awaits agreement.
+
 #### Remaining joint work
 
 Next, examine the private representation of an expanded capability node. The
