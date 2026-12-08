@@ -1697,7 +1697,8 @@ passed on PHP 8.3.36 and 8.4.27.
 The candidate protects an already bound port and context. The exercise uses
 string markers and symbolic reads. Production network qualification, encoder
 behavior and assembly performance require separate evidence. The choice of
-private representation remains open for joint discussion.
+private representation remains open for joint discussion. Revisit [retained network
+context](#network-context-stability-to-verify-in-c3) when a concrete value type is available.
 
 #### Remaining joint work
 
@@ -1904,6 +1905,22 @@ fixture with equal parameter values. The unmodified bindings must pass these
 checks. C2 demonstrated that a readonly projection preserves either initial
 choice and prevents later writes. The [required relations](#proposed-admission-passes-and-invocation)
 remain the basis for C3 to decide and verify the checking mechanism.
+
+#### Network context stability to verify in C3
+
+When evaluating a complete network definition or a narrower parameter bundle,
+check the concrete candidate before accepting it as the context of a resolved
+parameter. The [C2 experiment](#root-parameter-reference-experiment) uses a
+string marker. With a mutable object, PHP allows a second reference to change a
+member even when the binding holds the object in a readonly property.
+
+For the P2PKH case, bind the context, retain any source reference available to
+the supplier, then attempt to change `p2pkhVersion` through that reference.
+Read the projected version from the existing binding. It must still return the
+admitted value. If the candidate exposes an object to a reader, exercise that
+access path too. Apply the control to the actual value and its construction
+path. The outcome determines whether that candidate preserves the C2
+immutability guarantee. The choice of provisioning surface remains with C5.
 
 #### Assembly sizing follow-up — C6
 
