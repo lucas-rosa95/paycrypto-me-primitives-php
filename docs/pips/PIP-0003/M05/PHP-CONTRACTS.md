@@ -1783,6 +1783,52 @@ construction trade-off. The full admissions include catalogue reading, binding
 validation and expansion. These workloads establish neither a production
 latency budget nor a need to pool or lazily reconstruct nodes.
 
+#### Address route set assembly baseline
+
+The [grouped assembly benchmark](authoring-lab/address-assembly-cost.php) retains
+all plans for the advertised public-address routes until the last one is built.
+The one-policy scenario uses P2PKH on both networks as a first-increment
+example (three declarations, two plans, 16 nodes, maximum path depth two).
+The completed initial policy set uses five declarations, six plans, 52 nodes
+and maximum path depth three. Input data is already in memory. The structural
+cost excludes PHP startup, definition and provider provisioning, receiving
+assembly, semantic qualification and address invocation.
+
+One strategy calls the existing admission entry for each route. The comparison
+reads and indexes the same source once per assembly, then calls the same
+resolver separately for each route, with its own choices and network. Across
+both layouts and both strategies the route plans matched independent admissions
+of the original fixtures. Removing the last route's choice rejected the group.
+Sharing a validated index inside one assembly is a C6 candidate. Cross-assembly
+caching and production failure ordering were outside the experiment.
+
+Run `php -d opcache.enable_cli=0 authoring-lab/address-assembly-cost.php` from
+the M05 directory in the PHP 8.3.36 and 8.4.27 CLI containers. Three fresh
+processes per version each measured 200 individual warmed group assemblies
+per strategy and layout, rotating their measurement order. The table reports
+the range of the six process-level p95s, rounded to microseconds. Peak is
+incremental PHP heap above the preloaded fixture baseline. Retained bytes
+were sampled after construction while all plans remained live. Both heap
+measures agreed across the measured processes. Host CPU: Xeon E5-2680 v4.
+
+| Routes | Source reads per assembly | Node | p95 (µs) | Peak (bytes) | Retained (bytes) |
+| ---: | ---: | --- | ---: | ---: | ---: |
+| 2 | 2 | Array | 363–461 | 57,688 | 20,424 |
+| 2 | 2 | Record | 363–463 | 53,992 | 16,200 |
+| 2 | 1 | Array | 259–337 | 57,304 | 20,424 |
+| 2 | 1 | Record | 268–338 | 53,608 | 16,200 |
+| 6 | 6 | Array | 1,342–1,518 | 111,448 | 65,032 |
+| 6 | 6 | Record | 1,355–1,528 | 98,248 | 51,304 |
+| 6 | 1 | Array | 645–729 | 111,064 | 65,032 |
+| 6 | 1 | Record | 654–736 | 97,864 | 51,304 |
+
+**Proposed lab review threshold.** For the six-route workload on this host,
+revisit a reproducible p95 above 2 ms or incremental peak above 128 KiB.
+These round values leave about 31% and 18% above the largest respective
+observations across both layouts. A repeat crossing would trigger investigation.
+This proposal is open for joint review. It establishes neither a CI gate nor
+a runtime admission limit. C6 owns the [production sizing question](#assembly-sizing-follow-up--c6).
+
 #### Remaining joint work
 
 Next, examine the private representation of an expanded capability node. The
@@ -2011,6 +2057,12 @@ immutability guarantee. The choice of provisioning surface remains with C5.
 
 Before qualifying assembly, once a representative construction path exists,
 measure the catalogues and plans built together for the intended workload.
+Use the [address route set baseline](#address-route-set-assembly-baseline) as
+the structural comparison. Repeat with the actual advertised catalogue,
+definition and provider provisioning, and the intended assembly frequency and
+target environment. Compare reading the source once per assembly with reading
+it per route when the assembly owns the same source across routes. Establish
+the operational latency and memory allowance with the consuming deployment.
 Record expanded occurrence count, occurrence-path depth, total assembly time
 and peak heap. Include the [repeated-child control](#invocation-cost-and-expanded-plan-size--experiment):
 20 authored steps produced 1,024 expanded nodes, while the eight reference
