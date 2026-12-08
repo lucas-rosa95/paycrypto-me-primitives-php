@@ -13,6 +13,9 @@ function inspectOriginPlan(array $tree, array &$seen): array
 {
     $view = [];
     foreach ($tree as $key => $value) {
+        if ($value instanceof ProbeRootInput) {
+            $value = ['input', $value->port];
+        }
         if ($value instanceof ProbeFieldProjection) {
             $value = ['field', $value->from, $value->field];
         }
@@ -30,7 +33,7 @@ function inspectOriginPlan(array $tree, array &$seen): array
     return $view;
 }
 
-$builds = [ProbeOriginBuild::AtProducer, ProbeOriginBuild::AtProducerWithProjections, ProbeOriginBuild::FirstUse, ProbeOriginBuild::FirstUseIndexed, ProbeOriginBuild::RetainedUse];
+$builds = [ProbeOriginBuild::AtProducer, ProbeOriginBuild::AtProducerWithProjections, ProbeOriginBuild::WithRootInputRecords, ProbeOriginBuild::FirstUse, ProbeOriginBuild::FirstUseIndexed, ProbeOriginBuild::RetainedUse];
 // Each workload carries a literal catalogue, selected root, choices and network.
 $workloads = [];
 foreach ($cases as $i => [$root, $choices, $network]) {

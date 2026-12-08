@@ -63,6 +63,10 @@ if (in_array('--projections', $argv, true)) {
     $names = ['reference-0', 'reference-1', 'reference-2', 'reference-3'];
     $builds = [ProbeOriginBuild::AtProducer, ProbeOriginBuild::AtProducerWithProjections];
 }
+if (in_array('--root-inputs', $argv, true)) {
+    $names = ['reference-0', 'reference-1'];
+    $builds = [ProbeOriginBuild::AtProducerWithProjections, ProbeOriginBuild::WithRootInputRecords];
+}
 foreach ($names as $name) {
     [$catalogue, $root, $choices, $network] = $workloads[$name];
     $flows = [];

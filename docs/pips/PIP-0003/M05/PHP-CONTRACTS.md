@@ -1603,11 +1603,44 @@ P2PKH, 136 lower for each other policy, and equal for HASH160. This comparison
 supports direct construction without a second traversal. C6 retains production
 assembly sizing.
 
+#### Root input reference experiment
+
+During assembly the resolver seeds one entry per input of the selected root
+contract. The [root input probe](probe-root-input.php) compares its current
+`['input', 'request']` tuple with an optional readonly record holding the
+same port name. Child bindings still forward the already resolved source.
+In mainnet P2PKH, the inputs of `admit`, `depth` and `result` all received
+the identical record. Reading it against two successive symbolic argument
+maps returned each map's own request. The record holds only the port name.
+
+| Injected error | Observed outcome |
+| --- | --- |
+| Author names an absent root input | Both variants reject it during structural admission. |
+| Reader locally changes `request` to `typo` | The edited tuple fails at argument lookup. The original plan still names `request`. PHP rejects the record property write immediately. |
+| Pass the resolved network parameter to the input reader | The tuple reader rejects its tag. A record-typed reader rejects the argument at the PHP call boundary. |
+| Add a second input of the same fixture type and locally select its name | The tuple reader returns that input's symbolic value. The extra input exists only in the synthetic resolver control. |
+| Select that other valid input in the synthetic wiring before resolution | Both variants preserve that choice. |
+
+Twelve controls passed on PHP 8.3.36 and 8.4.27. All eight reference plan
+views matched the historical baseline. In the [cost comparison](authoring-lab/output-construction-cost.php)
+with `--root-inputs`, both variants use the same producer and projection
+records. Only the root input layout changes. Full-admission heap peak fell
+from 70,408 to 70,248 bytes for mainnet P2PKH and from 57,840 to 57,680
+bytes for standalone HASH160 on both runtimes. The twelve warmed batch
+timing ranges overlapped for each full admission. Invocation was symbolic.
+
+**Proposal for joint review.** Construct one private readonly input reference
+per root input in the existing setup loop. An input-specific consumer would
+get native type checking at its entry and a failed write at the attempted
+edit. The guarded tuple already detects an unknown port at lookup with the
+present single-input signature. Choosing the correct initial wiring remains
+a separate obligation.
+
 #### Remaining joint work
 
 Next, examine the representation of a root input forwarded to a capability.
 Start with `request` in the [selected declaration](authoring-lab/selected.php)
-and check what a distinct private input record would protect. Other root
+and compare the [root input reader controls](#root-input-reference-experiment). Other root
 sources, node layout and final C2 review remain open.
 
 Use the associative form for further examples and probes that address concrete uncertainties. The existing structural evidence does not settle semantic
