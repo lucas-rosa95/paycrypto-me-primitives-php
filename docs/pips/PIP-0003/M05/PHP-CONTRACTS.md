@@ -1636,6 +1636,36 @@ edit. The guarded tuple already detects an unknown port at lookup with the
 present single-input signature. Choosing the correct initial wiring remains
 a separate obligation.
 
+#### Root input assembly cost follow-up
+
+A temporary constructor counter on the eight reference admissions measured one
+root input record per plan. All eight reached a consumer. Standalone HASH160
+retained the reference at one binding, each of the six address plans at three,
+and the sibling fixture at two. Deferring construction until the first use
+would therefore save zero root input constructions on these plans. Both the
+tuple and record variants already seed the root scope once and look up each
+explicit binding there. A representative root with many unused inputs or a
+binding assembly budget would justify revisiting the cost.
+
+The inspection also exposed separate repeated work in the [lab resolver](probe-authoring.php).
+Its capability catalogue function assembles a fixture array on every call.
+The resolver used to call it twice per valid capability step, first for
+existence and then for the signature. It now retrieves the signature once
+and rejects a missing target at the same gate. Mainnet P2PKH has eight
+capability nodes, so this removes eight of its sixteen catalogue builds.
+All eight plan views matched across the comparison and the missing capability
+still raised `unknown-capability`.
+
+In a lab-only comparison against [the previous resolver](https://github.com/lucas-rosa95/paycrypto-me-primitives-php/blob/a1d9b29932f6cc4186072bd6f32765f4c9cf4908/docs/pips/PIP-0003/M05/probe-authoring.php),
+both variants used the readonly input record. Over twenty alternating batches
+of 100 full mainnet P2PKH admissions with CLI OPcache disabled, median time
+fell from 261.13 to 239.63 µs on PHP 8.3.36 and from 270.07 to 251.52 µs
+on PHP 8.4.27. Batch ranges overlapped. Rerunning `--root-inputs` with the
+revised resolver still showed overlapping full-admission timing ranges for
+the two root input layouts and a 160-byte lower incremental peak for the
+record in P2PKH and HASH160. The catalogue change is specific to the probe.
+Root input representation remains a proposal for joint review.
+
 #### Remaining joint work
 
 Next, examine the representation of a root input forwarded to a capability.

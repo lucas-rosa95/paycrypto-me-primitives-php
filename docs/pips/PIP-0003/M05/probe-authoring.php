@@ -478,8 +478,8 @@ function expand(
             demand(isset($catalogue[$flows[$target]['contract']]), 'unknown-contract');
             $spec = $catalogue[$flows[$target]['contract']];
         } else {
-            demand($kind === 'capability' && isset(capabilities()[$target]), 'unknown-capability');
-            $spec = capabilities()[$target];
+            $spec = $kind === 'capability' ? (capabilities()[$target] ?? null) : null;
+            demand($spec !== null, 'unknown-capability');
         }
         $consumer = $kind === 'capability' ? $retained : null;
         $boundInputs = [];
