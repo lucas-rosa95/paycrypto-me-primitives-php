@@ -29,7 +29,7 @@ codec is implemented by this proposal.
 | [Fitness evidence](#exploratory-reuse-fitness-challenges--outside-pip-0003-delivery) | Bounded symbolic checks and contract analysis. They support C1's direction; they do not qualify actual future Taproot/CashAddr admission, providers or execution. |
 | [Downstream acceptance](#contract-review-and-downstream-acceptance) | Requirements for M06/M07 implementation and later assembled verification, not passed production tests. |
 
-Continue from the [associative authoring checkpoint](#c2-joint-checkpoint--two-authoring-finalists) and review the [fixed-field counter-proof](#fixed-field-occurrences-at-admission). Continue with the selected associative form and the remaining admission and representation questions.
+Start the [C2-only final review](#remaining-joint-work) from the selected associative entry and the agreed admission and ownership guarantees.
 Document accepted, revised or deferred choices explicitly. A documentation merge,
 a probe passing or permission to draft does not approve an open design choice.
 
@@ -1911,23 +1911,29 @@ at invocation. The object allocates one outer owner per assembly. The closure
 fixture creates two closures per assembly. This experiment compares behavior
 and makes no latency or memory ranking.
 
-**For joint decision:** treat the ordered occurrences and export origins as
-one admitted state for consumption. Restrict construction from caller data to
-admission and supply invocation data separately. The controls exhibit this
-guarantee with both owners. C6 should repeat the three cases at real dispatch,
-including actual dispatch order for independent siblings and the origin of each
-returned value. Reconsider a dedicated plan type if a real internal handoff
-must carry this state separately and could accept a loose edited collection.
+#### Assembled plan ownership decision
+
+Joint decision, 2026-12-08. The operation owns the ordered capability
+occurrences and the origin bound to each named export as one admitted state.
+Assembly binds both once. Invocation supplies its arguments separately and
+uses that state even after a caller edits an inspection view. Changing the
+wiring requires admitting the revised declaration through a supported
+[construction route](#public-construction-of-admitted-plans).
+
+The [construction controls](#assembled-plan-construction-and-consumption--experiment)
+satisfied this guarantee with both a private readonly property and capture by
+value. C2 leaves the outer PHP type open. A second dependency scan cannot
+recover the declared order of independent siblings or detect exchanged
+exports that both have valid producers. C6 owns the [dispatch checks and
+the condition for reconsidering a dedicated type](#assembled-plan-dispatch-checks--c6).
 
 #### Remaining joint work
 
-Next, review the assembled plan as a whole against the [operation bound to
-admitted state](#operation-bound-to-admitted-state). The [structural
-resolver](probe-authoring.php) returns an ordered node collection and the
-export bindings together. In the sibling fixture, exchanging the two exports
-in a detached view leaves the individual node records intact. Check what the
-agreed ownership and admission guarantees already cover and whether any
-additional C2 representation decision is needed before final review.
+Proceed to the C2-only final review. Start with the [required binding
+collections](#required-binding-collections) and [selected occurrence-choice
+record](#selectable-occurrence-choice-declarations). Check the current
+associative entry against the agreements and identify which remaining
+questions affect C2 acceptance and which already have a downstream owner.
 
 Use the associative form for further examples and probes that address concrete uncertainties. The existing structural evidence does not settle semantic
 qualification or performance. Omission for other collections,
@@ -2116,6 +2122,19 @@ Repeat the [sibling and copied-map controls](#expanded-node-consumption-and-cons
 through the supported dispatcher. Observe both sibling exports and the HASH160
 export after inspection data is edited. Verify that invocation obtains its
 wiring from the admitted occurrence. The C2 typed reader is one fixture design.
+
+#### Assembled plan dispatch checks — C6
+
+Once the supported assembly, inspection and dispatcher exist, repeat the
+[assembled plan controls](probe-assembled-plan.php) through those entries.
+Reject reversed dependent HASH160 steps at admission. After editing the
+inspection view, observe the actual dispatch order of the independent
+siblings and the producer of each named export. Their returned values alone
+cannot establish the visit order. A separately admitted declaration that
+exchanges the exports must produce the revised mapping while the original
+operation retains its own. If a concrete internal handoff passes the plan
+separately and could accept edited collections, compare a dedicated plan
+type at that handoff against retaining the bound state in the operation.
 
 #### Projection lineage and field roles to verify in C3
 
