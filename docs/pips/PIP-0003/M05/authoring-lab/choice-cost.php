@@ -17,9 +17,7 @@ function observeList(string $root, string $network, string $set, array $targets)
 
 function observeRow(array $row): array
 {
-    mapFields($row, ['root', 'network', 'set', 'targets']);
-    demand(is_string($row['set']), 'non-text-field');
-    demand(is_array($row['targets']), 'target-list-required');
+    checkChoiceRowFields($row);
     return observeList($row['root'], $row['network'], $row['set'], $row['targets']);
 }
 

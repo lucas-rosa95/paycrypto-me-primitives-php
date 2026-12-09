@@ -101,7 +101,7 @@ function selectedFlow(mixed $entry, ?int $entryIndex = null): array
 {
     return associativeFlow(
         $entry,
-        static fn ($step, $flow, $index) => keyedTargetStep($step, selectedLinks(...), $flow, $index),
+        static fn ($step, $flow, $index) => keyedTargetStep($step, selectedLinks(...), $flow, $index, $entryIndex),
         selectedLinks(...),
         $entryIndex
     );

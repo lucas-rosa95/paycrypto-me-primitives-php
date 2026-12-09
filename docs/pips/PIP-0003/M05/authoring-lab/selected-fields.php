@@ -3,9 +3,11 @@ declare(strict_types=1);
 
 namespace M05C2Lab;
 
-function keyedTargetStep(mixed $entry, callable $readLinks, ?string $flow = null, ?int $stepIndex = null): array
-{
-    $step = mapFields($entry, ['id', 'inputs', 'parameters'], ['capability', 'composition', 'intent'], $flow, $stepIndex);
+function keyedTargetStep(
+    mixed $entry, callable $readLinks, ?string $flow = null,
+    ?int $stepIndex = null, ?int $catalogueIndex = null,
+): array {
+    $step = mapFields($entry, ['id', 'inputs', 'parameters'], ['capability', 'composition', 'intent'], $flow, $stepIndex, $catalogueIndex);
     $kind = null;
     foreach (['capability', 'composition', 'intent'] as $candidate) {
         if (array_key_exists($candidate, $step)) {

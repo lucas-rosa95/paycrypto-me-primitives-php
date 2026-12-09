@@ -44,7 +44,7 @@ function assembleAddressSet(array $source, array $routes, ProbeOriginBuild $buil
     foreach ($routes as $key => [$root, $choices, $network]) {
         $declaration = ['targets' => $choices];
         $plans[$key] = $indexOnce
-            ? resolvePlan($flows, $root, fixtureTargets($declaration), $network, declaration: $key, originBuild: $build)
+            ? resolvePlan($flows, $root, fixtureTargets($declaration), $network, declaration: identifier($key), originBuild: $build)
             : admitSelected($source, $root, $declaration, $network, $key, $build);
     }
     return $plans;
@@ -62,7 +62,7 @@ foreach (['one-policy', 'three-policies'] as $scope) {
             continue;
         }
         $ids[] = $target;
-        $routes["$network/$target"] = [$root, $choices, $network];
+        $routes["$network-$target"] = [$root, $choices, $network];
     }
     $source = array_values(array_filter($selected, static fn ($flow) => in_array($flow['id'], $ids, true)));
     $full = $scope === 'three-policies';
@@ -155,4 +155,11 @@ foreach ([false, true] as $indexOnce) {
         rejects('group-missing-last-choice-' . (int) $indexOnce . '-' . $build->name, 'missing-occurrence-binding',
             static fn () => assembleAddressSet($source, $routes, $build, $indexOnce), $last);
     }
+}
+
+// Both indexing strategies must reject the same malformed declaration identity.
+foreach ([false, true] as $indexOnce) {
+    rejects('invalid-route-identity-' . (int) $indexOnce, 'invalid-identifier',
+        static fn () => assembleAddressSet($source, ['invalid/set' => $cases[1]],
+            ProbeOriginBuild::WithNodeRecords, $indexOnce));
 }

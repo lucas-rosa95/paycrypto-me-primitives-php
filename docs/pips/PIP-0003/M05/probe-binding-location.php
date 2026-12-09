@@ -128,35 +128,56 @@ foreach ($readers as $mode => $reader) {
     rejects("$mode-inner-entry", 'one-port-required', static fn () =>
         integratedPlan($draft, 'pair', $pairTargets, 'synthetic', 'siblings', $reader));
 }
-// Two compound defects: the same composition id occurs twice and one step is incomplete.
-foreach ([0, 1] as $faultIndex) {
-    $draft = $selected;
-    array_splice($draft, 1, 0, [$selected[0]]);
-    unset($draft[$faultIndex]['steps'][1]['inputs']);
-    $draft[$faultIndex]['steps'][1]['id'] = 42;
-    $message = "Missing field: inputs in composition 'hash160', step 2";
-    foreach (['current', 'entry-on-failure'] as $mode) {
-        $read = $mode === 'current' ? selectedFlow(...) :
-            static function (array $entry, int $index): array {
-                try {
-                    return selectedFlow($entry, $index);
-                } catch (Rejected $failure) {
-                    // Candidate for comparing locations on this missing-step-field path.
-                    if ($failure->reason !== 'missing-map-field') {
-                        throw $failure;
-                    }
-                    throw new Rejected($failure->reason, $failure->getMessage() . ' (catalogue entry ' . ($index + 1) . ')');
+// The old reader knew the step position but did not pass the catalogue position to it.
+function originalLocationReader(array $entry, int $index): array
+{
+    return associativeFlow($entry,
+        static fn ($step, $flow, $position) => keyedTargetStep($step, selectedLinks(...), $flow, $position),
+        selectedLinks(...), $index);
+}
+
+function wrappedLocationReader(array $entry, int $index): array
+{
+    try {
+        return originalLocationReader($entry, $index);
+    } catch (Rejected $failure) {
+        if ($failure->reason !== 'missing-map-field') {
+            throw $failure;
+        }
+        throw new Rejected($failure->reason, $failure->getMessage() . ' (catalogue entry ' . ($index + 1) . ')');
+    }
+}
+
+$locations = ['original' => originalLocationReader(...), 'wrapped' => wrappedLocationReader(...), 'direct' => selectedFlow(...)];
+$twins = $selected;
+array_splice($twins, 1, 0, [$selected[0]]);
+foreach ($locations as $mode => $reader) {
+    $admit = static fn (array $source) => integratedPlan($source, 'pair', $pairTargets, 'synthetic', 'siblings', $reader);
+    check("$mode-valid-plan", static fn () => $admit($selected) === $plans[7]);
+    rejects("$mode-duplicate-only", 'duplicate-flow', static fn () => $admit($twins), 'entries 1 and 2');
+    $badId = $selected;
+    $badId[0]['steps'][1]['id'] = 42;
+    rejects("$mode-invalid-step-id-only", 'non-text-field', static fn () => $admit($badId));
+    foreach ([0, 1] as $faultIndex) {
+        foreach (['inputs', 'parameters'] as $field) {
+            foreach (['ripe', 42] as $stepId) {
+                $draft = $twins;
+                unset($draft[$faultIndex]['steps'][1][$field]);
+                $draft[$faultIndex]['steps'][1]['id'] = $stepId;
+                $expected = "Missing field: $field in composition 'hash160', step 2";
+                if ($mode !== 'original') {
+                    $expected .= ' (catalogue entry ' . ($faultIndex + 1) . ')';
                 }
-            };
-        $expected = $message . ($mode === 'current' ? '' : ' (catalogue entry ' . ($faultIndex + 1) . ')');
-        check("compound-owner-$mode-$faultIndex", static function () use ($draft, $pairTargets, $read, $expected): bool {
-            try {
-                integratedPlan($draft, 'pair', $pairTargets, 'synthetic', 'siblings', $read);
-            } catch (Rejected $failure) {
-                return $failure->reason === 'missing-map-field' && $failure->getMessage() === $expected;
+                check("compound-$mode-$field-$faultIndex-$stepId", static function () use ($admit, $draft, $expected): bool {
+                    try {
+                        $admit($draft);
+                    } catch (Rejected $failure) {
+                        return $failure->reason === 'missing-map-field' && $failure->getMessage() === $expected;
+                    }
+                    return false;
+                });
             }
-            return false;
-        });
+        }
     }
 }
 printf("PHP %s: %d location controls passed.\n", PHP_VERSION, count($checks) - $before);
@@ -180,5 +201,37 @@ if (in_array('--timing', $argv, true)) {
     foreach ($samples as $mode => $values) {
         sort($values);
         printf("%s %.1f µs [%.1f, %.1f]\n", $mode, $values[4], $values[0], $values[8]);
+    }
+}
+
+if (in_array('--catalogue-position-cost', $argv, true)) {
+    $early = $selected;
+    unset($early[0]['steps'][1]['inputs']);
+    $late = $selected;
+    unset($late[array_key_last($late)]['steps'][1]['inputs']);
+    foreach (['valid' => $selected, 'early' => $early, 'late' => $late] as $case => $source) {
+        $samples = [];
+        for ($round = 0; $round <= 9; ++$round) {
+            foreach ($locations as $mode => $reader) {
+                $start = hrtime(true);
+                for ($i = 0; $i < 300; ++$i) {
+                    try {
+                        integratedPlan($source, 'pair', $pairTargets, 'synthetic', 'siblings', $reader);
+                        demand($case === 'valid', 'expected-failure');
+                    } catch (Rejected $failure) {
+                        demand($case !== 'valid' && $failure->reason === 'missing-map-field', 'unexpected-failure');
+                    }
+                }
+                if ($round > 0) {
+                    $samples[$mode][] = (hrtime(true) - $start) / 300000;
+                }
+            }
+            $first = array_key_first($locations);
+            $locations = array_slice($locations, 1, null, true) + [$first => $locations[$first]];
+        }
+        foreach ($samples as $mode => $values) {
+            sort($values);
+            printf("%s %s %.2f µs [%.2f, %.2f]\n", $case, $mode, $values[4], $values[0], $values[8]);
+        }
     }
 }

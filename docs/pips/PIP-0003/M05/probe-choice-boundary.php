@@ -15,11 +15,18 @@ function choiceListPlan(array $source, string $root, string $network, string $se
     return integratedPlan($source, $root, $choices, $network, $set, selectedFlow(...));
 }
 
-function choiceRowPlan(array $source, array $row): array
+function checkChoiceRowFields(array $row): void
 {
     mapFields($row, ['root', 'network', 'set', 'targets']);
-    demand(is_string($row['set']), 'non-text-field');
+    foreach (['root', 'network', 'set'] as $field) {
+        demand(is_string($row[$field]), 'non-text-field');
+    }
     demand(is_array($row['targets']), 'target-list-required');
+}
+
+function choiceRowPlan(array $source, array $row): array
+{
+    checkChoiceRowFields($row);
     return choiceListPlan($source, $row['root'], $row['network'], $row['set'],
         $row['targets']);
 }
@@ -85,6 +92,8 @@ foreach ([null, 'choices', ['named' => []]] as $badList) {
     rejects('row-malformed-list-' . get_debug_type($badList), 'target-list-required',
         static fn () => choiceRowPlan($selected, array_replace($rows['first'], ['targets' => $badList])));
 }
-rejects('row-numeric-identity', 'non-text-field', static fn () =>
-    choiceRowPlan($selected, array_replace($rows['first'], ['set' => 42])));
+foreach (['set', 'network', 'root'] as $field) {
+    rejects("row-numeric-$field", 'non-text-field', static fn () =>
+        choiceRowPlan($selected, array_replace($rows['first'], [$field => 42])));
+}
 printf("PHP %s: %d choice-boundary controls passed.\n", PHP_VERSION, count($checks) - $before);

@@ -309,6 +309,12 @@ Two valid sets can share one root, and equal choices can belong to distinct
 networks. How does selection obtain the matching context and choices together?
 
 
+In the C2 choice-row fixture even an empty network string can be carried
+as the resolved parameter marker. At provisioning, exercise missing and
+mismatched network definitions through actual selection and verify that the
+advertised context accompanies the selected choices. The fixture establishes
+structural wiring only.
+
 **When a declaration is built dynamically and its author has discarded the draft,
 where can an independent auditor obtain the declaration actually admitted?**
 
@@ -1213,13 +1219,87 @@ indexed, so the duplicate-composition diagnostic cannot locate this fault.
 **For joint decision:** include the one-based catalogue entry alongside the
 composition name and step position for a missing step collection, including
 when the name appears unique so far. A later entry can share the same name.
-The experiment uses the current catalogue index when the failed read returns.
-The two messages identify entries 1 and 2 while preserving the same reason.
-The candidate adds a catch around the read and constructs a second exception
-only on failure. It demonstrates the location; exception wrapping and the
-exact wording remain implementation choices. A missing composition-level
-`outputs` already has its catalogue position. The selected reader still
-implements the prior agreement pending joint review.
+At `02d3acb` the candidate caught the failed read and threw a second
+exception carrying the current catalogue position. The selected lab reader
+now passes that position to the original field check. It adds one scalar
+argument along the step-reading path, computes the displayed ordinal only
+on failure, and throws once. Both candidates distinguish catalogue entries
+1 and 2. A missing composition-level `outputs` already has its own location.
+
+The [factorial controls](probe-binding-location.php) change the faulting
+entry, the missing field (`inputs` or `parameters`), and the step id (valid
+or numeric) independently. With only the invalid id the result is
+`non-text-field`; with only the duplicate declarations the result is
+`duplicate-flow` with both entry positions. With a field missing, the
+original diagnostic is ambiguous even with a valid step id. In the
+[integrated entry](probe-integrated-admission.php), the field check throws
+during the record read, before the call that indexes the record. This
+explains the observed first failure without requiring another pass.
+
+Run the location probe with `--catalogue-position-cost`. The table shows median
+microseconds per full admission or rejection for original / wrapped / direct
+readers, nine rotating batches of 300 after warm-up, CLI OPcache disabled.
+
+| Case | PHP 8.3.36 | PHP 8.4.27 |
+| --- | --- | --- |
+| Valid pair | 222.89 / 223.97 / 224.25 | 227.20 / 227.23 / 227.11 |
+| Missing inputs in the first catalogue entry | 10.98 / 11.91 / 10.90 | 12.05 / 13.15 / 11.46 |
+| Missing inputs in the last catalogue entry | 166.79 / 166.98 / 175.06 | 173.33 / 171.33 / 173.55 |
+
+Valid and late-failure ranges overlapped. The direct candidate saved one
+exception and had a lower early-failure median on both runtimes. Each reader
+visits the same catalogue prefix up to the defect. The additional work of
+locating the entry is constant per failed check. These measurements apply
+to this fixture, with no production latency claim.
+
+#### C2 probe consistency review
+
+The [catalogue sweep](probe-admission-sweep.php) exercises the whole-record
+entry on the selected catalogue with 231 independent mutations. It removes
+required fields, supplies null collections and unknown fields, removes each
+step target and replaces every bound input, parameter and export source with
+null. It checks the rejection reason and the location where required, including
+records outside the chosen root. Existing probes separately exercise cycles,
+scoped choices, immutable records, binding order and operation ownership.
+
+The 2026-12-09 review covered the 29 top-level composition probes, the PHP
+caller boundary and all five authoring cost drivers, including the six
+output-construction modes, identity and assembly-budget controls, on PHP
+8.3.36 and 8.4.27. The lab contains earlier authoring grammars and intentional
+negative controls. For example, the historical step reader accepts omitted
+bindings. The sweep applies the agreed explicit collections to the selected
+entry. The separately pinned provider-graph qualification is outside this C2
+review.
+
+Two issues escaped the earlier controls. The
+[address assembly benchmark](authoring-lab/address-assembly-cost.php) failed
+before measurement because its synthetic declaration ids contained a slash.
+It now supplies valid fixture ids, checks the declaration once on each indexing
+strategy and verifies rejection of an invalid id through both. The checked row
+previously sent integer root and network values to a typed helper, raising a
+native type error. It now rejects those raw values with the fixture's text
+field reason. The [isolated cost comparison](authoring-lab/choice-cost.php)
+reuses the same row-field checks. The network string remains a symbolic marker;
+binding a real network definition is a [downstream question](#c5-open-question--recovery-of-the-admitted-declaration).
+
+To repeat the sweep, run the following from M05 in each lab PHP container.
+The timing drivers also assert the expected behavior of their fixtures.
+Run them sequentially when comparing their measurements.
+
+```sh
+set -eu
+run() { php -d opcache.enable_cli=0 "$@"; }
+for probe in probe-*.php php-boundary-probe.php; do run "$probe"; done
+run probe-binding-location.php --catalogue-position-cost
+run authoring-lab/address-assembly-cost.php --budget-fitness
+run authoring-lab/choice-cost.php --identity
+run authoring-lab/catalogue-cost.php
+run authoring-lab/plan-comparison-cost.php
+run authoring-lab/output-construction-cost.php
+for mode in --exports --wide --projections --root-inputs --nodes; do
+    run authoring-lab/output-construction-cost.php "$mode"
+done
+```
 
 #### Missing step identifier
 
@@ -1993,7 +2073,7 @@ the condition for reconsidering a dedicated type](#assembled-plan-dispatch-check
 #### Remaining joint work
 
 C2-only final review is in progress. The [choice identity review](#choice-identity-across-laboratory-entries)
-covers both laboratory entries. Next, decide the [missing-field location under
+covers both laboratory entries. The [probe consistency review](#c2-probe-consistency-review) and direct-versus-wrapped timings inform the pending decision on [missing-field location under
 repeated composition names](#missing-step-collections-under-repeated-composition-names).
 
 Use the associative form for further examples and probes that address concrete uncertainties. The existing structural evidence does not settle semantic

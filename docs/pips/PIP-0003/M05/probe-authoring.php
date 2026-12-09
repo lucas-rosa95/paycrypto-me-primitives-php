@@ -40,8 +40,10 @@ function identifier(mixed $value): string
     throw new Rejected('invalid-identifier', "Invalid identifier character: $detail");
 }
 
-function mapFields(mixed $value, array $required, array $optional = [], ?string $flow = null, ?int $entryIndex = null): array
-{
+function mapFields(
+    mixed $value, array $required, array $optional = [],
+    ?string $flow = null, ?int $entryIndex = null, ?int $catalogueIndex = null,
+): array {
     demand(is_array($value), 'map-required');
     foreach ($value as $key => $_) {
         if (!in_array($key, $required, true) && !in_array($key, $optional, true)) {
@@ -58,6 +60,9 @@ function mapFields(mixed $value, array $required, array $optional = [], ?string 
                 $location = $flow === null
                     ? " in composition entry $ordinal"
                     : " in composition '$flow', step $ordinal";
+            }
+            if ($catalogueIndex !== null) {
+                $location .= ' (catalogue entry ' . ($catalogueIndex + 1) . ')';
             }
             throw new Rejected('missing-map-field', "Missing field: $key$location");
         }
