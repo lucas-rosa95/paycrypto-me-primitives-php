@@ -18,7 +18,7 @@ function choiceListPlan(array $source, string $root, string $network, string $se
 function choiceRowPlan(array $source, array $row): array
 {
     mapFields($row, ['root', 'network', 'set', 'targets']);
-    return choiceListPlan($source, $row['root'], $row['network'], $row['set'],
+    return choiceListPlan($source, $row['root'], $row['network'], identifier($row['set']),
         $row['targets']);
 }
 
@@ -58,4 +58,17 @@ check('row-shape-cannot-detect-misassigned-choices', static fn () =>
     choiceRowPlan($selected, array_replace($rows['first'], ['targets' => $second])) === $secondPlan);
 check('same-choices-different-network-context', static fn () =>
     $cases[1][1] === $cases[4][1] && $plans[1] !== $plans[4]);
+// A selected declaration supplies the identity used in occurrence diagnostics.
+$row = $rows['first'];
+foreach (['' => 'non-text-field', 'bad set' => 'invalid-identifier'] as $id => $reason) {
+    $row['set'] = $id;
+    rejects("invalid-selected-set-$reason", $reason, static fn () => choiceRowPlan($selected, $row));
+}
+$row['set'] = 'revisão';
+check('valid-selected-set-resolves', static fn () => choiceRowPlan($selected, $row) === $plans[7]);
+$row['targets'] = [$pairTargets[0]];
+rejects('selected-set-locates-missing-sibling', 'missing-occurrence-binding',
+    static fn () => choiceRowPlan($selected, $row), 'declaration revisão, root pair, occurrence ["right","end"]');
+$row['set'] = '';
+rejects('missing-identity-with-incomplete-choices', 'non-text-field', static fn () => choiceRowPlan($selected, $row));
 printf("PHP %s: %d choice-boundary controls passed.\n", PHP_VERSION, count($checks) - $before);

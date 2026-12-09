@@ -1095,6 +1095,18 @@ still pass. The direct-list entry remains comparison evidence. Public field
 names, whether every record carries network context, and C5 catalogue ownership
 and storage remain open.
 
+**C2 final review, 2026-12-08.** At `6707182`, the checked-row fixture accepted
+an empty declaration identity or one containing a space. With an empty identity
+and a missing right sibling, the diagnostic contained the root and occurrence
+but left the declaration name blank. The [row entry](probe-choice-boundary.php)
+now applies the existing project identifier check once to its delivered
+`set` before resolution. Controls reject both malformed identities, admit
+`revisão` with complete choices and report that exact name for an incomplete
+choice list. This is the entry that exercises selection of a whole record.
+The separate `admitSelected` fixture passes the name and choices separately
+to exercise flow admission and resolution. Neither fixture implements the C5
+catalogue or verifies which valid record its supplier intended to select.
+
 #### Binding collection location experiment
 
 At [the experiment revision](https://github.com/lucas-rosa95/paycrypto-me-primitives-php/commit/7386040b7d401a9326faef152ae8cbafa88c6f11), the [diagnostic probe](probe-binding-location.php) used the then-selected reader as
