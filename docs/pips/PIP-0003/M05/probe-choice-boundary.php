@@ -18,7 +18,9 @@ function choiceListPlan(array $source, string $root, string $network, string $se
 function choiceRowPlan(array $source, array $row): array
 {
     mapFields($row, ['root', 'network', 'set', 'targets']);
-    return choiceListPlan($source, $row['root'], $row['network'], identifier($row['set']),
+    demand(is_string($row['set']), 'non-text-field');
+    demand(is_array($row['targets']), 'target-list-required');
+    return choiceListPlan($source, $row['root'], $row['network'], $row['set'],
         $row['targets']);
 }
 
@@ -71,4 +73,18 @@ rejects('selected-set-locates-missing-sibling', 'missing-occurrence-binding',
     static fn () => choiceRowPlan($selected, $row), 'declaration revisão, root pair, occurrence ["right","end"]');
 $row['set'] = '';
 rejects('missing-identity-with-incomplete-choices', 'non-text-field', static fn () => choiceRowPlan($selected, $row));
+foreach (['hash160' => [], 'pair' => $pairTargets] as $root => $choices) {
+    foreach (['' => 'non-text-field', 'bad set' => 'invalid-identifier'] as $id => $reason) {
+        rejects("split-set-$root-$reason", $reason, static fn () =>
+            admitSelected($selected, $root, ['targets' => $choices], 'synthetic', $id));
+        rejects("list-set-$root-$reason", $reason, static fn () =>
+            choiceListPlan($selected, $root, 'synthetic', $id, $choices));
+    }
+}
+foreach ([null, 'choices', ['named' => []]] as $badList) {
+    rejects('row-malformed-list-' . get_debug_type($badList), 'target-list-required',
+        static fn () => choiceRowPlan($selected, array_replace($rows['first'], ['targets' => $badList])));
+}
+rejects('row-numeric-identity', 'non-text-field', static fn () =>
+    choiceRowPlan($selected, array_replace($rows['first'], ['set' => 42])));
 printf("PHP %s: %d choice-boundary controls passed.\n", PHP_VERSION, count($checks) - $before);

@@ -128,6 +128,37 @@ foreach ($readers as $mode => $reader) {
     rejects("$mode-inner-entry", 'one-port-required', static fn () =>
         integratedPlan($draft, 'pair', $pairTargets, 'synthetic', 'siblings', $reader));
 }
+// Two compound defects: the same composition id occurs twice and one step is incomplete.
+foreach ([0, 1] as $faultIndex) {
+    $draft = $selected;
+    array_splice($draft, 1, 0, [$selected[0]]);
+    unset($draft[$faultIndex]['steps'][1]['inputs']);
+    $draft[$faultIndex]['steps'][1]['id'] = 42;
+    $message = "Missing field: inputs in composition 'hash160', step 2";
+    foreach (['current', 'entry-on-failure'] as $mode) {
+        $read = $mode === 'current' ? selectedFlow(...) :
+            static function (array $entry, int $index): array {
+                try {
+                    return selectedFlow($entry, $index);
+                } catch (Rejected $failure) {
+                    // Candidate for comparing locations on this missing-step-field path.
+                    if ($failure->reason !== 'missing-map-field') {
+                        throw $failure;
+                    }
+                    throw new Rejected($failure->reason, $failure->getMessage() . ' (catalogue entry ' . ($index + 1) . ')');
+                }
+            };
+        $expected = $message . ($mode === 'current' ? '' : ' (catalogue entry ' . ($faultIndex + 1) . ')');
+        check("compound-owner-$mode-$faultIndex", static function () use ($draft, $pairTargets, $read, $expected): bool {
+            try {
+                integratedPlan($draft, 'pair', $pairTargets, 'synthetic', 'siblings', $read);
+            } catch (Rejected $failure) {
+                return $failure->reason === 'missing-map-field' && $failure->getMessage() === $expected;
+            }
+            return false;
+        });
+    }
+}
 printf("PHP %s: %d location controls passed.\n", PHP_VERSION, count($checks) - $before);
 
 if (in_array('--timing', $argv, true)) {

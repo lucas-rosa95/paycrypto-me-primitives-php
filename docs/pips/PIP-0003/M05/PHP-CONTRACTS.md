@@ -1107,6 +1107,36 @@ The separate `admitSelected` fixture passes the name and choices separately
 to exercise flow admission and resolution. Neither fixture implements the C5
 catalogue or verifies which valid record its supplier intended to select.
 
+#### Choice identity across laboratory entries
+
+Final review, 2026-12-09. At `28943b0`, the checked row rejected a malformed
+`set` but the separate-arguments entry admitted the same choices with an empty
+or space-containing identity. The row also let a null or scalar choice list
+reach a typed helper and raise a native type error. The split fixture used
+`target-list-required` for those shapes. The isolated cost fixture still
+omitted the name check made by the row under measurement.
+
+The [whole-record entry](probe-choice-boundary.php) checks raw PHP types before
+forwarding. The common [integrated admission](probe-integrated-admission.php)
+checks the declaration identifier once, before reading the catalogue. The
+existing resolution loop still validates the path and selected composition
+of each choice. Both entries reject a malformed identity even for zero
+choices. Rechecking the same string at each occurrence could neither distinguish
+two valid lists assigned to the wrong owner nor cover a malformed name on
+an empty list by itself. The lookup association remains a
+[C5 question](#c5-open-question--recovery-of-the-admitted-declaration).
+
+Run the [matched benchmark](authoring-lab/choice-cost.php) with
+`--identity` and CLI OPcache disabled. Nine rotating batches after warm-up
+measured the same traversal with no name check, one check, or one plus a check
+per choice. For the short valid identity `second` and two choices, median
+times in those three modes were 102 / 406 / 980 ns (PHP 8.3.36) and
+91 / 356 / 896 ns (8.4.27). For 64 synthetic choices the extra repeated checks
+added 17.3 / 17.9 µs over checking once. Full admission of the ordinary
+two-choice row with one check took 220.5 / 217.5 µs. The 64-choice loop
+isolates repeated work; it does not measure full admission at that size or
+establish production latency.
+
 #### Binding collection location experiment
 
 At [the experiment revision](https://github.com/lucas-rosa95/paycrypto-me-primitives-php/commit/7386040b7d401a9326faef152ae8cbafa88c6f11), the [diagnostic probe](probe-binding-location.php) used the then-selected reader as
@@ -1169,6 +1199,27 @@ The diagnostics distinguish steps 1 and 2. Missing `outputs` identifies the
 catalogue entry. Supplying an invalid id alongside a missing collection still
 reports the missing field and its location. A present null collection keeps
 its distinct shape diagnostic.
+
+#### Missing step collections under repeated composition names
+
+Final review, 2026-12-09. The [location probe](probe-binding-location.php)
+puts two `hash160` declarations consecutively in the catalogue and selects
+the unrelated `pair` root. It removes the second step's `inputs` and gives
+that step an invalid id, first in entry 1 and then in entry 2. Both failures
+correctly abort with `missing-map-field`. Both report the same composition
+name and step position. Reading the incomplete record fails before it can be
+indexed, so the duplicate-composition diagnostic cannot locate this fault.
+
+**For joint decision:** include the one-based catalogue entry alongside the
+composition name and step position for a missing step collection, including
+when the name appears unique so far. A later entry can share the same name.
+The experiment uses the current catalogue index when the failed read returns.
+The two messages identify entries 1 and 2 while preserving the same reason.
+The candidate adds a catch around the read and constructs a second exception
+only on failure. It demonstrates the location; exception wrapping and the
+exact wording remain implementation choices. A missing composition-level
+`outputs` already has its catalogue position. The selected reader still
+implements the prior agreement pending joint review.
 
 #### Missing step identifier
 
@@ -1941,11 +1992,9 @@ the condition for reconsidering a dedicated type](#assembled-plan-dispatch-check
 
 #### Remaining joint work
 
-Proceed to the C2-only final review. Start with the [required binding
-collections](#required-binding-collections) and [selected occurrence-choice
-record](#selectable-occurrence-choice-declarations). Check the current
-associative entry against the agreements and identify which remaining
-questions affect C2 acceptance and which already have a downstream owner.
+C2-only final review is in progress. The [choice identity review](#choice-identity-across-laboratory-entries)
+covers both laboratory entries. Next, decide the [missing-field location under
+repeated composition names](#missing-step-collections-under-repeated-composition-names).
 
 Use the associative form for further examples and probes that address concrete uncertainties. The existing structural evidence does not settle semantic
 qualification or performance. Omission for other collections,

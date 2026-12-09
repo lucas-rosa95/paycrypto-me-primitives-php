@@ -27,6 +27,7 @@ function integratedPlan(
     ProbeOriginBuild $originBuild = ProbeOriginBuild::Tuple,
 ): array
 {
+    identifier($declaration);
     demand(array_is_list($source), 'flows-not-list');
     $flows = [];
     foreach ($source as $entryIndex => $flow) {
