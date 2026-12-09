@@ -31,8 +31,14 @@ Before recommending a choice or deferring a material question, check what the
 existing evidence establishes. Where a gap matters, run the smallest feasible
 in-scope check that could confirm or challenge the claim. If the full scenario
 is unavailable, test the part that can already distinguish the alternatives.
-Report the observed outcome, its limits and how it affects your position.
-Bring investigations that would expand the agreed scope to the human.
+Report what the check established. Lead the recommendation with a clearly
+marked point for human attention whenever limited evidence, a known gap, a
+counterexample or a credible alternative could change the decision. Say which
+claim it affects, what is observed, and what check would distinguish the
+possibilities. Keep the affected conclusion provisional while that check is
+feasible and outstanding. If it requires broader scope or an unavailable
+prerequisite, ask whether to investigate, defer, or decide under the stated
+uncertainty.
 
 When simplifying a design, explain what each part helps someone understand,
 do or verify. Compare the alternatives on the same ordinary case and on a
