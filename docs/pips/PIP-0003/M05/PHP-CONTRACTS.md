@@ -308,12 +308,17 @@ When deciding who supplies and retrieves an intent binding, revisit the
 Two valid sets can share one root, and equal choices can belong to distinct
 networks. How does selection obtain the matching context and choices together?
 
+**Joint C2 decision, 2026-12-09.** The choice-row fixture uses `network` as a
+symbolic marker to check that wiring preserves the supplied context. It can
+carry an empty string. C5 owns the choice of how catalogue selection supplies
+the validated network definition with the occurrence choices, including whether
+a separate authored identifier serves a purpose. Both `mainnet` and `testnet`
+are valid names, so checking spelling alone cannot detect a swapped definition.
 
-In the C2 choice-row fixture even an empty network string can be carried
-as the resolved parameter marker. At provisioning, exercise missing and
-mismatched network definitions through actual selection and verify that the
-advertised context accompanies the selected choices. The fixture establishes
-structural wiring only.
+When C5 designs the lookup, verify that a mainnet selection receives its
+matching definition and choices. Repeat with the definition missing and with
+a testnet definition supplied for that same selection. Both must fail under
+the existing [M02 O02 and O05 requirements](../M02/M02-PROTOCOL.md).
 
 **When a declaration is built dynamically and its author has discarded the draft,
 where can an independent auditor obtain the declaration actually admitted?**
