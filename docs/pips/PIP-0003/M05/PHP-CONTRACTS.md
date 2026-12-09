@@ -1887,6 +1887,38 @@ second pass. C6 owns the integration check that dispatch consumes the wiring
 of the admitted occurrence. The concrete dispatcher signature, catalogue
 index reuse and production assembly budget remain open.
 
+#### Assembled plan construction and consumption — experiment
+
+The [plan ownership probe](probe-assembled-plan.php) exercises the selected
+associative entry and the same symbolic reader with two owners. One stores
+the admission result in a private readonly property. The other captures it by
+value in inspection and invocation closures. A negative control accepts a
+resolved array directly in a public readonly constructor and invokes the same
+reader. These are laboratory alternatives. The earlier Snapshot fixture also
+restricts construction, but uses a different admission entry.
+
+| Control | Direct construction from edited data | Operation bound at selected admission |
+| --- | --- | --- |
+| Reverse dependent HASH160 nodes | Construction succeeds. Reading RIPEMD-160's input raises a missing SHA output warning, trapped by the probe at invocation. | Reversing the authored steps fails at admission with `unknown-or-future-output`. Reversing the inspection copy leaves the bound digest intact. |
+| Exchange the two exports of `pair` | Both producers exist. The reader returns the sibling values under the opposite names. | The original invocation preserves both exports. Submitting the revised **declaration** admits the other wiring as a distinct operation. Submitting the inspection view as source fails. |
+| Reverse independent sibling nodes | The reader visits right before left. The reader still returns exactly the original values. | The inspected order of the bound operation still starts with left. |
+
+Readonly blocks replacing either collection on the negative control after
+construction. It cannot establish which declaration supplied the initial
+order or exports. Both bound owners use the collections already returned
+together by resolution. Neither repeats dependency checks or compares plans
+at invocation. The object allocates one outer owner per assembly. The closure
+fixture creates two closures per assembly. This experiment compares behavior
+and makes no latency or memory ranking.
+
+**For joint decision:** treat the ordered occurrences and export origins as
+one admitted state for consumption. Restrict construction from caller data to
+admission and supply invocation data separately. The controls exhibit this
+guarantee with both owners. C6 should repeat the three cases at real dispatch,
+including actual dispatch order for independent siblings and the origin of each
+returned value. Reconsider a dedicated plan type if a real internal handoff
+must carry this state separately and could accept a loose edited collection.
+
 #### Remaining joint work
 
 Next, review the assembled plan as a whole against the [operation bound to
