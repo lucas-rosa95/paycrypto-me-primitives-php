@@ -286,7 +286,7 @@ source schema, public API or implementation handoff.
 | Choice | Status and proposed direction | Decision still required |
 |---|---|---|
 | C1 — Execution model | **Agreed.** Independent data-declared flows, compatible resources, direct local binding, ordered semantic connections, setup cycle rejection, complete outcomes, failure abort and audit support. | None exclusively in C1. Future contradictions must reopen the affected decision with evidence. |
-| C2 — Authoring and representation | **Partially agreed.** Referenced contracts define signatures. Authors explicitly connect source and destination ports. Authors specify each nested binding target as an ordered PHP list of local step identifiers from the selected root. The [selected associative form](#c2-joint-checkpoint--two-authoring-finalists) receives the declaration in memory and rejects visible duplicate unique fields. | Human readability, duplicate/unknown-field detection across construction paths, omission rules for other collections and private immutable resolved records. |
+| C2 — Authoring and representation | **Partially agreed.** Referenced contracts define signatures. Authors explicitly connect source and destination ports. Authors specify each nested binding target as an ordered PHP list of local step identifiers from the selected root. The [selected associative form](#c2-joint-checkpoint--two-authoring-finalists) receives the declaration in memory and rejects visible duplicate unique fields. | Human readability, duplicate/unknown-field detection across construction paths, and private immutable resolved records. |
 | C3 — Semantic compatibility | Required semantic contracts, lineage and parameter roles are agreed; a bounded owned catalogue/checker is proposed. | If zero-step declarations are admitted, check export origin obligations as discussed in the [C2 fitness probe](probe-empty-composition.php). Minimum useful value types, relation-checking mechanism, whole definition versus narrow parameter bundles, and explicit versus nullable infinity outcome. No blanket nullable ban. |
 | C4 — Composition granularity | Single complete responsibility and the three terminal splits are agreed. Admission/CKDpub units and shared/receiving decompositions remain proposed. | Justify remaining units against real adapters, and choose inspectable raw-prelude/body packaging. Neither each instruction nor a whole hidden address routine is the default unit. |
 | C5 — Ownership and extension | Proposed closed internal catalogue, explicit provider assembly and consumer network/account provisioning. | Final ownership/extension surface and source lifecycle, including who supplies and versions declarations delivered to the agreed in-memory input. Revisit [recovery of the admitted declaration](#c5-open-question--recovery-of-the-admitted-declaration) when C5 begins. See the [fixed-field counter-proof](#fixed-field-occurrences-at-admission). No arbitrary public loader is approved. |
@@ -1087,6 +1087,31 @@ a required list argument and a checked record with a required list field. Both
 preserve the eight reference plans. The concrete public field names remain open.
 
 The [explicit-collection review](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45#issuecomment-7348006530) verified all four required collections and eight reference plans at `1541484`. The reviewer reproduced rejection of `tragets` in both HASH160 and `pair` on PHP 8.3.36 and 8.4.27. For the pending location decision, compare null `hash160.sha.inputs` and null `hash160.outputs` while selecting `pair`. At the reviewed revision both reported only `binding-list-required`. The selection decision below addresses the caller’s lookup.
+
+#### Collection presence in the selected authoring form
+
+Joint decision, 2026-12-09. All six list fields in the selected associative
+form require an explicit value. The owner determines what an empty list means.
+
+| Owner | Required list fields | Meaning of `[]` |
+| --- | --- | --- |
+| Step | `inputs`, `parameters` | Supplies zero bindings. Resolution checks the reached contract. |
+| Composition | `outputs` | Exports zero bindings. Resolution checks the reached contract. |
+| Selected binding declaration | `targets` in the fixture | Supplies zero choices. Each reached intent still needs its own choice. |
+| Composition | `steps` | Rejected. Every composition in the initial scope declares at least one step. |
+| Each occurrence choice | `at` | Rejected. The path must identify an occurrence from the selected root. |
+
+In the [selected entry](probe-choice-boundary.php), removing `targets` from
+the `pair` record fails with `missing-map-field`. Supplying `targets: []`
+reaches resolution and fails with `missing-occurrence-binding`. Keeping both
+choices and clearing the first path fails with `empty-occurrence-path`.
+PHP 8.3.36 and 8.4.27 reproduced all three outcomes at `42e5e1f`.
+
+The fixture receives the catalogue as a required function argument. Omitting
+that argument raises `ArgumentCountError`. Passing an empty catalogue reaches
+root lookup and fails with `unknown-root` for `pair`. C5 owns catalogue supply
+and versioning. A proposal that introduces a new authored list should specify
+its presence and cardinality there.
 
 #### Selectable occurrence-choice declarations
 
@@ -2126,23 +2151,22 @@ the condition for reconsidering a dedicated type](#assembled-plan-dispatch-check
 
 C2-only final review is in progress. The [choice identity review](#choice-identity-across-laboratory-entries)
 covers both laboratory entries. The [missing-field location](#missing-step-collections-under-repeated-composition-names)
-is agreed. Next, check whether any concrete collection in the current C2
-authoring form still has an undecided omission rule. Start with the
-[required binding collections](#required-binding-collections), the nonempty
-step list and the occurrence path. Identify any remaining case before carrying
-a general omission question into the review handoff.
+and [collection presence](#collection-presence-in-the-selected-authoring-form)
+are agreed. Next, reconcile the C2 review handoff against the agreed authoring,
+admission and ownership guarantees. Identify any outstanding C2 decision and
+refer each later-stage dependency to its owning section.
 
-Use the associative form for further examples and probes that address concrete uncertainties. The existing structural evidence does not settle semantic
-qualification or performance. Omission for other collections,
-source ownership and final immutable layout remain open; C3–C6 dependencies
-are exposed without being settled here.
+The [assembled plan ownership decision](#assembled-plan-ownership-decision)
+records the guarantee and the open outer PHP type. C5 owns source lifecycle.
+Semantic qualification and production performance remain outside the
+structural evidence.
 
 ### Preliminary complete composition and intent bindings — C3/C4
 
 The following tables specify the other declarations at port level. They are
 readable expansions of the grammar, **not additional approved PHP APIs**.
 `$name` denotes an input, `@name` a parameter and `step.port` an earlier output;
-`derive.node.publicKey` abbreviates the permitted `field` reference. An unlisted parameter or target list in these tables represents zero bindings. In authored data, each of the four binding collections must be explicit. Omission rules for other collections remain open. Each table row
+`derive.node.publicKey` abbreviates the permitted `field` reference. An unlisted parameter or target list in these tables represents zero bindings. The [collection inventory](#collection-presence-in-the-selected-authoring-form) gives the presence and cardinality rules for authored data. Each table row
 is one step in execution order.
 
 Ports name semantic connections. The proposed mappings below illustrate how admitted values reach capabilities. For example, dispatch to `ExtendedPublicKeyAdmission::admit` extracts
