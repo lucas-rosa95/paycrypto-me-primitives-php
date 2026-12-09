@@ -1257,6 +1257,49 @@ visits the same catalogue prefix up to the defect. The additional work of
 locating the entry is constant per failed check. These measurements apply
 to this fixture, with no production latency claim.
 
+#### Repairing the reported entry and measuring catalogue size
+
+The [scaled location experiment](authoring-lab/catalogue-location-cost.php)
+adds 512 authored steps to the same nine-declaration catalogue in two shapes:
+256 two-step declarations or one 512-step declaration. The selected HASH160
+root stays fixed. For the repair controls, insert a twin of the last declaration
+at entry 2, then omit `parameters` from the same validly named step in either
+twin. This puts the other occurrence as late as entry 266 or the missing
+collection as deep as step 512. All three location-aware readers identify
+the exact pair of ordinals. The test repairs the actual record using those
+coordinates, resubmits it, observes the duplicate-id failure, then renames the
+extra twin and reproduces the original plan. Coordinates refer to the list
+that was submitted. They are not persistent source identities.
+
+Timing uses the two shapes without duplicates, on valid input and with the
+last step missing a collection. A fourth candidate catches once around the
+catalogue traversal, using the current index only if reading fails. Compare it
+with the earlier per-declaration catch and direct forwarding. All candidates
+first reproduce the eight reference plans. Each cell shows median milliseconds
+per admission across three fresh PHP CLI processes (eight rotated batches of
+five per process after warm-up, OPcache disabled). These are structural stress
+fixtures, separate from the six-route budget.
+
+| PHP | Added declarations × steps | Case | Original | Catch per declaration | Catch around catalogue | Direct |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| 8.3.36 | 256 × 2 | Valid | 3.850 | 3.782 | 3.818 | 3.868 |
+| 8.3.36 | 256 × 2 | Late failure | 3.693 | 3.704 | 3.724 | 3.725 |
+| 8.3.36 | 1 × 512 | Valid | 2.187 | 2.120 | 2.162 | 2.189 |
+| 8.3.36 | 1 × 512 | Late failure | 2.165 | 2.217 | 2.196 | 2.259 |
+| 8.4.27 | 256 × 2 | Valid | 3.942 | 3.890 | 3.830 | 3.862 |
+| 8.4.27 | 256 × 2 | Late failure | 3.937 | 3.890 | 3.847 | 3.946 |
+| 8.4.27 | 1 × 512 | Valid | 2.237 | 2.245 | 2.182 | 2.166 |
+| 8.4.27 | 1 × 512 | Late failure | 2.251 | 2.194 | 2.253 | 2.214 |
+
+Direct forwarding and the catalogue catch both avoid another traversal. Their
+latency ranking varies. Both catch candidates create a second exception on
+a missing field. The same generic catch also appends the catalogue ordinal
+twice when a composition lacks `outputs`, because its original check already
+supplies the entry. Direct formatting identifies the step collection with one
+exception and preserves the existing composition-level message. This supports
+the proposed location guarantee. A dedicated exception classifier or a
+particular internal PHP signature is not required by that proposal.
+
 #### C2 probe consistency review
 
 The [catalogue sweep](probe-admission-sweep.php) exercises the whole-record
@@ -1296,6 +1339,7 @@ set -eu
 run() { php -d opcache.enable_cli=0 "$@"; }
 for probe in probe-*.php php-boundary-probe.php; do run "$probe"; done
 run probe-binding-location.php --catalogue-position-cost
+run authoring-lab/catalogue-location-cost.php
 run authoring-lab/address-assembly-cost.php --budget-fitness
 run authoring-lab/choice-cost.php --identity
 run authoring-lab/catalogue-cost.php
