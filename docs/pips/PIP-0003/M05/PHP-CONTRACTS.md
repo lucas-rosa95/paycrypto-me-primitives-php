@@ -1221,9 +1221,12 @@ correctly abort with `missing-map-field`. Both report the same composition
 name and step position. Reading the incomplete record fails before it can be
 indexed, so the duplicate-composition diagnostic cannot locate this fault.
 
-**For joint decision:** include the one-based catalogue entry alongside the
-composition name and step position for a missing step collection, including
-when the name appears unique so far. A later entry can share the same name.
+**Joint decision, 2026-12-09.** When a step lacks `inputs` or `parameters`,
+abort with `missing-map-field` and identify the missing field, the validated
+composition name, the one-based step position and the one-based catalogue entry
+in the submitted declaration list. Include the entry even when the name appears
+unique so far. A later entry can share the same name. The position locates the
+record in that submission and does not require a stable global identifier.
 At `02d3acb` the candidate caught the failed read and threw a second
 exception carrying the current catalogue position. The selected lab reader
 now passes that position to the original field check. It adds one scalar
@@ -1296,9 +1299,9 @@ latency ranking varies. Both catch candidates create a second exception on
 a missing field. The same generic catch also appends the catalogue ordinal
 twice when a composition lacks `outputs`, because its original check already
 supplies the entry. Direct formatting identifies the step collection with one
-exception and preserves the existing composition-level message. This supports
-the proposed location guarantee. A dedicated exception classifier or a
-particular internal PHP signature is not required by that proposal.
+exception and preserves the existing composition-level message. The pair prefers
+direct formatting in the lab on these grounds. The agreement specifies the
+observable diagnostic and leaves the PHP implementation open.
 
 #### C2 probe consistency review
 
@@ -2122,8 +2125,12 @@ the condition for reconsidering a dedicated type](#assembled-plan-dispatch-check
 #### Remaining joint work
 
 C2-only final review is in progress. The [choice identity review](#choice-identity-across-laboratory-entries)
-covers both laboratory entries. The [probe consistency review](#c2-probe-consistency-review) and direct-versus-wrapped timings inform the pending decision on [missing-field location under
-repeated composition names](#missing-step-collections-under-repeated-composition-names).
+covers both laboratory entries. The [missing-field location](#missing-step-collections-under-repeated-composition-names)
+is agreed. Next, check whether any concrete collection in the current C2
+authoring form still has an undecided omission rule. Start with the
+[required binding collections](#required-binding-collections), the nonempty
+step list and the occurrence path. Identify any remaining case before carrying
+a general omission question into the review handoff.
 
 Use the associative form for further examples and probes that address concrete uncertainties. The existing structural evidence does not settle semantic
 qualification or performance. Omission for other collections,
