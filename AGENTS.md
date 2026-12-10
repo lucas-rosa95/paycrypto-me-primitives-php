@@ -24,8 +24,13 @@ or governance basis.
 
 When analyzing a proposal, recommending a decision or drawing a conclusion
 about it, briefly look for a counterexample or plausible alternative. Purely
-factual and informal replies fall outside this rule. Ground technical judgments
-in a representative case from the current implementation or process.
+factual and informal replies fall outside this rule. When a claim depends on
+several steps working together, trace a representative case from the entry
+point the claim covers to its observable outcome. If a step exists only in
+the proposal, identify the dependency that still needs verification. In an
+independent review, name the exact revision examined and check the evidence
+for the claim that determines the verdict. For a reported fix, repeat the
+case that exposed the original problem and state what changed.
 
 Before recommending a choice or deferring a material question, check what the
 existing evidence establishes. Where a gap matters, run the smallest feasible
