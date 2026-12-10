@@ -192,3 +192,32 @@ repository `blob/main` links. Inspect changed anchors, external URLs,
 revision-pinned targets and Issue/PR links separately. The independent reviewer
 repeats the affected navigation and status checks against the submitted revision
 and PR, and resolves discrepancies before issuing a favorable conclusion.
+
+# Agent skills and non-versioned runtime artifacts
+
+Project-owned skills that codify durable PayCrypto.Me engineering, governance,
+or documentation practices live exclusively under `tools/skills/` (mapped in
+[docs/README.md](docs/README.md#current-structure)) and require human–agent
+agreement before being added. Symlinks under `.agents/skills/` are optional
+discovery links and MUST target only tracked skills under `tools/skills/`,
+never untracked or runtime-local files.
+
+Do not version agent-runtime system skills, client-injected skills, skills
+coupled to a specific AI client's internal orchestration APIs, or personal and
+session-local agent helpers. Store and concentrate all such non-versioned
+skills strictly under the repository-root `skills/system/` directory, which is
+ignored via the root-anchored `/skills/system/` rule in [.gitignore](.gitignore).
+Only `skills/system/` is ignored — placing files directly under `skills/`
+(outside `skills/system/`) or in nested paths such as `docs/skills/system/`
+leaves them untracked and scanned by `scripts/check-doc-links.py`.
+
+Never place non-versioned skills in `tools/skills/`, `.agents/skills/`, or
+ad-hoc directories outside `skills/system/`. Never force-add (`git add -f`)
+anything under `skills/system/`, and never link to or depend on files under
+`skills/system/` from tracked documentation, code, or scripts (clean clones and
+CI do not contain them). Before staging or committing, verify that no
+non-versioned skill or broken symlink is staged or left untracked outside
+`skills/system/`: move agent-created local helpers into `skills/system/`, and
+confirm with the human before moving or removing files whose origin or client
+runtime dependency is unclear, rather than committing them or adding scattered
+ignore rules.
