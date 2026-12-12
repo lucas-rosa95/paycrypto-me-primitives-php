@@ -2149,7 +2149,7 @@ the condition for reconsidering a dedicated type](#assembled-plan-dispatch-check
 
 #### Duplicate destinations across the supplied catalogue
 
-Experiment, pending joint decision. At `a7ef662` the selected reader preserves
+Experiment preceding the scope decision below. At `a7ef662` the selected reader preserves
 each destination and its source as a list entry. During expansion, `links()`
 checks the reached contract and indexes those entries by destination. A
 duplicate in HASH160 therefore fails when selecting HASH160 and passes when
@@ -2197,18 +2197,32 @@ admission with an experimental matcher hook. Production dispatch, catalogue
 reuse across routes and workloads with very wide port signatures were outside
 the measurement.
 
-Proposed guarantee: within each supplied input, parameter or export list,
-a destination occurs at most once, even outside the selected root. This
-would reject an entire supplied catalogue for a duplicate in an unused
-declaration. Contract membership and coverage still depend on the reached
-contract. The selected entry retains its existing behavior pending agreement.
+The initial proposal extended duplicate destination rejection to every
+supplied declaration. The map measurements established feasibility, and the
+unrelated-root control exposed the change in admission behavior.
+
+**Joint decision, 2026-12-12.** Admission rejects a repeated destination in a
+reached step input, step parameter or composition export list, including an
+identical assignment. The author corrects the conflicting entries. Preserve
+the conflict through reading so that resolution can reject it before either
+assignment is used. A duplicate destination confined to an unreached list
+allows the selected root to proceed if its other admission checks pass.
+With a duplicate `hash160.sha.inputs.bytes`, the same supplied catalogue
+admits the reference `pair` plan and rejects `hash160` with `duplicate-binding`.
+
+This decision concerns destination uniqueness within one list. Required field
+and collection shapes and [sibling step IDs](#sibling-step-id-coverage) still
+undergo catalogue-wide validation. The selected reader and resolver already
+implement the agreed scope. The early-reject set and map remain comparison
+evidence. Any future optimization must preserve both the unrelated-root
+success and the reached-root rejection, including when the two sources differ.
 
 #### Remaining joint work
 
 C2-only final review is in progress. The [choice identity review](#choice-identity-across-laboratory-entries)
 covers both laboratory entries. The [missing-field location](#missing-step-collections-under-repeated-composition-names)
 and [collection presence](#collection-presence-in-the-selected-authoring-form)
-are agreed. Next, decide [duplicate destination coverage](#duplicate-destinations-across-the-supplied-catalogue), then reconcile the C2 review handoff against the agreed authoring,
+are agreed. The [duplicate destination decision](#duplicate-destinations-across-the-supplied-catalogue) specifies reached-list rejection. Next, reconcile the C2 review handoff against the agreed authoring,
 admission and ownership guarantees. Identify any outstanding C2 decision and
 refer each later-stage dependency to its owning section.
 
