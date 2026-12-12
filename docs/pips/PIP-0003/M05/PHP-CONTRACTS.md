@@ -25,7 +25,7 @@ codec is implemented by this proposal.
 | [Agreed composition direction](#agreed-composition-direction) and current policy relationships | Joint C1 architecture, including independent complete policy flows, direct local bindings, resource scope, responsibility and audit criteria. |
 | [Choice table](#preliminary-choices-for-joint-discussion) | C2 is the current separately tracked discussion: readable authoring, duplicate detection, scoped references and immutable representation. C3–C6 retain their stated open choices. |
 | [Source example](#preliminary-source-schema-and-immutable-form--c2c5), PHP signatures, provisioning and failure representation | Executor proposals for joint review. Examples and names are not accepted APIs or instructions to implement unchanged. |
-| [C2 authoring laboratory](#c2-authoring-laboratory--exploratory-findings) | C2 selected associative records with [required binding collections](#required-binding-collections). Named typed references remain historical comparison evidence. Explicit occurrence paths and the in-memory input are agreed. Final syntax and admitted representation remain open. |
+| [C2 authoring laboratory](#c2-authoring-laboratory--exploratory-findings) | C2 selected associative records with [required binding collections](#required-binding-collections). Named typed references remain historical comparison evidence. Explicit occurrence paths and the in-memory input are agreed. The [handoff](#remaining-joint-work) locates the agreed source spellings, private records, plan ownership and remaining implementation choices. |
 | [Fitness evidence](#exploratory-reuse-fitness-challenges--outside-pip-0003-delivery) | Bounded symbolic checks and contract analysis. They support C1's direction; they do not qualify actual future Taproot/CashAddr admission, providers or execution. |
 | [Downstream acceptance](#contract-review-and-downstream-acceptance) | Requirements for M06/M07 implementation and later assembled verification, not passed production tests. |
 
@@ -286,7 +286,7 @@ source schema, public API or implementation handoff.
 | Choice | Status and proposed direction | Decision still required |
 |---|---|---|
 | C1 — Execution model | **Agreed.** Independent data-declared flows, compatible resources, direct local binding, ordered semantic connections, setup cycle rejection, complete outcomes, failure abort and audit support. | None exclusively in C1. Future contradictions must reopen the affected decision with evidence. |
-| C2 — Authoring and representation | **Partially agreed.** Referenced contracts define signatures. Authors explicitly connect source and destination ports. Authors specify each nested binding target as an ordered PHP list of local step identifiers from the selected root. The [selected associative form](#c2-joint-checkpoint--two-authoring-finalists) receives the declaration in memory and rejects visible duplicate unique fields. | Human readability, duplicate/unknown-field detection across construction paths, and private immutable resolved records. |
+| C2 — Authoring and representation | **Partially agreed.** Referenced contracts define signatures. Authors explicitly connect source and destination ports. Authors specify each nested binding target as an ordered PHP list of local step identifiers from the selected root. The [selected associative form](#c2-joint-checkpoint--two-authoring-finalists) receives the declaration in memory and rejects visible duplicate unique fields. | Review the [recorded guarantees and their evidence](#remaining-joint-work). The outer PHP type and concrete public API remain open. |
 | C3 — Semantic compatibility | Required semantic contracts, lineage and parameter roles are agreed; a bounded owned catalogue/checker is proposed. | If zero-step declarations are admitted, check export origin obligations as discussed in the [C2 fitness probe](probe-empty-composition.php). Minimum useful value types, relation-checking mechanism, whole definition versus narrow parameter bundles, and explicit versus nullable infinity outcome. No blanket nullable ban. |
 | C4 — Composition granularity | Single complete responsibility and the three terminal splits are agreed. Admission/CKDpub units and shared/receiving decompositions remain proposed. | Justify remaining units against real adapters, and choose inspectable raw-prelude/body packaging. Neither each instruction nor a whole hidden address routine is the default unit. |
 | C5 — Ownership and extension | Proposed closed internal catalogue, explicit provider assembly and consumer network/account provisioning. | Final ownership/extension surface and source lifecycle, including who supplies and versions declarations delivered to the agreed in-memory input. Revisit [recovery of the admitted declaration](#c5-open-question--recovery-of-the-admitted-declaration) when C5 begins. See the [fixed-field counter-proof](#fixed-field-occurrences-at-admission). No arbitrary public loader is approved. |
@@ -2219,17 +2219,32 @@ success and the reached-root rejection, including when the two sources differ.
 
 #### Remaining joint work
 
-C2-only final review is in progress. The [choice identity review](#choice-identity-across-laboratory-entries)
-covers both laboratory entries. The [missing-field location](#missing-step-collections-under-repeated-composition-names)
-and [collection presence](#collection-presence-in-the-selected-authoring-form)
-are agreed. The [duplicate destination decision](#duplicate-destinations-across-the-supplied-catalogue) specifies reached-list rejection. Next, reconcile the C2 review handoff against the agreed authoring,
-admission and ownership guarantees. Identify any outstanding C2 decision and
-refer each later-stage dependency to its owning section.
+**Executor handoff for independent C2 review.** The following checks cover
+the selected associative form. Earlier candidate comparisons retain their
+historical status.
 
-The [assembled plan ownership decision](#assembled-plan-ownership-decision)
-records the guarantee and the open outer PHP type. C5 owns source lifecycle.
-Semantic qualification and production performance remain outside the
-structural evidence.
+| Review question | Agreement and case to replay |
+| --- | --- |
+| What does the author supply? | Inspect the [selected declaration](authoring-lab/selected.php) and [collection inventory](#collection-presence-in-the-selected-authoring-form). Follow `ripe.bytes` back to `sha.digest`. Compare an absent collection with an explicit empty list under a reached contract. |
+| Which errors can admission detect? | Start at the [in-memory input](#fixed-field-occurrences-at-admission). Contrast an author-side overwrite with two delivered bindings for one destination. Apply the [reached-list decision](#duplicate-destinations-across-the-supplied-catalogue) to the same catalogue under `pair` and `hash160`. Compare the [catalogue-wide rule for sibling step IDs](#sibling-step-id-coverage). |
+| Can the engineer locate a binding or a malformed step? | Replay the two `pair` siblings in the [selected declaration of choices](#selectable-occurrence-choice-declarations) and a [missing step collection under repeated composition names](#missing-step-collections-under-repeated-composition-names). Check the reason and the location needed to edit the supplied declaration. |
+| What state can a caller change? | Follow the [private capability node](#resolved-capability-node-decision) and [assembled plan](#assembled-plan-ownership-decision). Edit an inspection view, invoke the bound symbolic operation and compare both named exports. Changing the wiring requires new admission. |
+
+At `e77c0f9` the executor reran the 29 top-level composition probes,
+`php-boundary-probe.php` and the destination comparison on PHP 8.3.36 and
+8.4.27. All passed. The [last independent partial review](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45#issuecomment-7348006530)
+covered explicit collections at `1541484`. Final independent review of C2
+is pending.
+
+**Remaining boundaries.** C2 leaves the outer PHP type and public API details
+open. C3 verifies [projection lineage](#projection-lineage-and-field-roles-to-verify-in-c3)
+and [network roles](#network-context-stability-to-verify-in-c3). C4 reviews
+the proposed capability splits in the [complete flow tables](#preliminary-complete-composition-and-intent-bindings--c3c4).
+C5 owns [source recovery and catalogue selection](#c5-open-question--recovery-of-the-admitted-declaration).
+C6 verifies [actual dispatch](#assembled-plan-dispatch-checks--c6), inspection
+and [assembly sizing](#assembly-sizing-follow-up--c6). The symbolic probes
+establish structural behavior within their fixtures. Production qualification
+and the M05 freeze have separate gates.
 
 ### Preliminary complete composition and intent bindings — C3/C4
 
