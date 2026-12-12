@@ -25,6 +25,7 @@ function integratedPlan(
     array $source, string $root, array $targets, string $network,
     string $declaration = 'standalone', ?callable $readFlow = null,
     ProbeOriginBuild $originBuild = ProbeOriginBuild::Tuple,
+    ?callable $matchBindings = null,
 ): array
 {
     identifier($declaration);
@@ -38,7 +39,7 @@ function integratedPlan(
         }
         indexFlow($flows, $flow);
     }
-    return resolvePlan($flows, $root, $targets, $network, declaration: $declaration, originBuild: $originBuild);
+    return resolvePlan($flows, $root, $targets, $network, declaration: $declaration, originBuild: $originBuild, matchBindings: $matchBindings);
 }
 
 foreach (['associative' => fromAssociative($associative), 'named' => fromNamedRecords($named)] as $form => $flows) {

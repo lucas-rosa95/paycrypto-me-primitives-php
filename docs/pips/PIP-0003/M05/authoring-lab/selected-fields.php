@@ -40,9 +40,8 @@ function outputSource(array $ref): array
     return ['output', identifier($fields['step']), $port];
 }
 
-function keyedLinks(
-    mixed $entries, callable $readSource, ?string $flow = null, ?string $field = null, ?string $step = null
-): array {
+function checkBindingList(mixed $entries, ?string $flow, ?string $field, ?string $step): void
+{
     if (!is_array($entries) || !array_is_list($entries)) {
         if ($flow === null) {
             throw new Rejected('binding-list-required');
@@ -50,6 +49,12 @@ function keyedLinks(
         $owner = $step === null ? "composition '$flow'" : "composition '$flow', step '$step'";
         throw new Rejected('binding-list-required', "Expected a binding list in $owner, field '$field'.");
     }
+}
+
+function keyedLinks(
+    mixed $entries, callable $readSource, ?string $flow = null, ?string $field = null, ?string $step = null
+): array {
+    checkBindingList($entries, $flow, $field, $step);
     return array_map(static function ($entry) use ($readSource): array {
         demand(is_array($entry) && count($entry) === 1, 'one-port-required');
         $port = identifier(array_key_first($entry));

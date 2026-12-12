@@ -461,7 +461,9 @@ function expand(
     string $declaration, array $at = [], array $inputs = [], array $parameters = [], array $stack = [],
     ?array $fixtureCatalogue = null, ProbeOriginBuild $originBuild = ProbeOriginBuild::Tuple,
     ?ProbeRetainedOrigins $retained = null,
+    ?callable $matchBindings = null,
 ): array {
+    $matchBindings ??= links(...);
     demand(isset($flows[$id]), 'unknown-composition');
     demand(!in_array($id, $stack, true), 'composition-cycle');
     $stack[] = $id;
@@ -505,12 +507,12 @@ function expand(
         }
         $consumer = $kind === 'capability' ? $retained : null;
         $boundInputs = [];
-        foreach (links($call['inputs'], $spec['inputs']) as $port => $ref) {
+        foreach ($matchBindings($call['inputs'], $spec['inputs']) as $port => $ref) {
             $origin = resolveSource($ref, $inputs, $parameters, $earlier, $at, $nodes, $originBuild);
             $boundInputs[$port] = $consumer ? $consumer->materialize($origin, $nodes) : $origin;
         }
         $boundParameters = [];
-        foreach (links($call['parameters'], $spec['parameters']) as $port => $ref) {
+        foreach ($matchBindings($call['parameters'], $spec['parameters']) as $port => $ref) {
             $origin = resolveSource($ref, $inputs, $parameters, $earlier, $at, $nodes, $originBuild);
             $boundParameters[$port] = $consumer ? $consumer->materialize($origin, $nodes) : $origin;
         }
@@ -531,12 +533,12 @@ function expand(
                 }
             }
         } else {
-            $outputs = expand($target, $flows, $bindings, $used, $nodes, $declaration, $position, $boundInputs, $boundParameters, $stack, $fixtureCatalogue, $originBuild, $retained);
+            $outputs = expand($target, $flows, $bindings, $used, $nodes, $declaration, $position, $boundInputs, $boundParameters, $stack, $fixtureCatalogue, $originBuild, $retained, $matchBindings);
         }
         $earlier[$local] = $outputs;
     }
     $exports = [];
-    foreach (links($flow['outputs'], $contract['outputs']) as $port => $ref) {
+    foreach ($matchBindings($flow['outputs'], $contract['outputs']) as $port => $ref) {
         // Always validate the declared export, including when no parent reads it.
         $origin = resolveSource($ref, $inputs, $parameters, $earlier, $at, $nodes, $originBuild);
         $exports[$port] = $retained !== null && $at === [] ? $retained->materialize($origin, $nodes) : $origin;
@@ -569,6 +571,7 @@ function resolvePlan(
     array $flows, string $root, array $targets, string $network,
     ?array $fixtureCatalogue = null, string $declaration = 'standalone',
     ProbeOriginBuild $originBuild = ProbeOriginBuild::Tuple,
+    ?callable $matchBindings = null,
 ): array
 {
     $catalogue = $fixtureCatalogue ?? contracts();
@@ -599,7 +602,7 @@ function resolvePlan(
     }
     $used = $nodes = [];
     $retained = $originBuild === ProbeOriginBuild::RetainedUse ? new ProbeRetainedOrigins() : null;
-    $exports = expand($root, $flows, $bindings, $used, $nodes, $declaration, [], $inputs, $parameters, [], $fixtureCatalogue, $originBuild, $retained);
+    $exports = expand($root, $flows, $bindings, $used, $nodes, $declaration, [], $inputs, $parameters, [], $fixtureCatalogue, $originBuild, $retained, $matchBindings);
     demand(count($used) === count($bindings), 'unused-occurrence-binding');
     return ['nodes' => $nodes, 'outputs' => $exports];
 }

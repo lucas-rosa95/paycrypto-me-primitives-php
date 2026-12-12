@@ -2147,12 +2147,68 @@ recover the declared order of independent siblings or detect exchanged
 exports that both have valid producers. C6 owns the [dispatch checks and
 the condition for reconsidering a dedicated type](#assembled-plan-dispatch-checks--c6).
 
+#### Duplicate destinations across the supplied catalogue
+
+Experiment, pending joint decision. At `a7ef662` the selected reader preserves
+each destination and its source as a list entry. During expansion, `links()`
+checks the reached contract and indexes those entries by destination. A
+duplicate in HASH160 therefore fails when selecting HASH160 and passes when
+selecting `pair`. The [reproduction](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45#issuecomment-7590180630)
+also covers step parameters and exports.
+
+The [lab comparison](authoring-lab/binding-destination-cost.php) keeps the
+same resolver and selects a reader and binding matcher for the experiment.
+The current reader uses `array_map`. A loop-only control uses `foreach` and
+keeps the same list. The set candidate additionally checks a temporary set
+per list. The map candidate checks the destination before insertion and
+keeps the normalized source under that key. The matcher receives that checked
+map and verifies port membership, coverage and contract order on each reached
+occurrence. Resolution still binds each source in its occurrence's scope.
+
+Both candidates rejected identical and different sources for the same
+destination in step inputs, step parameters and composition exports, under
+both affected and unrelated roots. All eight ordinary plans matched. Controls
+covered reversed two-port order, missing and unknown ports, and a future
+output. In the overwrite control, a second `first` export pointed to the
+right sibling. The checked map rejected it. Collapsing the entries before
+admission gave a valid plan exporting the right result under both names.
+
+Run `php -d opcache.enable_cli=0 authoring-lab/binding-destination-cost.php`
+from this milestone directory. Times below are microseconds, the median of
+three fresh process medians on each runtime. Each process rotated the four
+modes across 180 samples per workload (60 for the 128 extra unselected
+declarations). The six-route workload retained six plans with readonly nodes,
+admitting five supplied flows separately for each route. Fixture setup was
+outside the timer. The first row measures only reading and indexing the
+ordinary catalogue.
+
+| Workload | Current | Loop only | Separate set | Reused map |
+| --- | ---: | ---: | ---: | ---: |
+| Read and index, PHP 8.3 / 8.4 | 144 / 143 | 126 / 124 | 128 / 127 | 125 / 123 |
+| Admit pair, PHP 8.3 / 8.4 | 210 / 206 | 191 / 187 | 193 / 191 | 185 / 181 |
+| Six routes, PHP 8.3 / 8.4 | 1,157 / 1,152 | 1,071 / 1,070 | 1,085 / 1,086 | 1,024 / 1,023 |
+| Pair plus 128 unselected flows, PHP 8.3 / 8.4 | 1,948 / 1,947 | 1,700 / 1,690 | 1,732 / 1,761 | 1,679 / 1,668 |
+
+Across PHP 8.3.36 and 8.4.27 the six-route map p95 ranged from 1.10 to
+1.22 ms. Extra peak PHP heap fell from 97,328 B with the separate set to
+91,016 B with the map. The loop-only control accounts for part of the
+improvement over the current reader. The comparison concerns symbolic
+admission with an experimental matcher hook. Production dispatch, catalogue
+reuse across routes and workloads with very wide port signatures were outside
+the measurement.
+
+Proposed guarantee: within each supplied input, parameter or export list,
+a destination occurs at most once, even outside the selected root. This
+would reject an entire supplied catalogue for a duplicate in an unused
+declaration. Contract membership and coverage still depend on the reached
+contract. The selected entry retains its existing behavior pending agreement.
+
 #### Remaining joint work
 
 C2-only final review is in progress. The [choice identity review](#choice-identity-across-laboratory-entries)
 covers both laboratory entries. The [missing-field location](#missing-step-collections-under-repeated-composition-names)
 and [collection presence](#collection-presence-in-the-selected-authoring-form)
-are agreed. Next, reconcile the C2 review handoff against the agreed authoring,
+are agreed. Next, decide [duplicate destination coverage](#duplicate-destinations-across-the-supplied-catalogue), then reconcile the C2 review handoff against the agreed authoring,
 admission and ownership guarantees. Identify any outstanding C2 decision and
 refer each later-stage dependency to its owning section.
 
