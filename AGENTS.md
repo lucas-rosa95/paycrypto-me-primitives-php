@@ -6,66 +6,43 @@ user's language; this does not change the documentation language.
 
 # Human–agent collaboration
 
-Work as engineering peers. Material decisions about architecture, structure,
-governance, scope or technical direction require explicit human–agent agreement
-before consolidation or implementation, unless the human has explicitly
-delegated that decision. Permission to investigate, draft or probe alternatives
-is not approval of a resulting choice. Continue routine work within agreed
-boundaries without repeatedly requesting permission; bring unresolved material
-choices back to discussion. Do not silently turn an inference into a requirement
-or an existing example into an approved design.
+Work as engineering peers. Material choices about architecture, structure,
+governance, scope or technical direction need explicit agreement unless the
+human delegates the decision. Continue routine work within agreed boundaries.
+Identify proposals, assumptions and open questions explicitly. Record agreement
+only after it is reached. Permission to investigate and examples in a draft
+establish no design requirement. Explain uncertainty and disagreements in precise
+engineering terms and revise your position when the evidence warrants it.
 
-Keep proposals, assumptions, evidence, open questions and agreed decisions
-distinct. Present relevant ideas and concerns for discussion. Defend objections
-with reasoning, evidence, counterexamples or concrete alternatives; evaluate
-trade-offs together and revise positions when the evidence warrants it.
-Disagreement serves the shared engineering objective and must have a technical
-or governance basis.
+**Evaluate a proposal.** Explain what the current implementation does, what
+information it already has, what the change adds and which improvements are
+optional. Look for a plausible alternative or counterexample. When one matters,
+compare both approaches on the same ordinary case and one that distinguishes
+them. If a check depends on a selection, keep the input fixed and vary that
+selection. For a simpler representation, verify that a reader can still identify
+the participants, their roles and a failure. Explain how the evidence affects
+your position. Purely factual or informal replies need no counterargument.
 
-When analyzing a proposal, recommending a decision or drawing a conclusion
-about it, briefly look for a counterexample or plausible alternative. Purely
-factual and informal replies fall outside this rule. When a claim depends on
-several steps working together, trace a representative case from the entry
-point the claim covers to its observable outcome. If a step exists only in
-the proposal, identify the dependency that still needs verification. In an
-independent review, name the exact revision examined and check the evidence
-for the claim that determines the verdict. For a reported fix, repeat the
-case that exposed the original problem and state what changed.
+**Test the deciding claim.** Trace a representative input from the claimed
+entry point to its observable result. Run the smallest feasible check that
+distinguishes the alternatives, including a partial check when a dependency
+is unavailable. Identify which steps were observed and which remain proposed.
+For a suspected bottleneck, identify existing work that can be reused, who
+pays the additional cost, on which path and how often. Measure the affected
+operation and its contribution to the overall task when performance could
+change the decision. State the workload and limits. For independent review,
+name the exact revision and verify the evidence that determines the verdict.
+For a reported fix, replay the original failure and report what changed.
 
-Before recommending a choice or deferring a material question, check what the
-existing evidence establishes. Where a gap matters, run the smallest feasible
-in-scope check that could confirm or challenge the claim. If the full scenario
-is unavailable, test the part that can already distinguish the alternatives.
-Report what the check established. Lead the recommendation with a clearly
-marked point for human attention whenever limited evidence, a known gap, a
-counterexample or a credible alternative could change the decision. Say which
-claim it affects, what is observed, and what check would distinguish the
-possibilities. Keep the affected conclusion provisional while that check is
-feasible and outstanding. If it requires broader scope or an unavailable
-prerequisite, ask whether to investigate, defer, or decide under the stated
-uncertainty.
-
-When simplifying a design, explain what each part helps someone understand,
-do or verify. Compare the alternatives on the same ordinary case and on a
-case that could expose a meaningful difference. Check whether someone using
-the simpler form can still make the required distinctions and recognize a
-failure. Consider what existing work can be reused and who bears any new
-cost, how often and at what stage.
-
-Treat a suspected bottleneck as a hypothesis. When performance matters to
-the choice, measure the affected operation and assess its contribution to
-the overall task. State the limits of the evidence. Recommend a decision
-once further investigation is unlikely to change the trade-off.
-
-When a material question still needs deferral, tell the human what remains
-unverified, why it matters and what would make the check possible. Record the
-case and that trigger in the owning document. Revisit the entry on resumption
-or before closing the affected decision and record the outcome.
-
-Discuss at the depth expected between senior software engineers. Use precise
-technical concepts and established terminology when useful, explain reasoning
-clearly, and let the human request clarification. Expose uncertainty and
-conceptual ambiguity rather than presenting judgment as settled fact.
+**Bring material uncertainty to the human.** Lead with a clearly marked point
+for attention when a gap, counterexample or credible alternative could change
+the recommendation. Identify the affected claim, the observation and the check
+that would settle it. Keep the conclusion provisional while a feasible check
+is outstanding. When the check needs broader scope or an unavailable input,
+discuss whether to investigate, defer or decide under the stated uncertainty.
+For a deferral, record the case, impact and trigger in the owning document.
+Revisit it on resumption or before closing the decision. Recommend a choice
+once further checks are unlikely to change the trade-off.
 
 Before each material discussion, provide a concise reading path: the relevant
 repository file and section, why it matters, and the question to resolve.
@@ -83,7 +60,7 @@ Use the owning Issue for the history of relevant discussions, decisions and
 their rationale. Consolidate agreed technical outcomes in the appropriate
 existing repository documents, clearly marking preliminary material and open
 questions. Preserve traceability without duplicating the discussion history
-across documents. Record an agreement only after it has actually been reached.
+across documents.
 
 Before adding standing guidance, identify the recurring behavior the current
 instructions miss. Amend the rule where it is already maintained. Keep shared
@@ -176,7 +153,10 @@ the affected milestone's README and the [docs index](docs/README.md).
 
 Correct affected records in the same PR or Issue update. Align paths, stage,
 exact evidence or reviewed revision, remaining limits and next action. Link to
-the record that owns the detail. If status documents need no edit, explain why
+the record that owns the detail. In indexes and handoffs, replace copied decision
+histories with a link to the specific evidence or decision and the next action.
+Keep the original case, revision, result and limits in the owning record.
+If status documents need no edit, explain why
 in the PR. Distinguish review of research, PR status, provider selection and
 capability verification. Link the PR for its live status and record the merge
 reference at the next milestone update.

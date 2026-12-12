@@ -1,13 +1,14 @@
 # M05 — Composition decisions and PHP contract proposals
 
-Current record, 2026-12-08. C1: [Issue #41](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/41)
-and [PR #44](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/44),
-merged at [`ee542e9`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/ee542e905b1b83f662356091bb2b4e59254186f5).
-Current C2 coordination: [Issue #45](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45),
-with its own work branch and PR linked there.
-**C1 is agreed and merged; C2 has agreed authoring constraints and associative records selected for authoring.
-M05 contracts are not frozen and no production schema validator, executor
-or public address capability is qualified.**
+C1 merged in [PR #44](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/44)
+at [`ee542e9`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/ee542e905b1b83f662356091bb2b4e59254186f5)
+after agreement in [Issue #41](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/41).
+**C2 agreements are documented and await independent final review.** Start with
+the [four review cases and remaining boundaries](#remaining-joint-work). Follow
+[Issue #45](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45)
+for findings and [PR #46](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/46)
+for integration. M05 freeze and qualification of a production validator,
+executor and public address capability remain downstream gates.
 
 This document owns composition agreements, concrete PHP proposals and their
 acceptance obligations. The [M05 assessment](README.md) owns provider/runtime
@@ -23,22 +24,16 @@ codec is implemented by this proposal.
 | Material | Authority and next action |
 |---|---|
 | [Agreed composition direction](#agreed-composition-direction) and current policy relationships | Joint C1 architecture, including independent complete policy flows, direct local bindings, resource scope, responsibility and audit criteria. |
-| [Choice table](#preliminary-choices-for-joint-discussion) | C2 is the current separately tracked discussion: readable authoring, duplicate detection, scoped references and immutable representation. C3–C6 retain their stated open choices. |
+| [Choice table](#preliminary-choices-for-joint-discussion) | Stage responsibilities and remaining choices for C3–C6 and the public PHP surface. |
 | [Source example](#preliminary-source-schema-and-immutable-form--c2c5), PHP signatures, provisioning and failure representation | Executor proposals for joint review. Examples and names are not accepted APIs or instructions to implement unchanged. |
-| [C2 authoring laboratory](#c2-authoring-laboratory--exploratory-findings) | C2 selected associative records with [required binding collections](#required-binding-collections). Named typed references remain historical comparison evidence. Explicit occurrence paths and the in-memory input are agreed. The [handoff](#remaining-joint-work) locates the agreed source spellings, private records, plan ownership and remaining implementation choices. |
+| [C2 associative authoring](#c2-joint-checkpoint--associative-authoring) and [collection inventory](#collection-presence-in-the-selected-authoring-form) | Agreed source spellings and required fields. The [earlier laboratory rounds](#c2-authoring-laboratory--exploratory-findings) preserve the alternatives and their controls. |
 | [Fitness evidence](#exploratory-reuse-fitness-challenges--outside-pip-0003-delivery) | Bounded symbolic checks and contract analysis. They support C1's direction; they do not qualify actual future Taproot/CashAddr admission, providers or execution. |
 | [Downstream acceptance](#contract-review-and-downstream-acceptance) | Requirements for M06/M07 implementation and later assembled verification, not passed production tests. |
 
-Start the [C2-only final review](#remaining-joint-work) from the selected associative entry and the agreed admission and ownership guarantees.
-Document accepted, revised or deferred choices explicitly. A documentation merge,
-a probe passing or permission to draft does not approve an open design choice.
-
-Each step has its own Issue, work branch and PR. Investigate adjacent-stage
-dependencies when needed for C2, but record future-stage findings in their
-appropriate existing sections without silently deciding them. Proposed changes
-to an earlier agreement return to joint discussion with the human pair and the
-agent responsible for that stage. Opening C2 changes coordination only, not any
-source grammar, semantic checker, capability boundary or execution mechanism.
+Each stage has its own Issue, work branch and PR. Investigate dependencies
+needed for the current decision and record outstanding questions in the owning
+stage. Reopen an earlier agreement with the human pair and that stage's agent
+when evidence challenges it.
 
 ## Agreed composition direction
 
@@ -277,20 +272,19 @@ stage. Zero tweak remains a valid input with complete child metadata updates.
 
 ## Preliminary schema and execution proposal
 
-The following C2–C6 choices and PHP forms are executor proposals for joint
-review. Agreed responsibilities above constrain them; they are not a frozen
-source schema, public API or implementation handoff.
+The table distinguishes joint agreements from proposals for subsequent work.
+Concrete PHP signatures and provider selection still require joint review.
 
 ### Preliminary choices for joint discussion
 
 | Choice | Status and proposed direction | Decision still required |
 |---|---|---|
 | C1 — Execution model | **Agreed.** Independent data-declared flows, compatible resources, direct local binding, ordered semantic connections, setup cycle rejection, complete outcomes, failure abort and audit support. | None exclusively in C1. Future contradictions must reopen the affected decision with evidence. |
-| C2 — Authoring and representation | **Partially agreed.** Referenced contracts define signatures. Authors explicitly connect source and destination ports. Authors specify each nested binding target as an ordered PHP list of local step identifiers from the selected root. The [selected associative form](#c2-joint-checkpoint--two-authoring-finalists) receives the declaration in memory and rejects visible duplicate unique fields. | Review the [recorded guarantees and their evidence](#remaining-joint-work). The outer PHP type and concrete public API remain open. |
+| C2 — Authoring and representation | **Agreements under independent review.** Referenced contracts define signatures. Authors explicitly connect source and destination ports. Authors specify each nested binding target as an ordered PHP list of local step identifiers from the selected root. The [selected associative form](#c2-joint-checkpoint--associative-authoring) receives the declaration in memory and rejects visible duplicate unique fields. | Review the [recorded guarantees and their evidence](#remaining-joint-work). The outer PHP type and concrete public API remain open. |
 | C3 — Semantic compatibility | Required semantic contracts, lineage and parameter roles are agreed; a bounded owned catalogue/checker is proposed. | If zero-step declarations are admitted, check export origin obligations as discussed in the [C2 fitness probe](probe-empty-composition.php). Minimum useful value types, relation-checking mechanism, whole definition versus narrow parameter bundles, and explicit versus nullable infinity outcome. No blanket nullable ban. |
 | C4 — Composition granularity | Single complete responsibility and the three terminal splits are agreed. Admission/CKDpub units and shared/receiving decompositions remain proposed. | Justify remaining units against real adapters, and choose inspectable raw-prelude/body packaging. Neither each instruction nor a whole hidden address routine is the default unit. |
 | C5 — Ownership and extension | Proposed closed internal catalogue, explicit provider assembly and consumer network/account provisioning. | Final ownership/extension surface and source lifecycle, including who supplies and versions declarations delivered to the agreed in-memory input. Revisit [recovery of the admitted declaration](#c5-open-question--recovery-of-the-admitted-declaration) when C5 begins. See the [fixed-field counter-proof](#fixed-field-occurrences-at-admission). No arbitrary public loader is approved. |
-| C6 — Setup and runtime | Ordered selected-route execution and abort are agreed. Eager resolution plus a fresh synchronous invocation frame/interpreter is proposed. | If C2 admits the [zero-node case](probe-empty-composition.php), verify result delivery and inspection for it. Assembly/execution/auditor mechanism, feasibility and unexpected owned-code failure classification. Generated PHP, compilation or caching need benefit/equivalence review; no optimization technique is categorically banned. |
+| C6 — Setup and runtime | Ordered selected-route execution and abort are agreed. Eager resolution plus a fresh synchronous invocation frame/interpreter is proposed. | If a future decision admits the [zero-node fitness case](probe-empty-composition.php), verify result delivery and inspection for it. Assembly/execution/auditor mechanism, feasibility and unexpected owned-code failure classification. Generated PHP, compilation or caching need benefit/equivalence review; no optimization technique is categorically banned. |
 
 Exact signatures, failure classes/reasons/previous-chain representation,
 provisioning and provider/runtime selection also await joint review. Describe inputs by their specific domains. One proposal uses `mixed` where Primitives first receives a raw PHP value, so
@@ -338,7 +332,7 @@ the matching source remains recoverable, including for dynamic inputs. C6 owns i
 
 The proposed C2/C5 form must preserve the agreed independent-flow, ordering
 and semantic-connection constraints.
-The following earlier **internal** source candidate repeats port signatures. The [joint checkpoint](#c2-joint-checkpoint--two-authoring-finalists) superseded its repeated signatures. Its former omission convention was superseded by [required binding collections](#required-binding-collections). The grammar below documents the earlier experiment. `Record` means a PHP list
+The following earlier **internal** source candidate repeats port signatures. The [joint checkpoint](#c2-joint-checkpoint--associative-authoring) superseded its repeated signatures. Its former omission convention was superseded by [required binding collections](#required-binding-collections). The grammar below documents the earlier experiment. `Record` means a PHP list
 of exact `[field, value]` pairs; every listed field is required exactly once,
 including empty lists where applicable. Unknown or duplicate fields fail.
 This experiment used the superseded ASCII pattern `[a-z][A-Za-z0-9-]*`. Current declarations and references follow the [project identifier convention](../../../../README.md#project-identifier-convention) within their existing scopes. All collections below are lists, not maps
@@ -355,7 +349,7 @@ file loader is part of this proposal; assembly receives data already in memory.
 | Intent binding | `network`, `policy`, `composition`: identifiers; `targets`: list of intent-target records; `parameters`: binding-record list. Exactly one row per admitted network/policy tuple, with no duplicate rows even if identical. Each intent-target step binds exactly once; unknown, duplicate and absent targets fail. |
 
 **C2 representation gap identified by the C1 review:** this original local-step grammar
-does not yet specify how nested binding identity is authored or scoped. The [C2 checkpoint](#c2-joint-checkpoint--two-authoring-finalists) now addresses this gap with explicit occurrence paths. The concrete source types and resolution mechanism remain open.
+did not specify how nested binding identity was authored or scoped. The [C2 checkpoint](#c2-joint-checkpoint--associative-authoring) now addresses this gap with explicit occurrence paths. The [selected declaration](authoring-lab/selected.php) shows the agreed spelling. C6 owns the production resolution mechanism.
 
 Source references have only these exact tuple forms:
 
@@ -439,7 +433,7 @@ capability interfaces, even if an internal interpreter uses a private frame.
 
 #### C2 authoring laboratory — exploratory findings
 
-**Investigation authorized; design decisions pending joint agreement.** The
+**Historical comparison before authoring selection.** The
 [Issue #45 checkpoint](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45#issuecomment-6476912656)
 retains the six questions raised by the human pair and agent. The original
 pair-list form above is a baseline to challenge, not the default winner.
@@ -589,10 +583,9 @@ validates the supplied text under the usual identifier and connection rules.
 The [named-reference probe](probe-named-references.php) rejects the integer in
 a strict call but constructs a reference to step `'123'` in a weak call. By
 then the original type is lost. Compare how each finalist can enforce the
-agreed behavior. The PHP signature, mechanism and error form remain open.
-Source ownership and lifecycle
-belong to C5 and concrete setup belongs to C6. The authoring syntax and the
-immutable resolved layout remain open.
+agreed behavior. At this checkpoint the authoring form was still open. The
+following section records the subsequent selection. C5 owns source lifecycle
+and C6 owns concrete setup.
 
 <a id="c2-joint-checkpoint--two-authoring-finalists"></a>
 
@@ -603,8 +596,8 @@ associative records for fixed fields and ordered lists for repeated entries.
 Human review favored the explicit connection between source and destination,
 and the adapter checks the original scalar type at admission. Checked named
 references remain comparison evidence. Reopen the choice jointly if a concrete
-impediment or new evidence warrants it. Field spellings, remaining admission
-details and the private immutable layout still require review.
+impediment or new evidence warrants it. The [review cases](#remaining-joint-work)
+connect the later spelling, admission and ownership decisions to their probes.
 
 **Composition identity and contract (joint decision).** Every associative
 composition declaration explicitly supplies both `id` and `contract`. The
@@ -678,7 +671,8 @@ this projection. The comparison covers a single advertised field.
 Both finalists require admission and connection resolution. Constructing a
 `Flow`, `Call` or `Link` does not execute a capability or prove the composition
 valid. A static factory may change authoring syntax but does not, by itself,
-change those guarantees. C2 selected associative authoring. The private admitted layout remains open.
+change those guarantees. The later [plan ownership decision](#assembled-plan-ownership-decision)
+records which state the operation owns and leaves the outer PHP type open.
 
 The engine should carry mechanical processing and validation so authors can
 express purpose and connections clearly. This does not permit hiding invariants
@@ -687,7 +681,7 @@ conflicting identities within one scope and fields/bindings required to be
 unique, not reuse of a resource. A sequence such as
 `AlgA → hashA → encodeA → algB → hashB → encodeA` is permitted when each
 occurrence has its own identity and compatible connections. Repeated resource
-use is neither deduplicated nor, by itself, a cycle. The [official input decision](#fixed-field-occurrences-at-admission) assigns author-side overwrites before delivery to the author and requires rejection of duplicates present on receipt.
+use is neither deduplicated nor, by itself, a cycle. The [official input decision](#fixed-field-occurrences-at-admission) assigns author-side overwrites before delivery to the author and identifies delivered data as the admission boundary. The [destination uniqueness decision](#duplicate-destinations-across-the-supplied-catalogue) specifies which binding lists are checked for a selected root.
 
 **Joint decision (2026-11-26).** For both finalists, the referenced contract defines
 the names and semantic contracts of its input, parameter and output ports once.
@@ -1020,7 +1014,7 @@ for integrated construction on both reviewed runtimes. The comparison uses
 the historical adapter on both paths. The selected spelling has structural
 coverage here and no production performance qualification. C3 retains the
 wrong-export counterexample above, C5 the matching-source recovery case, and
-C6 the advertised-root coverage case below. Final independent review is pending.
+C6 the advertised-root coverage case below.
 
 The [independent follow-up](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45#issuecomment-7332968080) confirmed all four corrections at `f89154b`.
 
@@ -1086,7 +1080,7 @@ revised rule. The [boundary experiment](probe-choice-boundary.php) checks both
 a required list argument and a checked record with a required list field. Both
 preserve the eight reference plans. The concrete public field names remain open.
 
-The [explicit-collection review](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45#issuecomment-7348006530) verified all four required collections and eight reference plans at `1541484`. The reviewer reproduced rejection of `tragets` in both HASH160 and `pair` on PHP 8.3.36 and 8.4.27. For the pending location decision, compare null `hash160.sha.inputs` and null `hash160.outputs` while selecting `pair`. At the reviewed revision both reported only `binding-list-required`. The selection decision below addresses the caller’s lookup.
+The [explicit-collection review](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45#issuecomment-7348006530) verified all four required collections and eight reference plans at `1541484`. The reviewer reproduced rejection of `tragets` in both HASH160 and `pair` on PHP 8.3.36 and 8.4.27. For the location gap at that revision, compare null `hash160.sha.inputs` and null `hash160.outputs` while selecting `pair`. At the reviewed revision both reported only `binding-list-required`. See the [choice declaration](#selectable-occurrence-choice-declarations) for lookup and the [malformed collection decision](#malformed-binding-collection-diagnostics) for the diagnostic.
 
 #### Collection presence in the selected authoring form
 
@@ -2230,11 +2224,18 @@ historical status.
 | Can the engineer locate a binding or a malformed step? | Replay the two `pair` siblings in the [selected declaration of choices](#selectable-occurrence-choice-declarations) and a [missing step collection under repeated composition names](#missing-step-collections-under-repeated-composition-names). Check the reason and the location needed to edit the supplied declaration. |
 | What state can a caller change? | Follow the [private capability node](#resolved-capability-node-decision) and [assembled plan](#assembled-plan-ownership-decision). Edit an inspection view, invoke the bound symbolic operation and compare both named exports. Changing the wiring requires new admission. |
 
+For the ownership case, trace the [root input](#resolved-root-input-reference-decision)
+or [root parameter](#resolved-root-parameter-reference-decision) through a binding.
+For an earlier step's output, follow [construction at the producer](#construction-at-the-producer-for-the-current-flows)
+and the [resolved field projection](#constructing-the-resolved-field-projection).
+The [six-route threshold](#six-route-laboratory-review-threshold) explains when
+a measured assembly cost warrants investigation.
+
 At `e77c0f9` the executor reran the 29 top-level composition probes,
 `php-boundary-probe.php` and the destination comparison on PHP 8.3.36 and
 8.4.27. All passed. The [last independent partial review](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45#issuecomment-7348006530)
 covered explicit collections at `1541484`. Final independent review of C2
-is pending.
+was requested for [the submitted revision `390ab0f`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45#issuecomment-7657484979).
 
 **Remaining boundaries.** C2 leaves the outer PHP type and public API details
 open. C3 verifies [projection lineage](#projection-lineage-and-field-roles-to-verify-in-c3)
@@ -2698,7 +2699,7 @@ in [the original probe at `03c6a2b`](https://github.com/lucas-rosa95/paycrypto-m
 [the superseded shared-root proposal at `0c3f533`](https://github.com/lucas-rosa95/paycrypto-me-primitives-php/blob/0c3f533af4a02a3336047f7bba82d8d4e660c9e4/docs/pips/PIP-0003/M05/PHP-CONTRACTS.md#earlier-shared-root-decomposition--superseded)
 and [Issue #41](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/41).
 C1 closure approves the independent-flow relationships and bounded evidence;
-concrete C2–C6 mechanisms and actual future capabilities remain open.
+the [C2 handoff](#remaining-joint-work) records later decisions and the outstanding C3–C6 checks. Future capabilities still need qualification.
 
 ### Extended-public-key-to-address fitness — contract cross-check
 
