@@ -1,7 +1,6 @@
 # PayCrypto.Me Primitives — Documentation Map
 
-This file is a navigation map for the repository documentation. It is **not**
-an architecture canonical and does not create architectural authority.
+This map directs readers to the documents that own each decision, review and procedure.
 
 ## Repository operations
 
@@ -14,9 +13,11 @@ by a successful Actions run and remote-reference verification.
 ```text
 README.md
 docs/
+├── GUIDE-RELEASE.md
+├── operations/gitlab-mirror.md
 ├── canonicals/
-│   └── primitives/
-│       └── paycrypto-primitives-canonical-architecture-reference-v1.8.md
+│   ├── primitives/paycrypto-primitives-canonical-architecture-reference-v1.8.md
+│   └── public-architecture/paycrypto-public-architecture-canonical-v1.1.md
 ├── evaluations/
 │   └── ai-workflows/
 │       ├── README.md                # AI-workflow evaluation index and final verdicts
@@ -29,19 +30,18 @@ docs/
 ├── protocols/
 │   └── primitives/
 │       └── COUNTER-PROOF-REPORT-v1.5.md
-├── pips/
-│   ├── PIP-0003/
-│   │   ├── PIP-0003.md              # capability proposal and boundaries
-│   │   ├── EXECUTION-PLAN.md        # current execution reference
-│   │   ├── M00/                     # early research, reviews and planning evidence
-│   │   ├── M01/                     # contract draft, report and diagrams
-│   │   ├── M02/                     # accepted protocol record and provider research
-│   │   ├── M03/                     # completed, independently reviewed research handoff
-│   │   ├── M04/                     # reviewed research; Issue #25 correction merged in PR #36
-│   │   ├── M05/                     # current provider/runtime assessment; joint selection open
-│   │   └── reviews/                 # pre-M04 execution audit
-│   ├── PIP00010/                    # approved receiving-entry proposal
-│   └── PIPxxxxx/                    # Issue-derived identity for a new governed PIP
+└── pips/
+    ├── PIP-0003/
+    │   ├── PIP-0003.md              # capability proposal and boundaries
+    │   ├── EXECUTION-PLAN.md        # current execution reference
+    │   ├── M00/                     # early research, reviews and planning evidence
+    │   ├── M01/                     # contract draft, report and diagrams
+    │   ├── M02/                     # accepted protocol record and provider research
+    │   ├── M03/                     # completed, independently reviewed research handoff
+    │   ├── M04/                     # reviewed research; Issue #25 correction merged in PR #36
+    │   ├── M05/                     # C1/C2 agreements and lab evidence; provider/runtime selection open
+    │   └── reviews/                 # pre-M04 execution audit
+    └── PIP00010/                    # approved receiving-entry proposal
 
 archives/                              # ignored, local to the archiving checkout
 └── pips/
@@ -56,8 +56,6 @@ tools/
 ```
 
 ## Authority and purpose
-
-This map points to the owning records; it does not repeat their decision history.
 
 | Question | Owning record | Current scope |
 |---|---|---|
@@ -154,20 +152,12 @@ revision; issued reports retain their assessed text.
 
 ## Current authoritative set included in this package
 
-1. Primitives Canonical Architecture Reference v1.8
-2. PayCrypto.Me PIP Specification v1.0
-3. Primitives Counter-Proof Report Protocol v1.5
-4. Domain Canonical Engineering Skill v1.1
-5. Canonical Document Governance Skill v1.1
+- **Architecture.** [Public Architecture v1.1](canonicals/public-architecture/paycrypto-public-architecture-canonical-v1.1.md) maps domain authority. [Primitives Canonical Architecture Reference v1.8](canonicals/primitives/paycrypto-primitives-canonical-architecture-reference-v1.8.md) governs Primitives internals.
+- **Governance and evidence.** [PayCrypto.Me PIP Specification v1.0](specifications/paycrypto-pip-specification-v1.0.md) governs material work. [Primitives Counter-Proof Report Protocol v1.5](protocols/primitives/COUNTER-PROOF-REPORT-v1.5.md) governs reporting.
+- **Engineering methods.** [Domain Canonical Engineering v1.1](../tools/skills/domain-canonical-engineering/README.md) and [Canonical Document Governance v1.1](../tools/skills/canonical-document-governance/README.md) guide canonical revisions. [Diagram Artifacts](../tools/skills/diagram-artifacts/SKILL.md) covers visual sources and exports.
 
-Superseded Primitives canonicals, the former cross-domain architecture
-canonical v1.0, earlier skill revisions, earlier Counter-Proof protocol
-revisions, and exploratory conceptual reports are intentionally excluded from
-this current-state package.
-
-Repository-specific files already produced by local specialists (for example
-execution plans, research artifacts, release guides, source code, CI files, and
-the Public Architecture entry point referenced by the root README) are not
-recreated here when their exact current contents were not part of the
-consolidation input. Keep those existing files in the repository unless their
-own authority/process explicitly supersedes them.
+Superseded Primitives canonicals, cross-domain architecture v1.0, earlier skill
+and Counter-Proof protocol revisions, and exploratory conceptual reports are
+outside this authoritative set. The original consolidation retained existing
+execution plans, research, release guides, source code and CI outside its input.
+Their owning processes govern revision or retirement.

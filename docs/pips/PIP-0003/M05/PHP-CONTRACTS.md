@@ -71,7 +71,7 @@ when evidence challenges it.
   supply cryptographic algorithms and standardized codecs. Provider conventions
   are normalized at their owned boundary, without runtime fallback.
 
-The initial operations deliver P2PKH, P2SH-P2WPKH and P2WPKH on mainnet/testnet.
+The initial delivery scope covers P2PKH, P2SH-P2WPKH and P2WPKH on mainnet/testnet.
 Taproot, CashAddr and Signet are fitness inputs only. Future capabilities,
 admission relations and provider bindings require explicit review and
 qualification. Reviewed definition revisions rebuild validated immutable
@@ -280,7 +280,7 @@ Concrete PHP signatures and provider selection still require joint review.
 | Choice | Status and proposed direction | Decision still required |
 |---|---|---|
 | C1 — Execution model | **Agreed.** Independent data-declared flows, compatible resources, direct local binding, ordered semantic connections, setup cycle rejection, complete outcomes, failure abort and audit support. | None exclusively in C1. Future contradictions must reopen the affected decision with evidence. |
-| C2 — Authoring and representation | **Agreements independently approved at `cf8d9ad`.** Referenced contracts define signatures. Authors explicitly connect source and destination ports. Authors specify each nested binding target as an ordered PHP list of local step identifiers from the selected root. The [selected associative form](#c2-joint-checkpoint--associative-authoring) receives the declaration in memory and rejects visible duplicate unique fields. | Review the [recorded guarantees and their evidence](#remaining-joint-work). The outer PHP type and concrete public API remain open. |
+| C2 — Authoring and representation | **Agreements independently approved at `cf8d9ad`.** Referenced contracts define signatures. Authors explicitly connect source and destination ports. Authors specify each nested binding target as an ordered PHP list of local step identifiers from the selected root. The [selected associative form](#c2-joint-checkpoint--associative-authoring) receives the declaration in memory and rejects visible duplicate unique fields. | The [review cases](#remaining-joint-work) support the agreed guarantees. The outer PHP type and concrete public API remain open. |
 | C3 — Semantic compatibility | Required semantic contracts, lineage and parameter roles are agreed; a bounded owned catalogue/checker is proposed. | If zero-step declarations are admitted, check export origin obligations as discussed in the [C2 fitness probe](probe-empty-composition.php). Minimum useful value types, relation-checking mechanism, whole definition versus narrow parameter bundles, and explicit versus nullable infinity outcome. No blanket nullable ban. |
 | C4 — Composition granularity | Single complete responsibility and the three terminal splits are agreed. Admission/CKDpub units and shared/receiving decompositions remain proposed. | Justify remaining units against real adapters, and choose inspectable raw-prelude/body packaging. Neither each instruction nor a whole hidden address routine is the default unit. |
 | C5 — Ownership and extension | Proposed closed internal catalogue, explicit provider assembly and consumer network/account provisioning. | Final ownership/extension surface and source lifecycle, including who supplies and versions declarations delivered to the agreed in-memory input. Revisit [recovery of the admitted declaration](#c5-open-question--recovery-of-the-admitted-declaration) when C5 begins. See the [fixed-field counter-proof](#fixed-field-occurrences-at-admission). No arbitrary public loader is approved. |
@@ -456,20 +456,20 @@ fixture catalogue rather than repeat them in every flow. All candidates enter
 the same bounded structural admission routine; this is not independent
 semantic validation by three implementations.
 
-Executed on **PHP 8.3.36 and 8.4.27: 73 controls pass per runtime**, with equal
+At `1e10642`, **73 controls passed per runtime on PHP 8.3.36 and 8.4.27**, with equal
 results apart from the PHP version. Each form resolves eight cases: HASH160,
 the six initial network/policy combinations and one independent-sibling case.
 Resolved capability order, source connections, parameters and exported origins
 agree across forms. No request or capability implementation is executed.
 
-| Question | Observed evidence | Still open |
+| Round-one question | Observed evidence | Limits and later disposition |
 |---|---|---|
 | Pair-list verbosity | Complete fixtures occupy 211 lines / 8,676 bytes for pairs, 148 / 6,089 for records, and 113 / 4,764 for builders. | These figures reflect this formatting and exclude adapter/catalogue/builder machinery. They measure neither readability nor runtime performance; no winner follows. |
 | Fixed fields versus entry collections | Fixed-record direct calls reject unknown/repeated named arguments; ordered collections retain repeated flow, step and binding identifiers for rejection. A builder that appends also retains duplicates. | Final construction surface, owned failure normalization and author-location diagnostics. An associative map or indexed builder may already have discarded a duplicate. Named unpacking of such a map cannot restore it; native parameter typing also coerces scalars from a weak caller. |
 | Repeated contract metadata and naming | Catalogue signatures remove repeated port/type annotations while preserving these structural results. Pair-source annotations that contradict the catalogue fail. | Contract ownership and versioning remain open in C5. The joint checkpoint settles signature authorship. Existing step and port names remain in every candidate; implicit handles, reduced naming and final semantic types are not evaluated. Resolving a known contract does not certify HASH160 semantics. |
-| Explicit emptiness | Pair fixtures spell 21 empty arrays; typed fixtures spell none. Constructors establish empty entry collections, but the common routine still rejects omitted required inputs/network bindings and extra parameters. | The historical joint checkpoint accepted this convenience for step inputs, step parameters and composition exports. Other collection fields remain open. It supplies no required parameter value, successful result or failure fallback. |
+| Explicit emptiness | Pair fixtures spell 21 empty arrays; typed fixtures spell none. Constructors establish empty entry collections, but the common routine still rejects omitted required inputs/network bindings and extra parameters. | The earlier checkpoint allowed omission for step inputs, step parameters and composition exports. The [selected form requires all six list fields](#collection-presence-in-the-selected-authoring-form). An empty list supplies no parameter value, successful result or failure fallback. |
 | Nested binding identity | Flat occurrence paths and contextual binding trees resolve equally. Siblings cannot borrow bindings; duplicates, missing and unused targets fail. Inserting a wrapper requires updating both forms; old contextual bindings also fail. | The joint checkpoint selects ordered PHP lists of local step identifiers. Source ownership remains open. Contextual grouping does not remove structural coupling, and paths are not globally unique bare step names. |
-| Validated immutability | Scalar snapshots detach caller aliases; changing exported arrays or reusing a builder does not change an admitted plan. Mutable leaves and ordinary direct/serialized construction bypasses are rejected. | Final record layout and complete admission coverage. A readonly-array negative control still changes through an external alias. No protection against hostile in-process reflection is claimed. |
+| Validated immutability | Scalar snapshots detach caller aliases; changing exported arrays or reusing a builder does not change an admitted plan. Mutable leaves and ordinary direct/serialized construction bypasses are rejected. | This round left private layout and complete admission coverage open. See the later [ownership decision](#assembled-plan-ownership-decision). A readonly-array negative control still changes through an external alias. No protection against hostile in-process reflection is claimed. |
 
 **Limits:** fixture catalogues/adapters are trusted; only the selected root's
 closure is expanded, not the entire catalogue or every advertised intent in
@@ -489,9 +489,9 @@ Reproduce from the repository root on either recorded PHP runtime:
 php docs/pips/PIP-0003/M05/probe-authoring.php
 ```
 
-**Round two — named references, both candidates retained.** The human pair
-prefers clearer declarative records and authorized comparison of associative
-records with typed named references; neither preference selects a final API.
+**Round two — historical comparison.** The pair retained associative records
+and named typed references to compare readability. C2 later selected
+[associative authoring](#c2-joint-checkpoint--associative-authoring).
 Replacing `new` with a static factory changes construction syntax, not the
 separation between authored data and the validated internal representation.
 
@@ -506,8 +506,8 @@ use named constructor arguments and closed reference variants. Neither source
 performs capability work. Both normalize into the same structural admission
 routine; they do not require different execution semantics.
 
-**PHP 8.3.36 and 8.4.27: all 73 baseline and 49 additional controls pass per
-runtime**, with equal reports apart from version. These counts include negative
+At `8fb4c22`, **73 baseline and 49 additional controls passed on each of PHP
+8.3.36 and 8.4.27**, with equal reports apart from version. These counts include negative
 controls demonstrating limitations, not 122 independent correctness proofs.
 
 | Property | Associative records | Named typed records |
@@ -555,8 +555,8 @@ across fragments, whether the values agree or conflict. Disjoint fragments
 succeed. Merging the same fragments first and yielding from that map instead
 produces the same valid reference as a clean map: the earlier assignment was
 lost in the merge. Separate unpacking only covers collisions still visible in
-the fragments supplied to the call. These six controls exercise construction;
-the scope of accepted source paths still requires joint agreement.
+the fragments supplied to the call. These six controls cover construction. The official input decision below fixes
+the admission boundary at the declaration delivered in memory.
 
 **Evidence.** In Podman on PHP 8.3.36 and 8.4.27, 122 earlier and 66 additional
 controls passed per runtime with matching reports apart from the PHP version.
@@ -862,7 +862,8 @@ values while indexing the declarations. Use that index to resolve connections
 and construct the plan from owned data. After admission, changes to the
 author’s data cannot alter the plan. This strategy dispenses with a temporary
 copy of the complete source. Admission may copy individual values or
-structures when needed to detach them. The final record layout remains open.
+structures when needed to detach them. The later [ownership decision](#assembled-plan-ownership-decision)
+records what must be bound together and leaves the outer PHP type open.
 
 **Binding entry spelling (joint decision).** Step inputs, step parameters and
 composition exports use a list of single-entry maps. In each entry the key
@@ -1331,11 +1332,11 @@ observable diagnostic and leaves the PHP implementation open.
 
 #### C2 probe consistency review
 
-The [catalogue sweep](probe-admission-sweep.php) exercises the whole-record
-entry on the selected catalogue with 231 independent mutations. It removes
-required fields, supplies null collections and unknown fields, removes each
-step target and replaces every bound input, parameter and export source with
-null. It checks the rejection reason and the location where required, including
+The 2026-12-09 [catalogue sweep](probe-admission-sweep.php) exercised 231
+independent mutations through the whole-record entry. That revision removed
+required fields, supplied null collections and unknown fields, removed each
+step target and replaced every bound input, parameter and export source with
+null. It checked the rejection reason and the location where required, including
 records outside the chosen root. Existing probes separately exercise cycles,
 scoped choices, immutable records, binding order and operation ownership.
 
@@ -1359,21 +1360,19 @@ field reason. The [isolated cost comparison](authoring-lab/choice-cost.php)
 reuses the same row-field checks. The network string remains a symbolic marker;
 binding a real network definition is a [downstream question](#c5-open-question--recovery-of-the-admitted-declaration).
 
-To repeat the sweep, run the following from M05 in each lab PHP container.
-The timing drivers also assert the expected behavior of their fixtures.
-Run them sequentially when comparing their measurements.
+From the M05 directory, reproduce the 37-script final review suite in each
+read-only, network-isolated PHP 8.3.36 and 8.4.27 lab container. The first
+loop runs 29 composition probes, the PHP boundary probe and seven cost drivers.
+The remaining commands exercise additional modes of those same scripts.
+Run timing comparisons sequentially. The drivers also assert fixture behavior.
 
 ```sh
 set -eu
 run() { php -d opcache.enable_cli=0 "$@"; }
-for probe in probe-*.php php-boundary-probe.php; do run "$probe"; done
+for probe in probe-*.php php-boundary-probe.php authoring-lab/*-cost.php; do run "$probe"; done
 run probe-binding-location.php --catalogue-position-cost
-run authoring-lab/catalogue-location-cost.php
 run authoring-lab/address-assembly-cost.php --budget-fitness
 run authoring-lab/choice-cost.php --identity
-run authoring-lab/catalogue-cost.php
-run authoring-lab/plan-comparison-cost.php
-run authoring-lab/output-construction-cost.php
 for mode in --exports --wide --projections --root-inputs --nodes; do
     run authoring-lab/output-construction-cost.php "$mode"
 done
@@ -1566,8 +1565,9 @@ difference about 0.23 µs and a final export difference 304–317 µs. Comparing
 contents answers equality, even when two equal values have different histories.
 In a separate six-node symbolic runner, full invocation measured 4.82/5.43 µs
 and invocation with an independent equality guard 7.07/7.29 µs, respectively.
-These symbolic measurements cover invocation and array comparison. Assembly
-time and peak heap under the intended workload still need measurement.
+These measurements cover symbolic invocation and array comparison. The later
+[six-route baseline](#address-route-set-assembly-baseline) covers laboratory assembly.
+C6 owns [sizing the production workload](#assembly-sizing-follow-up--c6).
 
 #### Public construction of admitted plans
 
@@ -1622,9 +1622,9 @@ this catches a local edit before the consumer can read the other producer's
 value. Selecting the wrong valid sibling at the outset is still a wiring error.
 The destination port already identifies its binding in the plan.
 
-This decision covers the resolved output reference. The experiment's adapter
-and class name illustrate one implementation. The private layout of other
-source kinds and nodes, and the production assembly cost, remain open.
+The adapter and class name illustrate the output-origin decision. Later C2
+decisions cover projections, root references and expanded nodes in the
+[ownership review case](#remaining-joint-work). Production assembly cost remains open.
 
 #### Output construction during resolution — experiment
 
@@ -2264,7 +2264,8 @@ The [independent follow-up](https://github.com/paycrypto-me/paycrypto-me-primiti
 approved `cf8d9adc8d11afdf3eb29ff309da5c99fd6a0779` with zero blocking or
 outstanding findings. The reviewer replayed F1–F5, verified the fixes for
 F1, F2, F4 and F5, and accepted the F3 replay at the eventual C5 and C6
-public boundaries. All 37 lab scripts passed on both PHP 8.3.36 and 8.4.27.
+public boundaries. All 37 lab scripts passed on both PHP 8.3.36 and 8.4.27,
+including 242 catalogue mutation controls and 44 choice-boundary controls.
 The reviewer also verified the documentation and release gates on that revision.
 
 **Remaining boundaries.** C2 leaves the outer PHP type and public API details
@@ -2743,7 +2744,7 @@ extended public keys rather than already-derived points. It exposes admission,
 path handling, CKDpub, full-node metadata and address construction. It is useful
 counter-proof input, not an approved diagram to implement unchanged. The
 following interpretations apply existing M02 O01–O06 decisions; they add no feature,
-provider qualification or new C1 approval gate. C2 remains next.
+provider qualification or new C1 approval gate. This cross-check preceded C2.
 
 | Expanded diagram element | Required interpretation or correction | Existing basis |
 |---|---|---|
@@ -3226,18 +3227,14 @@ php -d error_reporting=E_ALL -d display_errors=stderr \
   invalid first/final edge and changed provider conditions after provisioning.
   Tests must verify exactly one tuple and `[0, index]`, with no fallback.
 
+C1 established independent policy flows and compatible resource reuse. Issue #45
+records the [approved C2 authoring and ownership guarantees](#independent-review-and-follow-up).
 The [preliminary schema and execution proposal](#preliminary-schema-and-execution-proposal)
-makes concrete choices available for joint discussion. C1's architectural
-extension review is concluded with independent policy flows and reusable
-resources; C2 is now tracked separately under Issue #45. Concrete C2–C6
-choices remain unaccepted.
-No production schema validator or executor has been implemented or qualified by this
-document. M06 applies the assigned cases to
-the first complete branch; M07 extends them to all policies and receiving.
+identifies the remaining C3–C6 and public PHP choices. Production schema
+validation and execution still require implementation and qualification.
 
-The provider/runtime decision, these proposed signatures/data/failure choices,
-feasibility evidence and assigned acceptance obligations must converge before
-the M05 freeze. M06 then
-implements the first complete branch; M07 adds remaining policies and the
-receiving implementation. M08/M09 still own assembled verification and its
-independent challenge. No applicable CP is closed by this proposal alone.
+Before M05 freeze, reconcile provider/runtime selection, signatures, data and
+failure representations, feasibility evidence and assigned acceptance cases.
+M06 applies those cases to the first complete branch. M07 adds the remaining
+policies and receiving. M08/M09 own assembled verification and independent
+challenge. No applicable CP is closed by this proposal alone.

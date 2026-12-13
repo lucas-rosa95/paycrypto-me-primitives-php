@@ -1,18 +1,17 @@
 # M05 — Provider, runtime and concrete contract selection
 
-C1 foundation: [Issue #41](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/41)
-and [PR #44](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/44),
-merged at [`ee542e9`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/ee542e905b1b83f662356091bb2b4e59254186f5).
-Current C2 work: [Issue #45](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45),
-which links its separate work branch and PR. The approved PIP-0003/PIP00010
-boundaries and wider M05 obligations remain in the [Execution Plan](../EXECUTION-PLAN.md).
+C1 merged in [PR #44](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/44)
+at [`ee542e9`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/ee542e905b1b83f662356091bb2b4e59254186f5)
+after [Issue #41](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/41).
+[Issue #45](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45)
+tracks C2 on its own branch and [PR #46](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/46).
 
-Provider assessment dated 2026-10-22 and reconciled 2026-10-28: **executor assessment in progress; no joint selection or
-contract freeze**. This record owns the current candidate comparison and its
-reproducible evidence. The Plan owns execution status and the
-[M00–M04 resumption checkpoint](../EXECUTION-PLAN.md#m05-resumption-checkpoint).
-Earlier approved decisions and independently reviewed research retain their
-scopes. This is neither an independent review nor an M06 handoff.
+**Provider assessment** (2026-10-22, reconciled 2026-10-28). This document
+owns candidate comparison and reproduction. Joint selection, contract freeze
+and M06 handoff remain open. The [Execution Plan](../EXECUTION-PLAN.md) owns
+status within the approved PIP-0003/PIP00010 boundaries and the
+[M00–M04 baseline](../EXECUTION-PLAN.md#m05-resumption-checkpoint).
+Each approval or independent review applies to its recorded scope.
 
 ## Proposed direction and remaining decision
 
@@ -162,7 +161,7 @@ a Composer `config.platform.php` value alone does not establish that state.
 
 | Candidate minimum | Observed feasibility | Adoption and maintenance tradeoff |
 |---|---|---|
-| 8.2 | All three trial graphs pass 21 bounded commands each. | Could admit consumers still on 8.2, whose number is unknown. Its short remaining security window is a concrete cost; passing research does not justify expanding production support by itself. |
+| 8.2 | All 21 bounded commands passed across three trial graphs (seven per graph). | Could admit consumers still on 8.2, whose number is unknown. Its short remaining security window is a concrete cost; passing research does not justify expanding production support by itself. |
 | **8.3, proposed** | All three graphs pass; retains the configured floor and existing M03/M04 runtime. | Includes 8.3 consumers while providing a longer security window than 8.2. No required operation in this research needs a higher version. Actual migration impact remains unknown. |
 | 8.4 | All three graphs pass; cjpgdk emits deprecations. | A higher floor excludes 8.3 consumers without an evidenced capability benefit here, although it increases the minimum runtime's support horizon. Diagnostics remain an obligation even if a lower floor is selected. |
 | 8.5 | All three graphs pass; cjpgdk emits the same three diagnostic categories. | Useful additional verification target, with the longest support horizon. No established need to require it of all consumers. Root development tools and CI have not yet been qualified on 8.5. |

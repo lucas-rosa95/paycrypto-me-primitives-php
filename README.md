@@ -193,23 +193,15 @@ architecture document provides context and navigation; the Primitives canonical
 remains the authority for Primitives internals and its evolution.
 
 For the first public-address capability, start with the [PIP-0003 Execution
-Plan](./docs/pips/PIP-0003/EXECUTION-PLAN.md) for current status, the next review
-step and the ordered roadmap. The [approved proposal revision](https://github.com/paycrypto-me/paycrypto-me-primitives-php/blob/72c4fa1f0a2c9449a93071b55bf20f85b0008621/docs/pips/PIP-0003/PIP-0003.md)
-defines scope; [Issue #3](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/3)
-records approval and coordination. The plan links the M00/M01 research,
-contract draft and assessment evidence where needed.
+Plan](./docs/pips/PIP-0003/EXECUTION-PLAN.md) for milestone status, the next action and the ordered roadmap.
+The [approved proposal revision](https://github.com/paycrypto-me/paycrypto-me-primitives-php/blob/72c4fa1f0a2c9449a93071b55bf20f85b0008621/docs/pips/PIP-0003/PIP-0003.md)
+defines scope. [Issue #3](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/3)
+records approval and coordination. The Plan links the M00/M01 research and
+contract draft, subsequent assessments and the reviewed M05 composition record.
 
-For human and AI-agent work, preserve this repository-first context. Material work is additionally identified by the current PayCrypto.Me Improvement Proposal (PIP), when applicable:
-
-```text
-PUBLIC-ARCHITECTURE.md
-        +
-current Primitives canonical
-        +
-current PIP when the work is material
-```
-
-Load other canonicals and evidence only when the work crosses or may affect
+For human and agent work, read the Public Architecture and Primitives canonical
+together. For material work, also read the applicable PayCrypto.Me Improvement
+Proposal (PIP). Load other canonicals and evidence only when the work crosses or may affect
 their architectural boundaries.
 
 ---

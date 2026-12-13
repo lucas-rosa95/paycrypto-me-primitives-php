@@ -89,8 +89,10 @@ changes require owner authorization and are not performed by the workflow.
 
 ## First activation and verification
 
-Local implementation is not evidence that the mirror is operational. No live
-synchronization was performed during Stage A.
+Stage A used local checks only. [Issue #42](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/42)
+records the subsequent authorized activation, successful runs and independent
+ref comparison. For the existing mirror, use [monitoring and recovery](#monitoring-and-recovery).
+Use the following procedure for a first deployment.
 
 1. Obtain approval for GitHub publication **and the first GitLab synchronization**.
    Record ordinary work in a General Issue and link the implementation PR.
