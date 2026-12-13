@@ -5,9 +5,9 @@ Composer metadata or ship `vendor/` with this library.
 
 1. Review API compatibility, tests and architecture impact. When behavior or
    architectural decisions change, revise the canonical architecture using the
-   repository's canonical document governance instructions. The mechanical
-   documentation check only verifies the current canonical link and presence;
-   it cannot verify semantic consistency.
+   repository's canonical document governance instructions. The [release check](../scripts/check-release.sh) verifies the canonical
+   and its README link, current documentation paths and archive contents.
+   Review semantic consistency separately.
 2. Commit all release changes (including changelog/documentation where needed)
    and review the intended revision on `main`. The script requires a clean tree
    and prints the exact commit. It does not generate a meaningless version bump

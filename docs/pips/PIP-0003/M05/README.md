@@ -1,16 +1,17 @@
 # M05 — Provider, runtime and concrete contract selection
 
-Work: [Issue #41](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/41),
-under the approved PIP-0003 and PIP00010 boundaries in the
-[Execution Plan](../EXECUTION-PLAN.md). Execution PR:
-[PR #44](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/44).
+C1 merged in [PR #44](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/44)
+at [`ee542e9`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/ee542e905b1b83f662356091bb2b4e59254186f5)
+after [Issue #41](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/41).
+[Issue #45](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45)
+tracks C2 on its own branch and [PR #46](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/46).
 
-Status reconciled, 2026-10-28 (provider assessment dated 2026-10-22): **executor assessment in progress; no joint selection or
-contract freeze**. This record owns the current candidate comparison and its
-reproducible evidence. The Plan owns execution status and the
-[M00–M04 resumption checkpoint](../EXECUTION-PLAN.md#m05-resumption-checkpoint).
-Earlier approved decisions and independently reviewed research retain their
-scopes. This is neither an independent review nor an M06 handoff.
+**Provider assessment** (2026-10-22, reconciled 2026-10-28). This document
+owns candidate comparison and reproduction. Joint selection, contract freeze
+and M06 handoff remain open. The [Execution Plan](../EXECUTION-PLAN.md) owns
+status within the approved PIP-0003/PIP00010 boundaries and the
+[M00–M04 baseline](../EXECUTION-PLAN.md#m05-resumption-checkpoint).
+Each approval or independent review applies to its recorded scope.
 
 ## Proposed direction and remaining decision
 
@@ -39,12 +40,13 @@ be quantified. Keep alternatives available for qualification; install one
 chosen implementation per boundary in production, with explicit wiring and
 no runtime fallback or backend autodetection.
 
-The [consolidated contract record](PHP-CONTRACTS.md#reading-and-decision-status)
-owns architectural agreements, open C2–C6 choices, concrete PHP proposals,
-fitness evidence and visual explanations. **C1 is architecturally agreed; C2
-is next.** Independent policy flows may reuse compatible resources directly;
-there is no mandatory Bitcoin-wide execution root. Source syntax, semantic
-checking, remaining capability boundaries and execution mechanism remain open.
+The [independent C2 review and follow-up](PHP-CONTRACTS.md#independent-review-and-follow-up)
+record the final approval of `cf8d9ad` with zero outstanding findings. For
+composition, start with the [C2 review cases](PHP-CONTRACTS.md#remaining-joint-work).
+They trace an authored connection, contrast catalogue-wide and reached-only
+validation, locate a malformed declaration and check who owns the admitted plan.
+The [choice table](PHP-CONTRACTS.md#preliminary-choices-for-joint-discussion)
+identifies the decisions that still belong to C3–C6.
 
 The [fitness evidence](PHP-CONTRACTS.md#exploratory-reuse-fitness-challenges--outside-pip-0003-delivery)
 records direct-binding selection, independent complete policy roots, migration,
@@ -159,7 +161,7 @@ a Composer `config.platform.php` value alone does not establish that state.
 
 | Candidate minimum | Observed feasibility | Adoption and maintenance tradeoff |
 |---|---|---|
-| 8.2 | All three trial graphs pass 21 bounded commands each. | Could admit consumers still on 8.2, whose number is unknown. Its short remaining security window is a concrete cost; passing research does not justify expanding production support by itself. |
+| 8.2 | All 21 bounded commands passed across three trial graphs (seven per graph). | Could admit consumers still on 8.2, whose number is unknown. Its short remaining security window is a concrete cost; passing research does not justify expanding production support by itself. |
 | **8.3, proposed** | All three graphs pass; retains the configured floor and existing M03/M04 runtime. | Includes 8.3 consumers while providing a longer security window than 8.2. No required operation in this research needs a higher version. Actual migration impact remains unknown. |
 | 8.4 | All three graphs pass; cjpgdk emits deprecations. | A higher floor excludes 8.3 consumers without an evidenced capability benefit here, although it increases the minimum runtime's support horizon. Diagnostics remain an obligation even if a lower floor is selected. |
 | 8.5 | All three graphs pass; cjpgdk emits the same three diagnostic categories. | Useful additional verification target, with the longest support horizon. No established need to require it of all consumers. Root development tools and CI have not yet been qualified on 8.5. |
@@ -245,7 +247,7 @@ review them and assign their affected acceptance cases before the M06 handoff:
 | Public request/result | Freeze concrete signatures and immutable representations for serialized key, nonempty integer path, validated network and explicit policy; return address plus exact network/policy/path context. Keep generic derivation distinct from receiving account/index. |
 | Integer ingress | Reject booleans, numeric strings and integral floats **before coercion**. PHP parameter types plus callee `strict_types` do not suffice when the caller is weakly typed. Use explicit original-value validation at the admission boundary; later callers consume admitted semantic values. Test both caller modes. |
 | Definitions | Choose a concrete immutable schema and construction boundary that cannot bypass validation, rejects unknown/duplicate data and preserves order-independent equivalence. Test-only Signet data variation must not become public network support. `testnet` describes encoding parameters and does not authenticate testnet3/testnet4/Signet chain identity. |
-| Composition and execution | C1 architectural direction is consolidated, including independent complete policy flows and compatible resource reuse without a mandatory Bitcoin root. C2 is next: settle authoring/immutable representation and scoped nested target identity. Review the remaining C2–C6 choices: pair-list source, role/lineage validation, other component boundaries, operation prelude/body boundary, terminal parameter exposure, explicit provider assembly and executor mechanism. Resolve representation feasibility and unexpected owned-code failure handling before M05 freeze; no production validator or executor has been qualified. |
+| Composition and execution | Use the [C2 handoff](PHP-CONTRACTS.md#remaining-joint-work) for agreed authoring and admitted-state ownership. Before freeze, resolve the concrete PHP boundaries, role and lineage checks, remaining capability splits, prelude/body packaging, terminal parameters, provider assembly, execution and unexpected owned-code failures. |
 | Receiving source | Freeze duplicate-safe provisioning, validation timing and missing/malformed/incompatible mapping failures. Select exactly by network/policy/account; provisioning binds ancestry, which serialized metadata cannot prove. Invoke generic `[0, index]` without advancement or fallback; return logical account/branch/index. |
 | Lower capabilities | Name only boundaries with real protocol responsibility and replacement evidence. Preserve zero-tweak identity, distinguish confirmed infinity from provider malfunction, and define the meaning of every nullable/boolean/outcome return. No vendor objects or generic buffer/crypto framework in public contracts. |
 | Failures and precedence | Choose owned exception classes/categories, safe messages and previous-chain rules; preserve corrected M02 validation stages and exact-index failure without partial success. Verify absent facilities, wrong provider types/widths and thrown faults through the eventual public operation. Do not expose raw vendor messages or exception chains. |

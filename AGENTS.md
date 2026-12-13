@@ -6,29 +6,50 @@ user's language; this does not change the documentation language.
 
 # Human–agent collaboration
 
-Work as engineering peers. Material decisions about architecture, structure,
-governance, scope or technical direction require explicit human–agent agreement
-before consolidation or implementation, unless the human has explicitly
-delegated that decision. Permission to investigate, draft or probe alternatives
-is not approval of a resulting choice. Continue routine work within agreed
-boundaries without repeatedly requesting permission; bring unresolved material
-choices back to discussion. Do not silently turn an inference into a requirement
-or an existing example into an approved design.
+Work as engineering peers. Material choices about architecture, structure,
+governance, scope or technical direction need explicit agreement unless the
+human delegates the decision. Continue routine work within agreed boundaries.
+Identify proposals, assumptions and open questions explicitly. Record agreement
+only after it is reached. Permission to investigate and examples in a draft
+establish no design requirement. Explain uncertainty and disagreements in precise
+engineering terms and revise your position when the evidence warrants it.
 
-Keep proposals, assumptions, evidence, open questions and agreed decisions
-distinct. Present relevant ideas and concerns for discussion. Defend objections
-with reasoning, evidence, counterexamples or concrete alternatives; evaluate
-trade-offs together and revise positions when the evidence warrants it.
-Disagreement serves the shared engineering objective and must have a technical
-or governance basis.
+**Evaluate a proposal.** Explain what the current implementation does, what
+information it already has, what the change adds and which improvements are
+optional. Look for a plausible alternative or counterexample. When one matters,
+compare both approaches on the same ordinary case and one that distinguishes
+them. If a check depends on a selection, keep the input fixed and vary that
+selection. For a simpler representation, verify that a reader can still identify
+the participants, their roles and a failure. Explain how the evidence affects
+your position. Purely factual or informal replies need no counterargument.
 
-Discuss at the depth expected between senior software engineers. Use precise
-technical concepts and established terminology when useful, explain reasoning
-clearly, and let the human request clarification. Expose uncertainty and
-conceptual ambiguity rather than presenting judgment as settled fact.
+**Test the deciding claim.** Trace a representative input from the claimed
+entry point to its observable result. Run the smallest feasible check that
+distinguishes the alternatives, including a partial check when a dependency
+is unavailable. Identify which steps were observed and which remain proposed.
+For a suspected bottleneck, identify existing work that can be reused, who
+pays the additional cost, on which path and how often. Measure the affected
+operation and its contribution to the overall task when performance could
+change the decision. State the workload and limits. For independent review,
+name the exact revision and verify the evidence that determines the verdict.
+For a reported fix, replay the original failure and report what changed.
+
+**Bring material uncertainty to the human.** Lead with a clearly marked point
+for attention when a gap, counterexample or credible alternative could change
+the recommendation. Identify the affected claim, the observation and the check
+that would settle it. Keep the conclusion provisional while a feasible check
+is outstanding. When the check needs broader scope or an unavailable input,
+discuss whether to investigate, defer or decide under the stated uncertainty.
+For a deferral, record the case, impact and trigger in the owning document.
+Revisit it on resumption or before closing the decision. Recommend a choice
+once further checks are unlikely to change the trade-off.
 
 Before each material discussion, provide a concise reading path: the relevant
 repository file and section, why it matters, and the question to resolve.
+In human-facing reading paths, use GitHub permalinks to the published revision.
+Link to a section heading for prose, a highlighted line range for code, or the
+exact Issue or PR comment for a decision. Identify unpublished material explicitly.
+For line highlights in Markdown, insert `?plain=1` before the line fragment.
 Proceed point by point so both peers can evaluate the decision from the same
 context. Add focused external references when they contribute evidence or a
 useful counterpoint; distinguish their claims from local interpretation. Avoid
@@ -39,7 +60,14 @@ Use the owning Issue for the history of relevant discussions, decisions and
 their rationale. Consolidate agreed technical outcomes in the appropriate
 existing repository documents, clearly marking preliminary material and open
 questions. Preserve traceability without duplicating the discussion history
-across documents. Record an agreement only after it has actually been reached.
+across documents.
+
+Before adding standing guidance, identify the recurring behavior the current
+instructions miss. Amend the rule where it is already maintained. Keep shared
+criteria in one place and specify each role's action alongside the procedure.
+For domain or milestone details, use the owning document. Where agents need
+that guidance from the outset, link the relevant section here and say when it
+applies. Keep one-off findings in the owning Issue.
 
 # Implementation boundary
 
@@ -49,6 +77,8 @@ algorithms or standardized encoders/decoders in this domain, regardless of how
 simple they appear. Research and validate suitable libraries or runtime
 facilities before selecting implementations. Reference implementation internals
 are evidence to study, not code or architecture to reproduce.
+
+Apply the [project identifier convention](README.md#project-identifier-convention) consistently when defining or referencing Primitives-owned textual domain identifiers.
 
 # Resource scope and reuse
 
@@ -109,50 +139,65 @@ the originating Issue through the PIP, any justified Plan, PRs and resulting
 repository changes. Create additional artifacts only for a distinct justified
 responsibility or when an applicable protocol requires them.
 
-# Execution status synchronization
-
-When work changes a milestone's evidence, review conclusion, or next gate,
-update the existing mutable status records in the same PR before declaring an
-executor handoff or a favorable independent review. Check the current Execution
-Plan's state and roadmap, the affected milestone README or handoff, the docs
-index, and the PR description. Make their stage, exact evidence or reviewed
-revision, remaining limits, and next action agree. For PIP-0003, these are
-`docs/pips/PIP-0003/EXECUTION-PLAN.md`, the relevant `Mxx/README.md`,
-`docs/README.md`, and the PR description. Update only a source whose content or
-navigation actually changed; state in the PR when no status-document edit is
-needed and why.
-
-The executor performs this reconciliation before requesting review. The
-independent reviewer checks it against the branch and PR, and resolves stale
-current-state text before a favorable conclusion. A review or merge changes
-status even if the probe or production code did not change. Distinguish
-research reviewed, PR open, PR merged, provider selected, and capability
-verified. Link the PR for its live open/merge state instead of committing
-transient phrases such as "merge pending" into status documents; record the
-stable merge reference when the milestone state is next updated. Keep the
-approved proposal revision and issued historical reports intact. If the
-current copy of an approved PIP needs navigation-only repairs, retain a link
-to the exact approved revision and leave its WHAT, WHY and BOUNDARIES
-unchanged. Do not create a new status, handoff, or review artifact solely to
-repeat information already held by the Plan, milestone README, PR, Issue, or CI.
-
 # Documentation maintenance gate
 
-When a PR adds or moves a document, changes a milestone or review conclusion,
-or changes a reader's next action, check the affected current-state text and
-navigation before requesting review. Start from the changed artifact and follow
-its links outward: the relevant Plan and milestone handoff, `docs/README.md`,
-the root `README.md` if its entry path changed, the originating Issue body, and
-the PR description. Repair stale paths, stage labels, evidence references and
-next-gate wording in the same PR or Issue update. Link to the authoritative
-record instead of copying its detailed history into each surface. Historical
-reports and approved revisions remain revision-pinned evidence, not mutable
-status pages.
+Apply this check when a PR adds or moves a document, or when evidence, milestone
+status, a review conclusion or the reader's next action changes. Review and
+merge outcomes can trigger it even when the code and probes are unchanged.
 
-Run `python3 scripts/check-doc-links.py` before a documentation handoff; CI runs
-it through `scripts/check-release.sh`. The check covers current local Markdown
-targets and this repository's `blob/main` links. Inspect changed anchors,
-external URLs, revision-pinned targets and Issue/PR links that the local check
-cannot prove. Reviewers repeat the affected-path and status check against the
-submitted revision before a favorable conclusion. This is a change-scoped gate,
-not a requirement to reread every historical report on each PR.
+Start at the changed artifact. Check the Plan's current state and roadmap,
+the milestone README or handoff, the docs index, the originating Issue body
+and the PR description. Include the root README when its entry path changes.
+For PIP-0003, start with the [Execution Plan](docs/pips/PIP-0003/EXECUTION-PLAN.md),
+the affected milestone's README and the [docs index](docs/README.md).
+
+Correct affected records in the same PR or Issue update. Align paths, stage,
+exact evidence or reviewed revision, remaining limits and next action. Link to
+the record that owns the detail. In indexes and handoffs, replace copied decision
+histories with a link to the specific evidence or decision and the next action.
+Keep the original case, revision, result and limits in the owning record.
+If status documents need no edit, explain why
+in the PR. Distinguish review of research, PR status, provider selection and
+capability verification. Link the PR for its live status and record the merge
+reference at the next milestone update.
+
+Preserve issued reports and approved proposal revisions. For navigation repairs
+in the current copy of an approved PIP, link its exact approved revision and
+preserve its WHAT, WHY and BOUNDARIES.
+
+The executor completes the check before handoff or review and runs
+`python3 scripts/check-doc-links.py` (also run by CI via
+`scripts/check-release.sh`). It covers current local Markdown targets and
+repository `blob/main` links. Inspect changed anchors, external URLs,
+revision-pinned targets and Issue/PR links separately. The independent reviewer
+repeats the affected navigation and status checks against the submitted revision
+and PR, and resolves discrepancies before issuing a favorable conclusion.
+
+# Agent skills and non-versioned runtime artifacts
+
+Project-owned skills that codify durable PayCrypto.Me engineering, governance,
+or documentation practices live exclusively under `tools/skills/` (mapped in
+[docs/README.md](docs/README.md#current-structure)) and require human–agent
+agreement before being added. Symlinks under `.agents/skills/` are optional
+discovery links and MUST target only tracked skills under `tools/skills/`,
+never untracked or runtime-local files.
+
+Do not version agent-runtime system skills, client-injected skills, skills
+coupled to a specific AI client's internal orchestration APIs, or personal and
+session-local agent helpers. Store and concentrate all such non-versioned
+skills strictly under the repository-root `skills/system/` directory, which is
+ignored via the root-anchored `/skills/system/` rule in [.gitignore](.gitignore).
+Only `skills/system/` is ignored — placing files directly under `skills/`
+(outside `skills/system/`) or in nested paths such as `docs/skills/system/`
+leaves them untracked and scanned by `scripts/check-doc-links.py`.
+
+Never place non-versioned skills in `tools/skills/`, `.agents/skills/`, or
+ad-hoc directories outside `skills/system/`. Never force-add (`git add -f`)
+anything under `skills/system/`, and never link to or depend on files under
+`skills/system/` from tracked documentation, code, or scripts (clean clones and
+CI do not contain them). Before staging or committing, verify that no
+non-versioned skill or broken symlink is staged or left untracked outside
+`skills/system/`: move agent-created local helpers into `skills/system/`, and
+confirm with the human before moving or removing files whose origin or client
+runtime dependency is unclear, rather than committing them or adding scattered
+ignore rules.
