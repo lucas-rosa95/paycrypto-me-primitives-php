@@ -96,4 +96,28 @@ foreach (['set', 'network', 'root'] as $field) {
     rejects("row-numeric-$field", 'non-text-field', static fn () =>
         choiceRowPlan($selected, array_replace($rows['first'], [$field => 42])));
 }
+// Compile the call in weak mode, as in probe-step-identifier.php.
+$weakRow = eval(<<<'PHP'
+    declare(strict_types=0);
+    namespace M05C2Lab;
+    return static fn (array $source, array $row) => choiceRowPlan($source, $row);
+    PHP);
+$textObject = new class implements \Stringable {
+    public function __toString(): string { return 'hash160'; }
+};
+$hashRow = ['root' => 'hash160', 'network' => 'mainnet', 'set' => 'review', 'targets' => []];
+check('weak-row-valid', static fn () => $weakRow($selected, $hashRow) === $plans[0]);
+foreach (['root' => $textObject, 'set' => $textObject, 'network' => true] as $key => $raw) {
+    rejects("weak-row-original-$key", 'non-text-field', static fn () =>
+        $weakRow($selected, array_replace($hashRow, [$key => $raw])));
+}
+$targetsByName = ['first' => ['at' => ['encode'], 'composition' => 'p2pkh-address']];
+rejects('internal-resolver-requires-target-list', 'target-list-required', static fn () =>
+    integratedPlan($selected, 'public-address', $targetsByName, 'mainnet', 'review', selectedFlow(...)));
+foreach ([[[], 'empty-occurrence-path'], [['k' => 'encode'], 'occurrence-path-list-required']] as [$path, $reason]) {
+    $choice = [['at' => $path, 'composition' => 'p2pkh-address']];
+    rejects("selected-$reason", $reason, static fn () => choiceRowPlan($selected, [
+        'root' => 'public-address', 'set' => 'review', 'network' => 'mainnet', 'targets' => $choice,
+    ]));
+}
 printf("PHP %s: %d choice-boundary controls passed.\n", PHP_VERSION, count($checks) - $before);

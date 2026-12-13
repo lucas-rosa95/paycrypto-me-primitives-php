@@ -7,7 +7,7 @@ Current C2 work: [Issue #45](https://github.com/paycrypto-me/paycrypto-me-primit
 which links its separate work branch and PR. The approved PIP-0003/PIP00010
 boundaries and wider M05 obligations remain in the [Execution Plan](../EXECUTION-PLAN.md).
 
-Status reconciled, 2026-10-28 (provider assessment dated 2026-10-22): **executor assessment in progress; no joint selection or
+Provider assessment dated 2026-10-22 and reconciled 2026-10-28: **executor assessment in progress; no joint selection or
 contract freeze**. This record owns the current candidate comparison and its
 reproducible evidence. The Plan owns execution status and the
 [M00–M04 resumption checkpoint](../EXECUTION-PLAN.md#m05-resumption-checkpoint).
@@ -41,7 +41,9 @@ be quantified. Keep alternatives available for qualification; install one
 chosen implementation per boundary in production, with explicit wiring and
 no runtime fallback or backend autodetection.
 
-For composition, start with the [C2 review cases](PHP-CONTRACTS.md#remaining-joint-work).
+The [independent C2 review and follow-up](PHP-CONTRACTS.md#independent-review-and-follow-up)
+record the approval of `ea73d28` and the five non-blocking findings. For
+composition, start with the [C2 review cases](PHP-CONTRACTS.md#remaining-joint-work).
 They trace an authored connection, contrast catalogue-wide and reached-only
 validation, locate a malformed declaration and check who owns the admitted plan.
 The [choice table](PHP-CONTRACTS.md#preliminary-choices-for-joint-discussion)

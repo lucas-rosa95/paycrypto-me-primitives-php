@@ -112,7 +112,8 @@ foreach ($readers as $mode => $reader) {
             }
             $expected = $mode === 'baseline' ? 'binding-list-required' :
                 "Expected a binding list in composition '$owner'" .
-                ($step === null ? '' : ", step '$step'") . ", field '$field'.";
+                ($step === null ? '' : ", step '$step'") . ", field '$field'" .
+                ($mode === 'selected' ? ' (catalogue entry ' . ($i + 1) . ')' : '') . '.';
             check("$mode-$owner-$field-" . get_debug_type($malformed), static function () use ($draft, $reader, $pairTargets, $expected) {
                 try {
                     integratedPlan($draft, 'pair', $pairTargets, 'synthetic', 'siblings', $reader);

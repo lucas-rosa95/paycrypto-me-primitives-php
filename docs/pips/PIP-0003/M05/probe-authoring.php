@@ -40,6 +40,11 @@ function identifier(mixed $value): string
     throw new Rejected('invalid-identifier', "Invalid identifier character: $detail");
 }
 
+function catalogueEntrySuffix(?int $index): string
+{
+    return $index === null ? '' : ' (catalogue entry ' . ($index + 1) . ')';
+}
+
 function mapFields(
     mixed $value, array $required, array $optional = [],
     ?string $flow = null, ?int $entryIndex = null, ?int $catalogueIndex = null,
@@ -61,9 +66,7 @@ function mapFields(
                     ? " in composition entry $ordinal"
                     : " in composition '$flow', step $ordinal";
             }
-            if ($catalogueIndex !== null) {
-                $location .= ' (catalogue entry ' . ($catalogueIndex + 1) . ')';
-            }
+            $location .= catalogueEntrySuffix($catalogueIndex);
             throw new Rejected('missing-map-field', "Missing field: $key$location");
         }
     }
@@ -447,7 +450,8 @@ function resolveSource(array $ref, array $inputs, array $parameters, array &$ear
 
 function pathKey(mixed $path): string
 {
-    demand(is_array($path) && $path !== [] && array_is_list($path), 'empty-occurrence-path');
+    demand(is_array($path) && array_is_list($path), 'occurrence-path-list-required');
+    demand($path !== [], 'empty-occurrence-path');
     foreach ($path as $part) {
         identifier($part);
     }
@@ -578,6 +582,7 @@ function resolvePlan(
     identifier($root);
     demand(isset($flows[$root]) && isset($catalogue[$flows[$root]['contract']]), 'unknown-root');
     $contract = $catalogue[$flows[$root]['contract']];
+    demand(array_is_list($targets), 'target-list-required');
     $bindings = [];
     foreach ($targets as $entry) {
         $entry = mapFields($entry, ['at', 'composition']);

@@ -64,4 +64,32 @@ foreach ($selected as $i => $flow) {
     rejects("flow-$i-null-outputs", 'binding-list-required', static fn () => $admit($draft),
         "composition '{$flow['id']}', field 'outputs'");
 }
+// Vary only the malformed projection. Even selecting the unrelated pair reads its fields.
+foreach ([
+    [['from' => ['input' => 'bytes']], 'missing-map-field', 'Missing field: field'],
+    [['from' => ['input' => 'bytes'], 'field' => 'publicKey', 'typo' => 'x'], 'unknown-map-field', 'Unknown field: typo'],
+    [['frmo' => ['input' => 'bytes'], 'field' => 'publicKey'], 'unknown-map-field', 'Unknown field: frmo'],
+] as [$projection, $reason, $message]) {
+    $draft = $selected;
+    $draft[1]['steps'][3]['inputs'][0]['bytes'] = $projection;
+    rejects("projection-$message", $reason, static fn () => $admit($draft), $message);
+}
+
+$twins = $selected;
+array_splice($twins, 1, 0, [$selected[0]]);
+foreach ([0, 1] as $i) {
+    $location = ' (catalogue entry ' . ($i + 1) . ')';
+    foreach (['inputs', 'parameters', 'outputs'] as $field) {
+        $draft = $twins;
+        if ($field === 'outputs') {
+            $draft[$i]['outputs'] = null;
+        } else {
+            $draft[$i]['steps'][0][$field] = null;
+        }
+        rejects("twins-$i-null-$field", 'binding-list-required', static fn () => $admit($draft), "field '$field'$location");
+    }
+    $draft = $twins;
+    $draft[$i]['steps'][1]['id'] = 'sha';
+    rejects("twins-$i-sibling", 'duplicate-step', static fn () => $admit($draft), "step 2$location");
+}
 printf("PHP %s: %d catalogue mutation controls passed.\n", PHP_VERSION, count($checks) - $before);

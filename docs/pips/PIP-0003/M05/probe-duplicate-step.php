@@ -57,7 +57,7 @@ foreach ([[1, 2], [1, 256], [255, 256], [0, 0]] as [$first, $current]) {
     if ($current > 0) {
         $draft[0]['steps'][$current - 1]['id'] = 's' . $first;
         rejects("selected-$first-$current", 'duplicate-step', static fn () => $admitHash($draft),
-            "Duplicate step id 's$first' in composition 'hash160', step $current.");
+            "Duplicate step id 's$first' in composition 'hash160', step $current (catalogue entry 1).");
     }
     foreach (['current', 'scan', 'store'] as $mode) {
         $seen = $current === 0 ? 256 : $current - 1;

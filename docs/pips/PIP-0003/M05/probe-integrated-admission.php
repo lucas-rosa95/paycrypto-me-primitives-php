@@ -93,9 +93,11 @@ function selectedSource(mixed $source): array
     return projectionOrigin($source);
 }
 
-function selectedLinks(mixed $entries, ?string $flow = null, ?string $field = null, ?string $step = null): array
-{
-    return keyedLinks($entries, selectedSource(...), $flow, $field, $step);
+function selectedLinks(
+    mixed $entries, ?string $flow = null, ?string $field = null, ?string $step = null,
+    ?int $catalogueIndex = null,
+): array {
+    return keyedLinks($entries, selectedSource(...), $flow, $field, $step, $catalogueIndex);
 }
 
 function selectedFlow(mixed $entry, ?int $entryIndex = null): array
@@ -172,7 +174,7 @@ $draft[0]['steps'][1]['id'] = 'sha';
 foreach ([['hash160', [], 'mainnet'], ['pair', $pairTargets, 'synthetic']] as [$root, $choices, $network]) {
     rejects("duplicate-sibling-step-$root", 'duplicate-step', static fn () =>
         admitSelected($draft, $root, ['targets' => $choices], $network, 'siblings'),
-        "Duplicate step id 'sha' in composition 'hash160', step 2.");
+        "Duplicate step id 'sha' in composition 'hash160', step 2 (catalogue entry 1).");
 }
 
 // Shape errors in HASH160 fail even when admission selects an unrelated root.

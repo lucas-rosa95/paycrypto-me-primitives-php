@@ -58,7 +58,8 @@ function associativeFlow(mixed $entry, callable $readStep, callable $readLinks, 
         $local = $parsed['id'];
         if (isset($seen[$local])) {
             $ordinal = $index + 1;
-            throw new Rejected('duplicate-step', "Duplicate step id '$local' in composition '$id', step $ordinal.");
+            $location = catalogueEntrySuffix($entryIndex);
+            throw new Rejected('duplicate-step', "Duplicate step id '$local' in composition '$id', step $ordinal$location.");
         }
         $seen[$local] = true;
         $steps[] = $parsed;
@@ -67,7 +68,7 @@ function associativeFlow(mixed $entry, callable $readStep, callable $readLinks, 
         'id' => $id, 'contract' => $contract,
         'inputs' => $catalogue[$contract]['inputs'], 'parameters' => $catalogue[$contract]['parameters'],
         'steps' => $steps,
-        'outputs' => $readLinks($flow['outputs'], $id, 'outputs'),
+        'outputs' => $readLinks($flow['outputs'], $id, 'outputs', null, $entryIndex),
     ];
 }
 

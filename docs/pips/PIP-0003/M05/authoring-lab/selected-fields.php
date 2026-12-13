@@ -19,8 +19,8 @@ function keyedTargetStep(
     $id = identifier($step['id']);
     return [
         'id' => $id, 'kind' => $kind, 'target' => identifier($step[$kind]),
-        'inputs' => $readLinks($step['inputs'], $flow, 'inputs', $id),
-        'parameters' => $readLinks($step['parameters'], $flow, 'parameters', $id),
+        'inputs' => $readLinks($step['inputs'], $flow, 'inputs', $id, $catalogueIndex),
+        'parameters' => $readLinks($step['parameters'], $flow, 'parameters', $id, $catalogueIndex),
     ];
 }
 
@@ -40,21 +40,24 @@ function outputSource(array $ref): array
     return ['output', identifier($fields['step']), $port];
 }
 
-function checkBindingList(mixed $entries, ?string $flow, ?string $field, ?string $step): void
-{
+function checkBindingList(
+    mixed $entries, ?string $flow, ?string $field, ?string $step, ?int $catalogueIndex = null,
+): void {
     if (!is_array($entries) || !array_is_list($entries)) {
         if ($flow === null) {
             throw new Rejected('binding-list-required');
         }
         $owner = $step === null ? "composition '$flow'" : "composition '$flow', step '$step'";
-        throw new Rejected('binding-list-required', "Expected a binding list in $owner, field '$field'.");
+        $location = catalogueEntrySuffix($catalogueIndex);
+        throw new Rejected('binding-list-required', "Expected a binding list in $owner, field '$field'$location.");
     }
 }
 
 function keyedLinks(
-    mixed $entries, callable $readSource, ?string $flow = null, ?string $field = null, ?string $step = null
+    mixed $entries, callable $readSource, ?string $flow = null, ?string $field = null, ?string $step = null,
+    ?int $catalogueIndex = null,
 ): array {
-    checkBindingList($entries, $flow, $field, $step);
+    checkBindingList($entries, $flow, $field, $step, $catalogueIndex);
     return array_map(static function ($entry) use ($readSource): array {
         demand(is_array($entry) && count($entry) === 1, 'one-port-required');
         $port = identifier(array_key_first($entry));
@@ -72,7 +75,8 @@ function projectionOrigin(array $ref): array
 
 function groupedProjection(array $ref): array
 {
-    $field = identifier($ref['field'] ?? null);
-    demand(count($ref) === 2 && is_array($ref['from'] ?? null), 'projection-shape');
+    mapFields($ref, ['from', 'field']);
+    $field = identifier($ref['field']);
+    demand(is_array($ref['from']), 'projection-shape');
     return ['field', projectionOrigin($ref['from']), $field];
 }

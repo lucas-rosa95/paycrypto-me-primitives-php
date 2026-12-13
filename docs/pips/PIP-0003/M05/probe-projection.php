@@ -46,7 +46,7 @@ foreach ($variants as $name => $adapt) {
         $adapt($wrap(['step' => 'derive'], 'publicKey')));
     $invalid = $wrap(['parameter' => 'network'], 'segwitHrp');
     unset($invalid['field']);
-    rejects("$name-missing-field", 'non-text-field', static fn () => $adapt($invalid));
+    rejects("$name-missing-field", $name === 'grouped' ? 'missing-map-field' : 'non-text-field', static fn () => $adapt($invalid));
     rejects("$name-unknown-field", 'unknown-field-projection', static fn () =>
         source($adapt($wrap(['parameter' => 'network'], 'unknown')), $inputs, $parameters, $earlier));
 }
