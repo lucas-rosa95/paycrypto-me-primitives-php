@@ -17,6 +17,13 @@ docs/
 ├── canonicals/
 │   └── primitives/
 │       └── paycrypto-primitives-canonical-architecture-reference-v1.8.md
+├── evaluations/
+│   └── ai-workflows/
+│       ├── README.md                # AI-workflow evaluation index and final verdicts
+│       ├── EXECUTION-PLAN.md        # 6-phase evaluation playbook and human gates
+│       ├── issue-6-external-gate-spec.md
+│       ├── evo-feasibility-study.md
+│       └── issue-49-open-code-review.md
 ├── specifications/
 │   └── paycrypto-pip-specification-v1.0.md
 ├── protocols/
@@ -60,6 +67,7 @@ This map points to the owning records; it does not repeat their decision history
 | Composition decisions and PHP proposals | [M05 decision status](pips/PIP-0003/M05/PHP-CONTRACTS.md#reading-and-decision-status) and [C2 review cases](pips/PIP-0003/M05/PHP-CONTRACTS.md#remaining-joint-work) | C1 merged. C2 agreed on associative authoring, admission and ownership of the resolved plan. Independent final review is pending. |
 | Provider/runtime comparison and reproduction | [M05 assessment](pips/PIP-0003/M05/README.md) | Three pinned graphs, 84 bounded graph commands and four language controls; provider/runtime selection and consumer constraints remain open. |
 | Visual explanations and fitness limits | [M05 visual index](pips/PIP-0003/M05/PHP-CONTRACTS.md#visual-counter-proofs-for-joint-review) and [fitness evidence](pips/PIP-0003/M05/PHP-CONTRACTS.md#exploratory-reuse-fitness-challenges--outside-pip-0003-delivery) | Lifecycle, admission, policy flows and compatible reuse. Symbolic probes do not establish complete future Taproot/CashAddr support. |
+| AI-assisted engineering workflow evaluations | [AI-workflow evaluation index](evaluations/ai-workflows/README.md), [OpenCodeReview report](evaluations/ai-workflows/issue-49-open-code-review.md), and [`evo` feasibility study](evaluations/ai-workflows/evo-feasibility-study.md) | Complete engineering workflow evaluations ([Issue #49](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/49) OpenCodeReview `v1.14.11`: **reject** CI & Delegation, optional local Native supplement only; `evo-hq/evo v0.8.0`: **reject** for stateful engineering workflows). Non-canonical and pre-adoption; not a governed PIP. |
 
 [Issue #3](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/3)
 coordinates the capability. C1 [Issue #41](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/41)
