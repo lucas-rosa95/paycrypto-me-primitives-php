@@ -42,7 +42,7 @@ chosen implementation per boundary in production, with explicit wiring and
 no runtime fallback or backend autodetection.
 
 The [independent C2 review and follow-up](PHP-CONTRACTS.md#independent-review-and-follow-up)
-record the approval of `ea73d28` and the five non-blocking findings. For
+record the final approval of `cf8d9ad` with zero outstanding findings. For
 composition, start with the [C2 review cases](PHP-CONTRACTS.md#remaining-joint-work).
 They trace an authored connection, contrast catalogue-wide and reached-only
 validation, locate a malformed declaration and check who owns the admitted plan.

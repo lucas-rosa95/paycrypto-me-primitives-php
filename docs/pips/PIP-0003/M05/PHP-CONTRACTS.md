@@ -3,7 +3,7 @@
 C1 merged in [PR #44](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/44)
 at [`ee542e9`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/ee542e905b1b83f662356091bb2b4e59254186f5)
 after agreement in [Issue #41](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/41).
-**Independent C2 review approved revision `ea73d28` with five non-blocking findings.** Start with
+**Final independent C2 review approved `cf8d9ad` with zero outstanding findings.** Start with
 the [four review cases and remaining boundaries](#remaining-joint-work). Follow
 [Issue #45](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45)
 for findings and [PR #46](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/46)
@@ -280,7 +280,7 @@ Concrete PHP signatures and provider selection still require joint review.
 | Choice | Status and proposed direction | Decision still required |
 |---|---|---|
 | C1 — Execution model | **Agreed.** Independent data-declared flows, compatible resources, direct local binding, ordered semantic connections, setup cycle rejection, complete outcomes, failure abort and audit support. | None exclusively in C1. Future contradictions must reopen the affected decision with evidence. |
-| C2 — Authoring and representation | **Agreements independently reviewed at `ea73d28`.** Referenced contracts define signatures. Authors explicitly connect source and destination ports. Authors specify each nested binding target as an ordered PHP list of local step identifiers from the selected root. The [selected associative form](#c2-joint-checkpoint--associative-authoring) receives the declaration in memory and rejects visible duplicate unique fields. | Review the [recorded guarantees and their evidence](#remaining-joint-work). The outer PHP type and concrete public API remain open. |
+| C2 — Authoring and representation | **Agreements independently approved at `cf8d9ad`.** Referenced contracts define signatures. Authors explicitly connect source and destination ports. Authors specify each nested binding target as an ordered PHP list of local step identifiers from the selected root. The [selected associative form](#c2-joint-checkpoint--associative-authoring) receives the declaration in memory and rejects visible duplicate unique fields. | Review the [recorded guarantees and their evidence](#remaining-joint-work). The outer PHP type and concrete public API remain open. |
 | C3 — Semantic compatibility | Required semantic contracts, lineage and parameter roles are agreed; a bounded owned catalogue/checker is proposed. | If zero-step declarations are admitted, check export origin obligations as discussed in the [C2 fitness probe](probe-empty-composition.php). Minimum useful value types, relation-checking mechanism, whole definition versus narrow parameter bundles, and explicit versus nullable infinity outcome. No blanket nullable ban. |
 | C4 — Composition granularity | Single complete responsibility and the three terminal splits are agreed. Admission/CKDpub units and shared/receiving decompositions remain proposed. | Justify remaining units against real adapters, and choose inspectable raw-prelude/body packaging. Neither each instruction nor a whole hidden address routine is the default unit. |
 | C5 — Ownership and extension | Proposed closed internal catalogue, explicit provider assembly and consumer network/account provisioning. | Final ownership/extension surface and source lifecycle, including who supplies and versions declarations delivered to the agreed in-memory input. Revisit [recovery of the admitted declaration](#c5-open-question--recovery-of-the-admitted-declaration) when C5 begins. See the [fixed-field counter-proof](#fixed-field-occurrences-at-admission). No arbitrary public loader is approved. |
@@ -2259,6 +2259,13 @@ executor work. Public signatures and failure taxonomy remain open.
 | F3 — weak PHP callers | The [checked row](probe-choice-boundary.php) rejects a string-convertible object or boolean before conversion. Secondary string-typed fixture helpers can coerce them. Replay it at [C5 selection](#c5-open-question--recovery-of-the-admitted-declaration) and [C6 construction](#assembled-plan-dispatch-checks--c6) when those entries exist. |
 | F4 — list shape | The shared resolver checks the target list even on a direct internal call. A string-keyed target map now fails with `target-list-required`. An associative occurrence path and an empty list have separate laboratory reasons. The [choice probe](probe-choice-boundary.php) exercises both shapes. |
 | F5 — review metadata | Issue #45 and PR #46 identify the reviewed merge head and this follow-up. The M05 assessment dates provider evidence separately from C2 review. |
+
+The [independent follow-up](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45#issuecomment-7676777372)
+approved `cf8d9adc8d11afdf3eb29ff309da5c99fd6a0779` with zero blocking or
+outstanding findings. The reviewer replayed F1–F5, verified the fixes for
+F1, F2, F4 and F5, and accepted the F3 replay at the eventual C5 and C6
+public boundaries. All 37 lab scripts passed on both PHP 8.3.36 and 8.4.27.
+The reviewer also verified the documentation and release gates on that revision.
 
 **Remaining boundaries.** C2 leaves the outer PHP type and public API details
 open. C3 verifies [projection lineage](#projection-lineage-and-field-roles-to-verify-in-c3)
