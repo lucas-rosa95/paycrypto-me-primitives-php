@@ -412,7 +412,10 @@ final class BoundedLineageChecker
      *
      * @param array<string, array<string, mixed>> $indexedFlows Normalized C2 flows keyed by composition ID
      * @param list<array{at: list<string>, composition: string}> $targets Occurrence choices for $root
-     * @param array<string, true> $verifiedCache Optional cross-route cache of already-verified subcomposition keys
+    /**
+     * Resolves and verifies a root flow AND every reached nested subcomposition's own declared
+     * contract from the same indexed C2 catalogue. Owns its resolution and verification cache
+     * privately so neither a pre-resolved plan nor a cross-catalogue cache can bypass verification.
      */
     public static function verifyCatalogueFlow(
         array $indexedFlows,
@@ -420,17 +423,76 @@ final class BoundedLineageChecker
         array $targets,
         string $network,
         ?string $expectedPolicy = null,
-        ?array $plan = null,
         ?array $catalogueOverride = null,
         ?string $networkParameterType = null,
         ?array $c2ContractsOverride = null,
-        array &$verifiedCache = [],
     ): SemanticReport {
+        $verifiedCache = [];
+        return self::verifyCatalogueFlowOwned(
+            $indexedFlows,
+            $root,
+            $targets,
+            $network,
+            $expectedPolicy,
+            $catalogueOverride,
+            $networkParameterType,
+            $c2ContractsOverride,
+            $verifiedCache
+        )['report'];
+    }
+
+    /**
+     * Resolves and verifies a complete route set against one single indexed catalogue,
+     * keeping subcomposition memoization privately scoped to that catalogue.
+     *
+     * @param array<string, array{0: string, 1: list<array{at: list<string>, composition: string}>, 2: string, 3: ?string}> $routes
+     * @return array<string, array{plan: array<string, mixed>, report: SemanticReport}>
+     */
+    public static function verifyCatalogueRoutes(
+        array $indexedFlows,
+        array $routes,
+        ?array $catalogueOverride = null,
+        ?string $networkParameterType = null,
+        ?array $c2ContractsOverride = null,
+    ): array {
+        $verifiedCache = [];
+        $results = [];
+        foreach ($routes as $key => [$root, $targets, $network, $expectedPolicy]) {
+            $results[$key] = self::verifyCatalogueFlowOwned(
+                $indexedFlows,
+                $root,
+                $targets,
+                $network,
+                $expectedPolicy,
+                $catalogueOverride,
+                $networkParameterType,
+                $c2ContractsOverride,
+                $verifiedCache
+            );
+        }
+        return $results;
+    }
+
+    /**
+     * @param array<string, true> $verifiedCache Private cache scoped strictly to one $indexedFlows instance
+     * @return array{plan: array<string, mixed>, report: SemanticReport}
+     */
+    private static function verifyCatalogueFlowOwned(
+        array $indexedFlows,
+        string $root,
+        array $targets,
+        string $network,
+        ?string $expectedPolicy,
+        ?array $catalogueOverride,
+        ?string $networkParameterType,
+        ?array $c2ContractsOverride,
+        array &$verifiedCache,
+    ): array {
         if (!isset($indexedFlows[$root])) {
             throw new SemanticRejected('unknown-root-composition', "Unknown root composition '$root'");
         }
         $rootContract = $indexedFlows[$root]['contract'];
-        $resolvedPlan = $plan ?? \M05C2Lab\resolvePlan(
+        $resolvedPlan = \M05C2Lab\resolvePlan(
             $indexedFlows,
             $root,
             $targets,
@@ -470,13 +532,16 @@ final class BoundedLineageChecker
             $networkParameterType
         );
 
-        return new SemanticReport(
-            $report->checker,
-            $report->contract,
-            $report->exports,
-            $report->visitedNodeKeys,
-            $verifiedSubs,
-        );
+        return [
+            'plan' => $resolvedPlan,
+            'report' => new SemanticReport(
+                $report->checker,
+                $report->contract,
+                $report->exports,
+                $report->visitedNodeKeys,
+                $verifiedSubs,
+            ),
+        ];
     }
 
     /**

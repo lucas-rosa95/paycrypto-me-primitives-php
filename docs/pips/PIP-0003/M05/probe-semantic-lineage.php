@@ -393,6 +393,18 @@ $splitFakeInAddress[$byId['public-address']]['steps'][3]['composition'] = 'outer
 $rejectsSemantic('f1-catalogue-flow-rejects-false-inner-hash160-in-public-address', 'invalid-hash160-lineage', static fn () =>
     BoundedLineageChecker::verifyCatalogueFlow($indexSource($splitFakeInAddress), 'public-address', $p2pkhTargets, 'mainnet', 'p2pkh'));
 
+// Cross-catalogue isolation: verifying a valid catalogue first cannot poison a second catalogue
+// that reuses the same composition ID with a false RIPEMD160-only body.
+$check('f1-cross-catalogue-isolation-valid-first-then-malicious-rejected', static function () use ($indexedSelected, $indexSource, $splitFakeInAddress, $p2pkhTargets): bool {
+    BoundedLineageChecker::verifyCatalogueFlow($indexedSelected, 'public-address', $p2pkhTargets, 'mainnet', 'p2pkh');
+    try {
+        BoundedLineageChecker::verifyCatalogueFlow($indexSource($splitFakeInAddress), 'public-address', $p2pkhTargets, 'mainnet', 'p2pkh');
+    } catch (SemanticRejected $e) {
+        return $e->reason === 'invalid-hash160-lineage';
+    }
+    return false;
+});
+
 // 7i. F2 — Direct-call adversarial node path validation (duplicate, NUL-collision, empty/bad segments).
 // F2a. Duplicate ['sha'] dead-node evasion (first ['sha'] is dead, second ['sha'] overwrites $produced/$nodeDeps).
 $dupShaPlan = $validHashPlan;
@@ -577,7 +589,16 @@ $assembleOnce = static function (bool $withC3, bool $withSubcompositions = false
         \M05C2Lab\indexFlow($flows, \M05C2Lab\selectedFlow($entry, $entryIdx));
     }
     $plans = [];
-    $subCache = [];
+    if ($withSubcompositions) {
+        $routeSpecs = [];
+        foreach ($sixRoutes as $key => [$root, $targets, $network, $policy]) {
+            $routeSpecs[$key] = [$root, \M05C2Lab\fixtureTargets(['targets' => $targets]), $network, $policy];
+        }
+        foreach (BoundedLineageChecker::verifyCatalogueRoutes($flows, $routeSpecs) as $key => $entry) {
+            $plans[$key] = $entry['plan'];
+        }
+        return $plans;
+    }
     foreach ($sixRoutes as $key => [$root, $targets, $network, $policy]) {
         $resolvedTargets = \M05C2Lab\fixtureTargets(['targets' => $targets]);
         $plan = \M05C2Lab\resolvePlan(
@@ -588,9 +609,7 @@ $assembleOnce = static function (bool $withC3, bool $withSubcompositions = false
             declaration: \M05C2Lab\identifier($key),
             originBuild: ProbeOriginBuild::WithNodeRecords
         );
-        if ($withSubcompositions) {
-            BoundedLineageChecker::verifyCatalogueFlow($flows, $root, $resolvedTargets, $network, $policy, $plan, null, null, null, $subCache);
-        } elseif ($withC3) {
+        if ($withC3) {
             BoundedLineageChecker::verify($plan, 'public-address', $policy);
         }
         $plans[$key] = $plan;
