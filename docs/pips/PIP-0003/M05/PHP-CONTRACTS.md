@@ -1,6 +1,6 @@
 # M05 — Composition decisions and PHP contract proposals
 
-> **Status & Ownership:** **C1** merged via [PR #44](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/44) at [`ee542e9`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/ee542e905b1b83f662356091bb2b4e59254186f5) ([Issue #41](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/41)). **C2** passed final independent review at `cf8d9ad` with zero findings and merged via [PR #46](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/46) at [`fe02905`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/fe029050e746069e8f3f27a2899a294f8a5ae080) ([Issue #45](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45)). **Next open stage: C3 (semantic compatibility).**
+> **Status & Ownership:** **C1** merged via [PR #44](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/44) at [`ee542e9`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/ee542e905b1b83f662356091bb2b4e59254186f5) ([Issue #41](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/41)). **C2** passed final independent review at `cf8d9ad` with zero findings and merged via [PR #46](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/46) at [`fe02905`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/fe029050e746069e8f3f27a2899a294f8a5ae080) ([Issue #45](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45)). **C3** ([Issue #52](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/52)) reached joint agreement on 2026-12-14 with 195/195 offline lab controls passing on PHP 8.3.36/8.4.27 ([PR #54](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/54), under independent review). **Next open stage: C4 (composition granularity).**
 > This document owns composition agreements, concrete PHP contract proposals, and downstream acceptance obligations. [M05/README.md](README.md) owns provider/runtime comparison and reproduction; [EXECUTION-PLAN.md](../EXECUTION-PLAN.md) owns milestone status and roadmap. [M02 O01–O06](../M02/M02-PROTOCOL.md), [PIP00010](../../PIP00010/PIP00010.md), and [Canonical v1.8](../../../canonicals/primitives/paycrypto-primitives-canonical-architecture-reference-v1.8.md) remain authoritative. No cryptographic algorithm or standardized codec is implemented here; M05 freeze and production qualification remain downstream gates.
 
 ## Reading and decision status
@@ -8,10 +8,11 @@
 | Section | Authority & current status |
 |---|---|
 | [Agreed composition direction](#agreed-composition-direction) | **Agreed (C1, merged).** Independent complete policy flows, direct local bindings, resource scope, single responsibility, ordered semantic connections, failure abort, and audit criteria. |
-| [Choice table](#preliminary-choices-for-joint-discussion) | Master status of **C1–C6** (C1/C2 merged; C3–C6 and public PHP API open). |
+| [Choice table](#preliminary-choices-for-joint-discussion) | Master status of **C1–C6** (C1/C2 merged; C3 agreed in [PR #54](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/54); C4–C6 and public PHP API open). |
 | [Agreed C2 authoring, admission, and ownership](#c2-joint-checkpoint--associative-authoring) | **Agreed (C2, merged).** Associative in-memory authoring, 6 required list fields, occurrence paths, diagnostics, integrated admission, readonly resolved references/nodes, and bound plan ownership. |
+| [Agreed C3 semantic compatibility](#c3-joint-checkpoint--semantic-compatibility) | **Agreed (C3, Issue #52, pending independent review).** Bounded $O(N)$ lineage checker, whole `ImmutableNetworkDefinition` + field-role enforcement, `PointAdditionOutcome`, and `steps >= 1` reopening gates. |
 | [C2 review cases](#remaining-joint-work) & [review record](#independent-review-and-follow-up) | Final C2 verification trail (`ea73d28` → `cf8d9ad` → `fe02905`) and carry-forwards to C3/C5/C6. |
-| [C3–C6 proposals](#preliminary-complete-composition-and-intent-bindings--c3c4) & [PHP sketches](#entry-points-and-results) | **Executor proposals (unfrozen).** Flow tables, semantic lineage, entry points, provisioning, failures, and lower capabilities. |
+| [C4–C6 proposals](#preliminary-complete-composition-and-intent-bindings--c3c4) & [PHP sketches](#entry-points-and-results) | **Executor proposals (unfrozen).** Flow tables, entry points, provisioning, failures, and lower capabilities. |
 | [Fitness evidence](#exploratory-reuse-fitness-challenges--outside-pip-0003-delivery) & [visual index](#visual-counter-proofs-for-joint-review) | Bounded symbolic wiring checks and contract analysis; do not qualify future Taproot/CashAddr admission, providers, or execution. |
 | [Downstream acceptance](#contract-review-and-downstream-acceptance) | M06/M07 implementation and M08/M09 qualification obligations, not passed production tests. |
 
@@ -100,7 +101,7 @@ Agreed 2026-10-28: admitted intents select complete independent flows without a 
 1. **Setup rejection:** reject duplicate IDs/bindings, unknown refs/fields, missing inputs, cycles, incompatible semantic connections, and partial/ambiguous assemblies before any provider runs (`INVALID_DEFINITION`).
 2. **Operation invariants:** verify admission order, complete-node derivation, policy payload construction, parameter roles, and same-request result context (no skipped validation, relabeled script/key hash, extra branch, or advancing path).
 3. **Freeze & explicit wiring:** freeze validated assemblies before serving requests; bind one provider per required contract; reuse declarations across parameter-only network variants.
-4. **Runtime checks & mandatory abort:** enforce value contracts at capability boundaries (independently anchored vectors still catch plausible wrong outputs). Failure abort is an invariant — never an `on_error` schema field, `null`/partial return, retry, or fallback. Confirmed infinity is translated immediately by CKDpub to `INVALID_CHILD` (internal representation is C3 work); zero tweak remains valid.
+4. **Runtime checks & mandatory abort:** enforce value contracts at capability boundaries (independently anchored vectors still catch plausible wrong outputs). Failure abort is an invariant — never an `on_error` schema field, `null`/partial return, retry, or fallback. Confirmed infinity is represented by immutable `PointAdditionOutcome` (agreed in C3) and translated immediately by CKDpub to `INVALID_CHILD`; zero tweak remains valid.
 
 ---
 
@@ -112,8 +113,8 @@ Agreed 2026-10-28: admitted intents select complete independent flows without a 
 |---|---|---|
 | **C1** — Execution model | **Agreed & merged ([PR #44](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/44) at `ee542e9`).** Independent flows, direct local binding, ordered semantic connections, cycle rejection, deterministic outcomes, abort, auditability. | Reopen only on concrete contradiction. |
 | **C2** — Authoring & immutable plan | **Agreed & merged ([PR #46](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/46) at `fe02905`; approved `cf8d9ad`).** Contract-defined signatures, explicit associative in-memory authoring, 6 required list fields, occurrence-path lists, integrated admission, readonly resolved references/nodes, bound operation ownership, assembly-owned receiving workflow. | Outer PHP type and concrete public API. |
-| **C3** — Semantic compatibility *(next)* | Required semantic contracts, lineage, and parameter roles agreed; bounded owned catalogue/checker proposed. | Minimum semantic value types, relation-checking mechanism, [projection lineage & role mutations](#projection-lineage-and-field-roles-to-verify-in-c3), [network-context stability](#network-context-stability-to-verify-in-c3) (whole definition vs. narrow bundles), zero-step export origins if ever admitted, and nullable (`?string`) vs. explicit infinity outcome. |
-| **C4** — Composition granularity | Single complete responsibility and three terminal splits agreed. | Justify admission/CKDpub/receiving splits against real adapters; choose inspectable raw-prelude/body packaging. |
+| **C3** — Semantic compatibility | **Agreed (2026-12-14, [Issue #52](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/52); pending independent review).** Bounded $O(N)$ `BoundedLineageChecker`, whole `ImmutableNetworkDefinition` + C3 field-role enforcement + single-scalar leaf projection, `PointAdditionOutcome` value object for infinity, and `steps >= 1` with 3 reopening gates. | Independent review of C3 PR; C4 prelude/receiving semantic entries; C5 network-definition pairing; C6 `compressedPublicKey()`-on-infinity & zero-node dispatch semantics. |
+| **C4** — Composition granularity *(next)* | Single complete responsibility and three terminal splits agreed. | Justify admission/CKDpub/receiving splits against real adapters; choose inspectable raw-prelude/body packaging. |
 | **C5** — Ownership & extension | Proposed closed internal catalogue, explicit provider assembly, consumer network/account provisioning (no arbitrary public loader). | Declaration supply/versioning, [source recovery for auditors](#c5-open-question--recovery-of-the-admitted-declaration), catalogue selection & network-definition pairing, and `F3` weak-caller replay. |
 | **C6** — Setup & runtime | Ordered selected-route execution and abort agreed; eager resolution + synchronous invocation frame proposed. | Production assembly/dispatch/inspection mechanism, [bound dispatch & `F3` checks](#assembled-plan-dispatch-checks--c6), [assembly sizing & resource limits](#assembly-sizing-follow-up--c6), zero-node delivery if ever admitted, and unexpected owned-code failure classification (`INTERNAL_FAILURE` candidate). |
 
@@ -207,7 +208,7 @@ All lab controls below ran offline in Podman on **PHP 8.3.36 and 8.4.27** (`-d o
 | Resolved origins, projections, root refs & nodes | [probe-resolved-output.php](probe-resolved-output.php), [probe-output-construction.php](probe-output-construction.php), [output-construction-cost.php](authoring-lab/output-construction-cost.php), [probe-resolved-projection.php](probe-resolved-projection.php) ([initial `433608ca`](https://github.com/lucas-rosa95/paycrypto-me-primitives-php/blob/433608ca8d7b0ffecd74066b9f4f66c8d6a5f1d9/docs/pips/PIP-0003/M05/probe-resolved-projection.php)), [probe-root-input.php](probe-root-input.php) ([prev `a1d9b299`](https://github.com/lucas-rosa95/paycrypto-me-primitives-php/blob/a1d9b29932f6cc4186072bd6f32765f4c9cf4908/docs/pips/PIP-0003/M05/probe-authoring.php)), [probe-root-parameter.php](probe-root-parameter.php), [probe-capability-node.php](probe-capability-node.php), [probe-node-consumption.php](probe-node-consumption.php) | All 56 ports across 8 reference plans are consumed (8/8 root inputs used). Readonly records reject local consumer mutations immediately; timings overlap with tuples across full admission. `--exports` (64 ignored exports): 274,600 B producer vs. 291,880 B retained-use (single table, down from 312,864 B). `--wide` (1 of 128 ports, 1 binding): first-use saved 9,944 B and cut resolution 42.16/42.65→16.88/16.90 µs (full 52.80/65.24→30.74/35.86 µs; 128/128 used added +25,088 B rebuild / +5,688 B indexed). `--projections`: P2PKH peak -272 B (-136 B others). `--root-inputs`: peak -160 B (70,408→70,248 B P2PKH; 57,840→57,680 B HASH160); single catalogue lookup cut P2PKH 261.13→239.63 µs (8.3) & 270.07→251.52 µs (8.4). `--nodes`: direct readonly node saved 270,072 B at 1,024 nodes (1,675,192 vs. 1,945,264 B; P2PKH 68,528 vs. 70,112 B; 64-ignored 240,384 vs. 274,440 B; 1,024 isolated nodes 135,224 vs. 405,560 B, 221/234 vs. 134/142 µs). |
 | Six-route assembly baseline & review threshold | [address-assembly-cost.php](authoring-lab/address-assembly-cost.php) (Xeon E5-2680 v4; 2 routes = 16 nodes / depth 2; 6 routes = 52 nodes / depth 3) | **Baseline p95 / peak / retained (Record):** 2 routes (2 reads) 363–463 µs / 53,992 B / 16,200 B; (1 read) 268–338 µs / 53,608 B / 16,200 B. 6 routes (6 reads) 1,355–1,528 µs / 98,248 B / 51,304 B (Array: 1,342–1,518 µs / 111,448 B / 65,032 B); (1 read) 654–736 µs / 97,864 B / 51,304 B (Array: 645–729 µs / 111,064 B / 65,032 B). **Joint lab threshold:** investigate reproducible 6-route p95 `> 2 ms` or incremental peak `> 128 KiB` (`131,072 B`); `--budget-fitness` (+24 KiB string = +28,672 B peak) pushed Array to 139,736–140,120 B while Record stayed at 126,536–126,920 B. One non-reproducing 2.165 ms excursion occurred on per-route Array 8.3 (retests: 1.380/1.355 ms). |
 
-**Reproduce the full 37-script C2 suite** from `docs/pips/PIP-0003/M05` in read-only, network-isolated PHP 8.3.36 and 8.4.27 containers (runs 29 composition probes, `php-boundary-probe.php`, 7 cost drivers, plus extra modes sequentially):
+**Reproduce the full 41-script C2+C3 suite** from `docs/pips/PIP-0003/M05` in read-only, network-isolated PHP 8.3.36 and 8.4.27 containers (runs 33 composition probes, `php-boundary-probe.php`, 7 cost drivers, plus extra modes sequentially):
 
 ```sh
 set -eu
@@ -248,7 +249,48 @@ The [independent verdict](https://github.com/paycrypto-me/paycrypto-me-primitive
 
 The [final independent follow-up](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45#issuecomment-7676777372) approved `cf8d9adc8d11afdf3eb29ff309da5c99fd6a0779` with **zero blocking or outstanding findings** (all 37 lab scripts, 242 catalogue mutations, 44 choice-boundary controls, doc-link and release gates verified on PHP 8.3.36/8.4.27). **PR #46 merged into `main` at [`fe02905`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/fe029050e746069e8f3f27a2899a294f8a5ae080).**
 
-**Remaining boundaries:** outer PHP type/public API remain open; **C3** verifies [projection lineage](#projection-lineage-and-field-roles-to-verify-in-c3) and [network stability](#network-context-stability-to-verify-in-c3); **C4** reviews capability splits below; **C5** owns [source recovery & catalogue selection](#c5-open-question--recovery-of-the-admitted-declaration); **C6** owns [dispatch checks](#assembled-plan-dispatch-checks--c6), inspection, and [assembly sizing](#assembly-sizing-follow-up--c6).
+**Remaining boundaries:** outer PHP type/public API remain open; **C3** verified [projection lineage](#projection-lineage-and-field-roles--verified-in-c3) and [network stability](#network-context-stability--verified-in-c3); **C4** reviews capability splits below; **C5** owns [source recovery & catalogue selection](#c5-open-question--recovery-of-the-admitted-declaration); **C6** owns [dispatch checks](#assembled-plan-dispatch-checks--c6), inspection, and [assembly sizing](#assembly-sizing-follow-up--c6).
+
+---
+
+## C3 joint checkpoint — semantic compatibility
+
+Joint decisions reached on **2026-12-14** under [Issue #52](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/52) ([PR #54](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/54), under independent review). Lab module: [c3-lab/semantic-checker.php](c3-lab/semantic-checker.php).
+
+### Agreed C3 decisions
+
+1. **Bounded semantic lineage checker (`BoundedLineageChecker`):** adopt a closed catalogue of minimal semantic types (`admitted-public-request`, `network-context`, `p2pkh-version`, `p2sh-version`, `segwit-hrp`, admitted/derived nodes & keys, `hash160-digest`, `witness-v0-keyhash-script`, payloads, `address-text`, `public-address-result`), single-level projections, $O(N)$ `SemanticFact` propagation, exact port coverage, path/duplicate guards (`invalid-node-path`, `duplicate-node-path`), fail-closed `expectedPolicy` (`missing-expected-policy`), reached-subcomposition contract verification (`verifyCatalogueFlow()`), cross-step co-reference, and dead-node rejection. Rejected: coarse width (misses lineage/equal-byte swaps), nominal-only (loses origin across `sha256`/`ripemd160`), and exact templates (breaks renames/wrappers).
+2. **Whole `ImmutableNetworkDefinition` + C3 field-role enforcement:** keep the whole immutable definition at root/intent scope (preserving C2's single `key-hash-address` contract), enforce field roles at C3 setup, and project one scalar to leaf capabilities. Requires scalar `readonly` properties, leaf-rebuilt `publicVersions` without PHP int-key coercion (sorted pair list + policy-keyed map + `policyForVersion()`), project identifier validation, non-empty `publicVersions`, policy allowlist, unique policy mappings, private constructor, and disabled `__serialize`/`__unserialize`. Narrow bundles stay viable only if compile-time field absence inside terminals outweighs an assembly bridge.
+3. **Explicit `PointAdditionOutcome` value object for confirmed infinity:** `PublicPointOperations::addScalar` returns an immutable `PointAdditionOutcome` (`::finite(string)` enforcing 33-byte `0x02`/`0x03` shape, `::confirmedInfinity()`, `isInfinity()`, `compressedPublicKey()`, disabled serialization) rather than `?string`. **Unbiased trade-off:** symmetric buggy-adapter controls proved that **neither** `?string` nor `PointAdditionOutcome` replaces adapter Q12 negative tests for raw vendor `false`; `PointAdditionOutcome` is chosen strictly for consumer-side safety (blocks weak-caller `null -> ""` coercion and embeds the 33-byte shape invariant) at `+~229–237 ns/edge` (`< 0.1%` of real GMP point multiplication). Finite-curve admission (`admitPoint`) runs **before** returning identity on zero tweak.
+4. **Zero-step export origin obligation (fitness only):** keep `steps >= 1` enforced at C2 source admission and C3 setup in initial scope. Any future reopening requires: (a) per-contract opt-in only, (b) C3 export-origin proof that the exported root input (or single-level projection) already satisfies exact output semantic type and active request/network context (blocking raw-text, foreign-context, and `keyHash -> scriptHash` smuggling), and (c) C6 explicit zero-node dispatch semantics.
+
+### C3 laboratory evidence (PHP 8.3.36 & 8.4.27)
+
+All 4 C3 probes (`195/195` checks, 0 `E_ALL` diagnostics) and the full 41-script C2+C3 regression + 8 extra modes passed offline in Podman (`--network=none`, `:ro`) on `localhost/primitives-php83-m05-gmp:latest` and `localhost/primitives-php84-m05-gmp:latest`:
+
+```sh
+for p in probe-semantic-lineage.php probe-network-stability.php probe-infinity-outcome.php probe-zero-step-origin.php; do
+  php -d error_reporting=E_ALL -d display_errors=stderr -d opcache.enable_cli=0 "$p"
+done
+```
+
+| Probe | Checks / runtime | Verified behavior & limits |
+|---|---:|---|
+| [probe-semantic-lineage.php](probe-semantic-lineage.php) | 61 / 61 | Admits 8/8 valid plans + legitimate step renames/wrappers + equal-byte valid P2PKH; rejects `SHA256->SHA256`, `RIPEMD160`-only, nested `outer(SHA256)->inner(RIPEMD160-only labeled hash160)` and cross-catalogue cache poisoning via `verifyCatalogueFlow()`/`verifyCatalogueRoutes()`, `admit.node` swap, equal-byte `p2pkhVersion <-> p2shVersion` swap, `keyhash -> scriptHash`, `scripthash -> P2WPKH program`, wrong HRP, unmatched `remaining-depth` node, unused branch node, missing/mismatched `expectedPolicy`, direct `@network` on leaf, undeclared `'network'` parameter override, nested projection, extra undeclared ports, and duplicate/empty/NUL-colliding `$node->at` paths at setup (`invocations = 0`). |
+| [probe-network-stability.php](probe-network-stability.php) | 43 / 43 | Mutable nested object and aliased-array negative controls prove PHP `readonly` alone is insufficient; `ImmutableNetworkDefinition` and narrow bundles resist supplier/reader/array/property/unserialize mutations; enforces project identifier profile, non-empty `publicVersions`, policy allowlist, unique policy mappings, and zero PHP int-key coercion on all-decimal hex (`12345678`); verifies order-independent equivalence and Signet reuse. |
+| [probe-infinity-outcome.php](probe-infinity-outcome.php) | 64 / 64 | Parity on `[0, 7]`, valid zero-tweak metadata updates, off-curve `x = p` key + zero tweak rejected with `MALFORMED_INPUT` (`admitCalls = 1`, `tweakAdd = 0`), `admitPoint` vendor-exception -> `PROVIDER_FAILURE`, `I_L >= n`, infinity at all path levels, vendor `false`/malformed/exception -> `PROVIDER_FAILURE`, symmetric buggy-adapter controls, weak-caller `strlen(null)` vs. `\TypeError`, and 10k-edge micro-cost (`+229–237 ns/edge`, `520 B` vs. `376 B` peak). |
+| [probe-zero-step-origin.php](probe-zero-step-origin.php) | 27 / 27 | Enforces `steps >= 1` on all 5 initial compositions in C2 and all 5 initial contracts directly in C3 (`hash160`, `public-address`, `key-hash-address`, `make-result`, `two-results`); rejects zero-step and ignored-work false `hash160` even under relaxed switches; proves opt-in selector smuggling controls (`raw-untrusted-text`, `admitted-address-foreign-context`, `keyHash -> scriptHash`) fail C3 export-origin check. |
+
+**Six-route setup budget (5-flow catalogue, 52 nodes, `-d opcache.enable_cli=0`, vs. C2 thresholds `2 ms` / `128 KiB`):**
+
+| Mode | PHP 8.3.36 median / p95 (µs) | PHP 8.4.27 median / p95 (µs) | Incremental peak / retained (B) | Threshold crossings |
+|---|---:|---:|---:|---|
+| C3 alone (flattened × 6) | `223.91` / `262.23` | `231.49` / `268.96` | `22,760` / `8,024` | None |
+| C2 per-route + C3 | `1,645.68` / `1,826.08` | `1,633.78` / `1,771.29` | `98,632` / `51,304` (`+0 B` over C2) | None |
+| C2 single-read + C3 (flattened) | `941.12` / `1,060.34` | `930.91` / `1,044.78` | `97,872` / `51,304` (`+0 B` over C2) | None |
+| **C2 single-read + C3 catalogue (full reached-subcomposition check)** | **`1,171.11` / `1,278.51`** | **`1,155.88` / `1,281.44`** | **`110,376` / `51,304`** | **None** (`~64%` of `2 ms`, `~20 KiB` below `128 KiB`) |
+
+**C3 carry-forwards:** C4 adds prelude-to-body (`raw-request -> admitted-public-request`) and receiving lineage entries once packaging is settled; C5 pairs each intent row with its validated `ImmutableNetworkDefinition` and replays `F3` on `fromEntries`; C6 settles whether calling `compressedPublicKey()` on infinity maps to `INVALID_CHILD` or `INTERNAL_FAILURE` and adopts single-read catalogue indexing.
 
 ---
 
@@ -267,7 +309,7 @@ Port-level expansion of proposed flows (**not** frozen PHP APIs). Notation: `$na
 | `encode` / intent `key-hash-address` | `keyHash = keyhash.digest`; `network = @network` | `address`: selected policy's complete address under same network binding. |
 | `result` / capability `public-address-result` | `request = $request`, `address = encode.address` | `result`: immutable public result; composition export `result.result`. |
 
-**Three `key-hash-address` terminals** (input `keyHash`, parameter `network`, output `address`; catalogue distinguishes `p2pkh-version`, `p2sh-version`, and `segwit-hrp` by role and origin, not string shape; whole definition vs. narrower role-specific parameter bundles is an open C3 question; neither allows an arbitrary parameter bag):
+**Three `key-hash-address` terminals** (input `keyHash`, parameter `network`, output `address`; catalogue distinguishes `p2pkh-version`, `p2sh-version`, and `segwit-hrp` by role and origin, not string shape; C3 agreed on whole `ImmutableNetworkDefinition` + C3 field-role enforcement + single-scalar leaf projection):
 
 | Declaration | Ordered steps, connections & export |
 |---|---|
@@ -300,13 +342,13 @@ At request admission, supplied `NetworkDefinition` must be semantically equivale
 
 ### Preliminary semantic admission and execution — C3/C6
 
-#### Projection lineage and field roles to verify in C3
+#### Projection lineage and field roles — verified in C3
 
-Repeat both structurally admitted mutations from [probe-resolved-projection.php](probe-resolved-projection.php) through C3 semantic setup: (1) swap `derive.node` → `admit.node` for `publicKey`, and (2) swap `p2pkhVersion` → `p2shVersion` in P2PKH (including when both bytes are equal). Setup must reject both before invocation while admitting unmodified bindings.
+Verified in [probe-semantic-lineage.php](probe-semantic-lineage.php) (61/61 controls on PHP 8.3.36/8.4.27): `BoundedLineageChecker` rejects `derive.node -> admit.node`, equal-byte `p2pkhVersion -> p2shVersion`, and nested false-subcomposition mutations at setup before invocation while admitting unmodified bindings.
 
-#### Network context stability to verify in C3
+#### Network context stability — verified in C3
 
-Before accepting a concrete network definition or narrow parameter bundle, bind it for P2PKH, retain any supplier reference, attempt to mutate `p2pkhVersion` (including via any reader-exposed object), and verify the resolved binding still returns the admitted value (PHP `readonly` does not freeze mutable nested objects).
+Verified in [probe-network-stability.php](probe-network-stability.php) (43/43 controls on PHP 8.3.36/8.4.27): `ImmutableNetworkDefinition` resists supplier-reference, reader, array, property, and `unserialize()` mutations and avoids PHP int-key coercion on all-decimal hex versions. Provisioning surface and catalogue lookup remain with C5.
 
 #### Assembled plan dispatch checks — C6
 
@@ -559,7 +601,7 @@ Proposed M06 semantic boundaries (raw external ingress keeps `mixed`; internal c
 | Boundary | Contract & failure semantics |
 |---|---|
 | `PublicPointOperations::admit(mixed $compressed): string` | Returns identical 33-byte compressed key after finite curve validation; bad input → `MALFORMED_INPUT`, unexpected parse/serialize fault → `PROVIDER_FAILURE`. No point/GMP escapes. |
-| `PublicPointOperations::addScalar(mixed $compressed, mixed $tweak): ?string` | Same key admission + 32-byte BE scalar in `0..n-1` (no mod reduction; `0` = identity). Returns compressed key or confirmed infinity (`null` sketch; C3 owns representation; never maps vendor `false` blindly). |
+| `PublicPointOperations::addScalar(mixed $compressed, mixed $tweak): PointAdditionOutcome` | Runs finite-curve admission before zero-tweak identity return + 32-byte BE scalar in `0..n-1` (no mod reduction; `0` = identity). Returns immutable `PointAdditionOutcome` (`::finite(string)` enforcing 33-byte `0x02`/`0x03` shape or `::confirmedInfinity()`; agreed in C3, never maps vendor `false` blindly). |
 | `ExtendedPublicKeyAdmission::admit(mixed $text, mixed $network, mixed $policy): ExtendedPublicNode` | Runs ordered decode/structure/version/point/intent stages; returns immutable complete node (`4B` version, `int` depth, `4B` fp, `int` historical child allowing hardened ancestry, `32B` chain code, `33B` point). |
 | `CkdPublicDerivation::derive(ExtendedPublicNode $parent, mixed $relativePath): ExtendedPublicNode` | Exact-path complete final node (owns message layout, HMAC split, zero-tweak metadata updates, immediate-parent HASH160 fingerprint); invalid edge throws `INVALID_CHILD` immediately; no advancing variant. |
 | PHP hashes/HMAC & `Hash160` | Exact binary `32B` SHA-256, `20B` RIPEMD-160, `64B` HMAC-SHA512 (`Hash160` = SHA-256 → RIPEMD-160); missing facility → `ENVIRONMENT_FAILURE`, bad output → `PROVIDER_FAILURE`. |
