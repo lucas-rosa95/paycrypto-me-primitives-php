@@ -79,6 +79,13 @@ foreach (['A', 'B'] as $option) {
         : composedAdmission($io, ORDER, 'bad-checksum', $fixture, $intent));
     check($bad === 'MALFORMED_INPUT' && $io->stages === ['base58check-decode'], "$option decode abort");
 }
+// 1B-Staged counter-proof: staged semantic types block reordering, but require 4 intermediate
+// single-consumer types that have no independent semantic consumer outside admission.
+check(checkStagedAdmission(ORDER) === 4, '1B-Staged requires 4 intermediate types');
+foreach (['point-first', 'intent-first', 'version-first'] as $reordered) {
+    check(observe(fn() => checkStagedAdmission($orders[$reordered]) ? $root : $root) === 'INVALID_DEFINITION',
+        "1B-Staged rejects $reordered");
+}
 section('Admission');
 
 $deep = new Envelope(new Node(depth: 254));
@@ -137,15 +144,25 @@ section('Remaining depth');
 $short = edgePlan(1);
 $long = edgePlan(3);
 check(count($short) === 5 && count($long) === 15 && count(edgePlan(255)) === 1275, 'expanded node counts');
+check(count(singleEdgePlan(1)) === 1 && count(singleEdgePlan(3)) === 3 && count(singleEdgePlan(255)) === 255,
+    '3C single-edge plan counts');
 foreach ([[[0], $long], [[0, 7, 2], $short]] as [$path, $wrong]) {
     $io = new Doubles();
     check(observe(fn() => runPlan($io, $root, $path, $wrong)) === 'INVALID_DEFINITION'
         && !$io->attempts, 'fixed plan requires matching arity');
 }
+foreach ([[[0], singleEdgePlan(3)], [[0, 7, 2], singleEdgePlan(1)]] as [$path, $wrong]) {
+    $io = new Doubles();
+    check(observe(fn() => runSingleEdgePlan($io, $root, $path, $wrong)) === 'INVALID_DEFINITION'
+        && !$io->attempts, '3C single-edge plan still requires matching arity');
+}
 
 $attempts = [['chain', 'K', 0], ['chain/0', 'K+t0', 7], ['chain/0/7', 'K+t0+t7', 2]];
-foreach (['A' => derive(...), 'B' => fn($io, $node, $path) => runPlan($io, $node, $path, edgePlan(count($path)))]
-    as $option => $run) {
+foreach ([
+    'A' => derive(...),
+    'B' => fn($io, $node, $path) => runPlan($io, $node, $path, edgePlan(count($path))),
+    'C' => fn($io, $node, $path) => runSingleEdgePlan($io, $node, $path, singleEdgePlan(count($path))),
+] as $option => $run) {
     foreach ([
         [[0], new Node('xpub', 1, 'first4(ripe(sha(K)))', 0, 'chain/0', 'K+t0')],
         [[0, 7, 2], new Node('xpub', 3, 'first4(ripe(sha(K+t0+t7)))', 2, 'chain/0/7/2', 'K+t0+t7+t2')],
@@ -154,10 +171,13 @@ foreach (['A' => derive(...), 'B' => fn($io, $node, $path) => runPlan($io, $node
         check($run($io, $root, $path) == $expected, "$option complete child");
         check($io->attempts === array_slice($attempts, 0, count($path)), "$option exact path");
         check($io->hash160Inputs === array_column($io->attempts, 1), "$option immediate parents");
+        // Single-parse optimization (B): exactly 1 curve parse per edge, no double decompression.
+        check($io->pointParses === count($path) && $io->eccCalls === count($path), "$option single parse per edge");
     }
     $io = new Doubles([7 => 'zero']);
     check($run($io, new Node('vpub'), [0, 7]) == new Node('vpub', 2, 'first4(ripe(sha(K+t0)))',
         7, 'chain/0/7', 'K+t0'), "$option zero identity with new metadata");
+    check($io->pointParses === 2 && $io->eccCalls === 1, "$option zero tweak parses once with 0 curve add");
 
     foreach (['out-of-range', 'cancels'] as $fault) {
         foreach ([0, 7, 2] as $offset => $index) {
@@ -169,6 +189,10 @@ foreach (['A' => derive(...), 'B' => fn($io, $node, $path) => runPlan($io, $node
         }
     }
 }
+// M06 optimization (B) safety control: off-curve + zero tweak still rejects before returning identity.
+$io = new Doubles();
+check(observe(fn() => $io->addScalar('off-curve', 'zero') ? $root : $root) === 'MALFORMED_INPUT'
+    && $io->pointParses === 1 && $io->eccCalls === 0, 'single-parse off-curve zero tweak rejected');
 section('Public path derivation');
 
 // Same dependency instances, two distinct objectives. No address keyhash.
@@ -180,7 +204,7 @@ check($output === 'internal(K+t0+t7)+sha(tagged(K+t0+t7))' && $io->eccCalls === 
 check($io->shaInputs === ['K', 'K+t0', 'tagged(K+t0+t7)'], 'shared SHA-256');
 check($io->hash160Inputs === ['K', 'K+t0'], 'parent fingerprints only');
 section('Taproot fitness only');
-if ($checks !== 154) {
-    throw new \RuntimeException('Unexpected check count');
+if ($checks !== 196) {
+    throw new \RuntimeException("Unexpected check count: $checks");
 }
 printf("PHP %s: %d/%d passed\n", PHP_VERSION, $checks, $checks);

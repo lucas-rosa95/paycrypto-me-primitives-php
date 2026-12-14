@@ -3,23 +3,24 @@ declare(strict_types=1);
 
 namespace M05C4Entry;
 
-use M05C2Lab\{ProbeOutputOrigin, ProbeRootInput};
-use M05C3Lab\{ImmutableNetworkDefinition as Network, BoundedLineageChecker, SemanticFact, SemanticRejected};
-use function M05C2Lab\{fixtureTargets, identifier, indexFlow, keyedTargetStep, mapFields, selectedFlow, selectedLinks};
+use M05C2Lab\{ProbeCapabilityNode, ProbeFieldProjection, ProbeOriginBuild, ProbeOutputOrigin, ProbeRootInput, ProbeRootParameter};
+use M05C3Lab\{BoundedLineageChecker, ImmutableNetworkDefinition as Network, SemanticFact, SemanticRejected};
+use function M05C2Lab\{fixtureTargets, identifier, indexFlow, keyedTargetStep, mapFields, resolvePlan, selectedFlow, selectedLinks};
 use function M05C3Lab\semanticCatalogue;
 
 require_once __DIR__ . '/../c3-lab/semantic-checker.php';
 
-// Offline extension. The driver loads the C2 probe prerequisites once.
-// A composition reference here binds an already checked entry/body. The
-// receiving -> public entry edge represents the assembly's derive-public-address.
-const ROOTS = [
-    'public-address-entry' => ['raw-public-request', 'public-address-result'],
-    'receiving-address' => ['admitted-receiving-request', 'receiving-address-result'],
-    'receiving-address-entry' => ['raw-receiving-request', 'receiving-address-result'],
-];
+// Offline M05/C4 unified assembly laboratory (agreed 1A / 2C / 3A / 4A / 5B + A1-A3).
+// - C2 route catalogue stays rooted at (admitted-public-request, @network) with 3 step categories.
+// - Agreed C4 public-address route uses 5 steps (46 expanded nodes across 6 routes):
+//     admit(@network) -> derive(admit.node, $request.relativePath) -> keyhash -> encode -> result.
+// - Entry/Assembly owns two inspectable structured descriptors verified in one unified setup pass:
+//     1) derive-public-address: raw-public-request-admission -> explicit intent router (network, policy)
+//        delivering bound ImmutableNetworkDefinition (@network) to each verified public-address route;
+//     2) derive-receiving-address: raw-receiving-request-admission -> 4-step receiving workflow
+//        (select -> request -> bound entry derive-public-address -> result).
 
-const CAPABILITIES = [
+const ENTRY_CAPABILITIES = [
     'raw-public-request-admission' => [['request' => 'raw-public-request'], 'request', 'admitted-public-request'],
     'raw-receiving-request-admission' => [['request' => 'raw-receiving-request'], 'request', 'admitted-receiving-request'],
     'account-key-selection' => [['request' => 'admitted-receiving-request'], 'key', 'selected-account-key'],
@@ -32,174 +33,681 @@ const CAPABILITIES = [
     ],
 ];
 
+const REQUIRED_PUBLIC_ROUTES = [
+    'mainnet/p2pkh' => ['mainnet', 'p2pkh'],
+    'mainnet/p2sh-p2wpkh' => ['mainnet', 'p2sh-p2wpkh'],
+    'mainnet/p2wpkh' => ['mainnet', 'p2wpkh'],
+    'testnet/p2pkh' => ['testnet', 'p2pkh'],
+    'testnet/p2sh-p2wpkh' => ['testnet', 'p2sh-p2wpkh'],
+    'testnet/p2wpkh' => ['testnet', 'p2wpkh'],
+];
+
+/**
+ * Agreed C4 semantic catalogue override for route verification (1A+A1 + 2C+A2):
+ * - extended-public-key-admission requires @network ('network-context') so admit and encode
+ *   share one verified networkOrigin end-to-end.
+ * - ckd-public-path accepts projected $request.relativePath ('admitted-relative-path') directly
+ *   (mandatory pre-HMAC remaining-depth guard lives inside ckd-public-path).
+ */
+function c4RouteCatalogue(bool $withSeparateDepth = false, bool $requireAdmitNetwork = true): array
+{
+    $catalogue = semanticCatalogue();
+    if ($requireAdmitNetwork) {
+        $catalogue['capabilities']['extended-public-key-admission']['parameters'] = [
+            'network' => ['network-context' => true],
+        ];
+    }
+    if (!$withSeparateDepth) {
+        $catalogue['capabilities']['ckd-public-path']['inputs']['path'] = [
+            'admitted-relative-path' => true,
+        ];
+    }
+    return $catalogue;
+}
+
+/**
+ * Builds the 5-step C4 public-address flow (2C: no pass-through remaining-depth step).
+ * Note: frozen C2 probe-authoring.php restricts fixture field-name projection to
+ * {publicKey, p2pkhVersion, p2shVersion, segwitHrp}, so the C2 structural pass wires
+ * derive.path from input 'request' and applyC4Bindings() materializes the exact
+ * ProbeFieldProjection($request, 'relativePath') + admit(@network) checked strictly by C3/C4.
+ */
+function c4PublicAddressSource(array $baseSource): array
+{
+    $out = [];
+    foreach ($baseSource as $flow) {
+        if ($flow['id'] !== 'public-address') {
+            $out[] = $flow;
+            continue;
+        }
+        $out[] = [
+            'id' => 'public-address',
+            'contract' => 'public-address',
+            'steps' => [
+                [
+                    'id' => 'admit', 'capability' => 'extended-public-key-admission',
+                    'inputs' => [['request' => ['input' => 'request']]],
+                    'parameters' => [],
+                ],
+                [
+                    'id' => 'derive', 'capability' => 'ckd-public-path',
+                    'inputs' => [
+                        ['parent' => ['step' => 'admit', 'output' => 'node']],
+                        ['path' => ['input' => 'request']],
+                    ],
+                    'parameters' => [],
+                ],
+                [
+                    'id' => 'keyhash', 'composition' => 'hash160',
+                    'inputs' => [['bytes' => ['from' => ['step' => 'derive', 'output' => 'node'], 'field' => 'publicKey']]],
+                    'parameters' => [],
+                ],
+                [
+                    'id' => 'encode', 'intent' => 'key-hash-address',
+                    'inputs' => [['keyHash' => ['step' => 'keyhash', 'output' => 'digest']]],
+                    'parameters' => [['network' => ['parameter' => 'network']]],
+                ],
+                [
+                    'id' => 'result', 'capability' => 'public-address-result',
+                    'inputs' => [
+                        ['request' => ['input' => 'request']],
+                        ['address' => ['step' => 'encode', 'output' => 'address']],
+                    ],
+                    'parameters' => [],
+                ],
+            ],
+            'outputs' => [['result' => ['step' => 'result', 'output' => 'result']]],
+        ];
+    }
+    return $out;
+}
+
+/**
+ * Materializes the agreed C4 bindings on an already C2-resolved plan (without touching frozen C2 probe-authoring.php):
+ * - A1: attaches the route's bound @network root parameter to extended-public-key-admission.
+ * - A2 (2C): materializes single-level ProbeFieldProjection($request, 'relativePath') on ckd-public-path.path.
+ */
+function bindAdmitNetworkParameter(
+    array $plan,
+    ?ProbeRootParameter $overrideParam = null,
+    bool $projectRelativePath = false,
+): array {
+    $rootNetwork = $overrideParam;
+    if ($rootNetwork === null) {
+        foreach ($plan['nodes'] as $node) {
+            foreach ($node->parameters as $src) {
+                if ($src instanceof ProbeRootParameter && $src->port === 'network') {
+                    $rootNetwork = $src;
+                    break 2;
+                }
+                if ($src instanceof ProbeFieldProjection && $src->from instanceof ProbeRootParameter && $src->from->port === 'network') {
+                    $rootNetwork = $src->from;
+                    break 2;
+                }
+            }
+        }
+    }
+    if ($rootNetwork === null) {
+        throw new SemanticRejected('missing-network-binding', 'Route plan lacks root network parameter');
+    }
+    $nodes = [];
+    foreach ($plan['nodes'] as $node) {
+        if ($node->capability === 'extended-public-key-admission') {
+            $nodes[] = new ProbeCapabilityNode(
+                $node->at,
+                $node->capability,
+                $node->inputs,
+                ['network' => $rootNetwork] + $node->parameters,
+            );
+        } elseif ($projectRelativePath
+            && $node->capability === 'ckd-public-path'
+            && ($node->inputs['path'] ?? null) instanceof ProbeRootInput
+        ) {
+            $inputs = $node->inputs;
+            $inputs['path'] = new ProbeFieldProjection($inputs['path'], 'relativePath');
+            $nodes[] = new ProbeCapabilityNode(
+                $node->at,
+                $node->capability,
+                $inputs,
+                $node->parameters,
+            );
+        } else {
+            $nodes[] = $node;
+        }
+    }
+    return ['nodes' => $nodes, 'outputs' => $plan['outputs']];
+}
+
 function step(string $id, string $target, array $inputs, string $kind = 'capability'): array
 {
     return ['id' => $id, $kind => $target, 'inputs' => $inputs, 'parameters' => []];
 }
 
-function flow(string $id, array $steps, string $last): array
+/**
+ * 5B inspectable descriptor for the generic public-address entry:
+ *   raw-public-request-admission -> explicit intent router (network, policy) -> bound public-address route + @network.
+ *
+ * @param array<string, Network> $networks
+ */
+function publicEntryDescriptor(array $networks): array
 {
-    return ['id' => $id, 'contract' => $id, 'steps' => $steps,
-        'outputs' => [['result' => ['step' => $last, 'output' => 'result']]]];
+    $routes = [];
+    foreach (REQUIRED_PUBLIC_ROUTES as $key => [$networkId, $policy]) {
+        $routes[$key] = [
+            'network' => $networkId,
+            'policy' => $policy,
+            'definition' => $networks[$networkId] ?? null,
+            'route' => $key,
+            'bindNetworkParameter' => true,
+        ];
+    }
+    return [
+        'id' => 'derive-public-address',
+        'input' => 'raw-public-request',
+        'output' => 'public-address-result',
+        'prelude' => step('prelude', 'raw-public-request-admission', [['request' => ['input' => 'request']]]),
+        'router' => [
+            'input' => ['step' => 'prelude', 'output' => 'request'],
+            'routes' => $routes,
+        ],
+    ];
 }
 
-function entry(string $domain): array
+/**
+ * 5B inspectable descriptor for the receiving-address entry:
+ *   raw-receiving-request-admission -> 4-step (4A) or 3-step (4B) workflow calling bound entry derive-public-address.
+ */
+function receivingEntryDescriptor(bool $fourStep = true): array
 {
-    return flow("$domain-address-entry", [
-        step('prelude', "raw-$domain-request-admission", [['request' => ['input' => 'request']]]),
-        step('body', "$domain-address", [['request' => ['step' => 'prelude', 'output' => 'request']]], 'composition'),
-    ], 'body');
+    $admitted = ['request' => ['step' => 'prelude', 'output' => 'request']];
+    $steps = $fourStep ? [
+        step('select', 'account-key-selection', [$admitted]),
+        step('request', 'receiving-public-request', [$admitted, ['key' => ['step' => 'select', 'output' => 'key']]]),
+    ] : [
+        step('request', 'select-and-prepare', [$admitted]),
+    ];
+    // Explicitly targets the bound assembly entry ('entry'), never admitted route 'composition' public-address.
+    $steps[] = [
+        'id' => 'generic',
+        'entry' => 'derive-public-address',
+        'inputs' => [['request' => ['step' => 'request', 'output' => 'generic']]],
+        'parameters' => [],
+    ];
+    $steps[] = step('result', 'receiving-address-result', [
+        $admitted,
+        ['generic' => ['step' => 'generic', 'output' => 'result']],
+    ]);
+
+    return [
+        'id' => 'derive-receiving-address',
+        'input' => 'raw-receiving-request',
+        'output' => 'receiving-address-result',
+        'prelude' => step('prelude', 'raw-receiving-request-admission', [['request' => ['input' => 'request']]]),
+        'steps' => $steps,
+        'outputs' => [['result' => ['step' => 'result', 'output' => 'result']]],
+    ];
 }
 
-function receiving(bool $split): array
-{
-    $request = ['request' => ['input' => 'request']];
-    $steps = $split ? [
-        step('select', 'account-key-selection', [$request]),
-        step('request', 'receiving-public-request', [$request, ['key' => ['step' => 'select', 'output' => 'key']]]),
-    ] : [step('request', 'select-and-prepare', [$request])];
-    $steps[] = step('generic', 'public-address-entry', [['request' => ['step' => 'request', 'output' => 'generic']]], 'composition');
-    $steps[] = step('result', 'receiving-address-result', [$request, ['generic' => ['step' => 'generic', 'output' => 'result']]]);
-    return flow('receiving-address', $steps, 'result');
-}
-
-// Each source is resolved once into the same plan inspected and run by the driver.
-// Extra roots exist only in the isolated multi-input adversarial harness.
-function links(array $bindings, array $inputs, array $outputs, array &$unused): array
-{
-    $resolved = [];
-    foreach ($bindings as ['port' => $port, 'source' => $source]) {
-        if (isset($resolved[$port])) {
-            throw new SemanticRejected('duplicate-port');
+/**
+ * Verifies all 6 C2 route plans + reached subcompositions through BoundedLineageChecker
+ * in a single pass per route (no weakened bridge catalogue):
+ * - C3 historical 2A mode delegates directly to BoundedLineageChecker::verifyCatalogueRoutes().
+ * - Agreed C4 2C+A1 mode resolves each route via C2 resolvePlan(), verifies every reached
+ *   subcomposition (hash160 + terminal key-hash-address) via BoundedLineageChecker::verifyCatalogueFlow()
+ *   with a privately scoped cache, materializes A1 (admit @network) + A2 ($request.relativePath),
+ *   and verifies the final 5-step plan once against the strict C4 catalogue.
+ *
+ * @return array<string, array{plan: array<string, mixed>, report: \M05C3Lab\SemanticReport}>
+ */
+function verifyPublicRoutes(
+    array $source,
+    array $routes,
+    bool $withSeparateDepth = false,
+    bool $bindAdmitNetwork = true,
+): array {
+    $flows = [];
+    foreach ($source as $i => $row) {
+        indexFlow($flows, selectedFlow($row, $i));
+    }
+    if (count($routes) !== 6) {
+        throw new SemanticRejected('route-coverage');
+    }
+    if ($withSeparateDepth && !$bindAdmitNetwork) {
+        $specs = [];
+        foreach ($routes as [$root, $targets, $network, $policy]) {
+            $specs["$network/$policy"] = [$root, fixtureTargets(['targets' => $targets]), $network, $policy];
         }
-        $resolved[$port] = match ($source[0]) {
-            'input' => $inputs[$source[1]] ?? throw new SemanticRejected('unknown-input'),
-            'output' => $outputs[$source[1]][$source[2]] ?? throw new SemanticRejected('unknown-output'),
-            default => throw new SemanticRejected('unsupported-source'),
-        };
-        if ($source[0] === 'output') {
-            unset($unused[$source[1]]);
+        $checked = BoundedLineageChecker::verifyCatalogueRoutes($flows, $specs);
+        if (count($checked) !== 6) {
+            throw new SemanticRejected('route-coverage');
         }
+        return $checked;
     }
-    return $resolved;
+
+    $strictC4Catalogue = c4RouteCatalogue($withSeparateDepth, requireAdmitNetwork: $bindAdmitNetwork);
+    $verifiedSubs = [];
+    $verified = [];
+    foreach ($routes as [$root, $targets, $network, $policy]) {
+        $key = "$network/$policy";
+        $normalizedTargets = fixtureTargets(['targets' => $targets]);
+        $resolvedPlan = resolvePlan(
+            $flows,
+            $root,
+            $normalizedTargets,
+            $network,
+            null,
+            'c4-catalogue-route',
+            ProbeOriginBuild::WithNodeRecords,
+        );
+
+        // Verify every reached subcomposition's own declared contract against this same indexed catalogue.
+        $bindingsByStep = [];
+        foreach ($normalizedTargets as $entry) {
+            if (count($entry['at']) === 1) {
+                $bindingsByStep[$entry['at'][0]] = $entry['composition'];
+            }
+        }
+        foreach ($flows[$root]['steps'] as $step) {
+            if ($step['kind'] === 'capability') {
+                continue;
+            }
+            $childId = $step['kind'] === 'intent'
+                ? ($bindingsByStep[$step['id']] ?? throw new SemanticRejected('missing-occurrence-binding'))
+                : $step['target'];
+            $childContract = $flows[$childId]['contract'];
+            $childPolicy = $childContract === 'key-hash-address' ? $policy : null;
+            $subKey = $childId . "\0" . ($childPolicy ?? '');
+            if (!isset($verifiedSubs[$subKey])) {
+                BoundedLineageChecker::verifyCatalogueFlow(
+                    $flows,
+                    $childId,
+                    [],
+                    $network,
+                    $childPolicy,
+                    $strictC4Catalogue,
+                );
+                $verifiedSubs[$subKey] = true;
+            }
+        }
+
+        $finalPlan = $bindAdmitNetwork
+            ? bindAdmitNetworkParameter($resolvedPlan, null, projectRelativePath: !$withSeparateDepth)
+            : $resolvedPlan;
+        $report = BoundedLineageChecker::verify($finalPlan, $flows[$root]['contract'], $policy, $strictC4Catalogue);
+        if ($report->contract !== 'public-address') {
+            throw new SemanticRejected('wrong-body');
+        }
+        $verified[$key] = ['plan' => $finalPlan, 'report' => $report];
+    }
+    if (count($verified) !== 6) {
+        throw new SemanticRejected('route-coverage');
+    }
+    return $verified;
 }
 
-// Only admitted public bodies (verified by C3) and previously checked C4
-// compositions can supply call signatures. There is no author type assertion.
-function signature(array $step, array $calls): array
-{
-    $target = $step['target'];
-    if ($step['kind'] === 'composition') {
-        return $calls[$target] ?? throw new SemanticRejected('unbound-call');
+function resolveDescriptorBinding(
+    array $binding,
+    array $inputs,
+    array $outputs,
+    array &$unused,
+): SemanticFact {
+    $source = $binding['source'];
+    if ($source[0] === 'input') {
+        return $inputs[$source[1]] ?? throw new SemanticRejected('unknown-input');
     }
-    if ($step['kind'] !== 'capability') {
-        throw new SemanticRejected('invalid-kind');
+    if ($source[0] === 'output') {
+        unset($unused[$source[1]]);
+        return $outputs[$source[1]][$source[2]] ?? throw new SemanticRejected('unknown-output');
     }
-    if ($target === 'extended-public-key-admission') {
-        $spec = semanticCatalogue()['capabilities'][$target];
-        return [['request' => array_key_first($spec['inputs']['request'])], 'node', $spec['outputs']['node']];
-    }
-    return CAPABILITIES[$target] ?? throw new SemanticRejected('unknown-capability');
+    throw new SemanticRejected('unsupported-source');
 }
 
-/** Return a normalized plan or reject a type, origin, shape or scope violation. */
-function verifyFlow(array $source, array $calls, array $extraRoots = []): array
+function parseEntryStep(array $row, string $owner, int $index): array
 {
-    mapFields($source, ['id', 'contract', 'steps', 'outputs']);
-    $id = identifier($source['id']);
-    if (!isset(ROOTS[$id]) || $source['contract'] !== $id || !is_array($source['steps'])
-        || !array_is_list($source['steps']) || !$source['steps']) {
+    if (isset($row['entry'])) {
+        mapFields($row, ['id', 'entry', 'inputs', 'parameters'], [], $owner, $index);
+        $id = identifier($row['id']);
+        $target = identifier($row['entry']);
+        return [
+            'id' => $id,
+            'kind' => 'entry',
+            'target' => $target,
+            'inputs' => selectedLinks($row['inputs'], $owner, 'inputs', $id),
+            'parameters' => selectedLinks($row['parameters'], $owner, 'parameters', $id),
+        ];
+    }
+    return keyedTargetStep($row, selectedLinks(...), $owner, $index);
+}
+
+/**
+ * Verifies the 5B inspectable derive-public-address descriptor:
+ *   raw-public-request-admission -> explicit intent router -> verified public-address routes + @network.
+ *
+ * @param array<string, array{plan: array<string, mixed>, report: \M05C3Lab\SemanticReport}> $verifiedRoutes
+ * @param array<string, string> $entryTargets Entry-to-entry edges for cycle detection
+ */
+function verifyPublicEntryDescriptor(array $descriptor, array $verifiedRoutes, array &$entryEdges): array
+{
+    mapFields($descriptor, ['id', 'input', 'output', 'prelude', 'router']);
+    $id = identifier($descriptor['id']);
+    if ($id !== 'derive-public-address'
+        || $descriptor['input'] !== 'raw-public-request'
+        || $descriptor['output'] !== 'public-address-result'
+    ) {
         throw new SemanticRejected('invalid-entry');
     }
-    [$input, $export] = ROOTS[$id];
-    $root = new ProbeRootInput('request');
-    $inputs = ['request' => new SemanticFact($input, $root, requestOrigin: $root)] + $extraRoots;
-    $steps = $outputs = $unused = [];
-    foreach ($source['steps'] as $i => $row) {
-        $step = keyedTargetStep($row, selectedLinks(...), $id, $i);
+
+    $rawRoot = new ProbeRootInput('request');
+    $inputs = ['request' => new SemanticFact('raw-public-request', $rawRoot, requestOrigin: $rawRoot)];
+    $outputs = $unused = [];
+
+    $prelude = parseEntryStep($descriptor['prelude'], $id, 0);
+    if ($prelude['kind'] === 'entry') {
+        $entryEdges[$id][] = $prelude['target'];
+        throw new SemanticRejected('invalid-prelude');
+    }
+    if ($prelude['kind'] !== 'capability' || $prelude['target'] !== 'raw-public-request-admission') {
+        throw new SemanticRejected('invalid-prelude');
+    }
+    if ($prelude['parameters'] !== [] || count($prelude['inputs']) !== 1 || $prelude['inputs'][0]['port'] !== 'request') {
+        throw new SemanticRejected('port-coverage');
+    }
+    $preludeIn = resolveDescriptorBinding($prelude['inputs'][0], $inputs, $outputs, $unused);
+    if ($preludeIn->type !== 'raw-public-request' || $preludeIn->requestOrigin !== $rawRoot) {
+        throw new SemanticRejected('expected-raw-public-request');
+    }
+    $outputs[$prelude['id']]['request'] = new SemanticFact(
+        'admitted-public-request',
+        new ProbeOutputOrigin([$id, $prelude['id']], 'request'),
+        requestOrigin: $rawRoot,
+    );
+    $unused[$prelude['id']] = true;
+
+    $router = $descriptor['router'];
+    if (!is_array($router)) {
+        throw new SemanticRejected('invalid-router');
+    }
+    mapFields($router, ['input', 'routes'], [], $id);
+    if (isset($router['entry'])) {
+        $entryEdges[$id][] = $router['entry'];
+    }
+    $routerSource = selectedLinks([['request' => $router['input']]], $id, 'router')[0];
+    $routerFact = resolveDescriptorBinding($routerSource, $inputs, $outputs, $unused);
+    if ($routerFact->type !== 'admitted-public-request') {
+        throw new SemanticRejected('expected-admitted-public-request');
+    }
+    if ($routerFact->requestOrigin !== $rawRoot) {
+        throw new SemanticRejected('foreign-request');
+    }
+    if ($unused !== []) {
+        throw new SemanticRejected('unused-step');
+    }
+
+    $routerRoutes = $router['routes'];
+    if (!is_array($routerRoutes) || count($routerRoutes) !== count(REQUIRED_PUBLIC_ROUTES)) {
+        throw new SemanticRejected('missing-route');
+    }
+    $boundRouter = [];
+    foreach (REQUIRED_PUBLIC_ROUTES as $key => [$expectedNet, $expectedPolicy]) {
+        if (!isset($routerRoutes[$key]) || !is_array($routerRoutes[$key])) {
+            throw new SemanticRejected('missing-route');
+        }
+        $row = $routerRoutes[$key];
+        mapFields($row, ['network', 'policy', 'definition', 'route', 'bindNetworkParameter'], ['entry'], $id);
+        if (isset($row['entry'])) {
+            $entryEdges[$id][] = identifier($row['entry']);
+        }
+        if ($row['network'] !== $expectedNet || $row['policy'] !== $expectedPolicy) {
+            throw new SemanticRejected('router-policy-mismatch');
+        }
+        if (!$row['definition'] instanceof Network) {
+            throw new SemanticRejected('invalid-network-definition');
+        }
+        if ($row['definition']->identifier !== $expectedNet) {
+            throw new SemanticRejected('router-network-mismatch');
+        }
+        if (!isset($row['definition']->versionsByPolicy()[$expectedPolicy])) {
+            throw new SemanticRejected('router-policy-mismatch');
+        }
+        if ($row['bindNetworkParameter'] !== true) {
+            throw new SemanticRejected('missing-network-binding');
+        }
+        $routeKey = $row['route'];
+        if (!is_string($routeKey) || !isset($verifiedRoutes[$routeKey])) {
+            throw new SemanticRejected('missing-route');
+        }
+        $checked = $verifiedRoutes[$routeKey];
+        if ($checked['report']->contract !== 'public-address') {
+            throw new SemanticRejected('wrong-body');
+        }
+        if (($checked['report']->exports['result']->terminalPolicy ?? null) !== $expectedPolicy) {
+            throw new SemanticRejected('router-policy-mismatch');
+        }
+        $boundRouter[$key] = [
+            'network' => $expectedNet,
+            'policy' => $expectedPolicy,
+            'definition' => $row['definition'],
+            'route' => $routeKey,
+            'plan' => $checked['plan'],
+        ];
+    }
+
+    return [
+        'id' => $id,
+        'prelude' => $prelude,
+        'router' => $boundRouter,
+    ];
+}
+
+/**
+ * Verifies the 5B inspectable derive-receiving-address descriptor:
+ *   raw-receiving-request-admission -> 4A (or 4B comparison) workflow calling bound entry derive-public-address.
+ *
+ * @param array<string, SemanticFact> $extraRoots Used only by isolated multi-root adversarial harness
+ */
+function verifyReceivingEntryDescriptor(
+    array $descriptor,
+    array $boundEntries,
+    array &$entryEdges,
+    array $extraRoots = [],
+): array {
+    mapFields($descriptor, ['id', 'input', 'output', 'prelude', 'steps', 'outputs']);
+    $id = identifier($descriptor['id']);
+    if ($id !== 'derive-receiving-address'
+        || $descriptor['input'] !== 'raw-receiving-request'
+        || $descriptor['output'] !== 'receiving-address-result'
+        || !is_array($descriptor['steps'])
+        || !array_is_list($descriptor['steps'])
+        || $descriptor['steps'] === []
+    ) {
+        throw new SemanticRejected('invalid-entry');
+    }
+
+    $rawRoot = new ProbeRootInput('request');
+    $inputs = ['request' => new SemanticFact('raw-receiving-request', $rawRoot, requestOrigin: $rawRoot)] + $extraRoots;
+    $outputs = $unused = [];
+
+    $prelude = parseEntryStep($descriptor['prelude'], $id, 0);
+    if ($prelude['kind'] !== 'capability' || $prelude['target'] !== 'raw-receiving-request-admission') {
+        throw new SemanticRejected('invalid-prelude');
+    }
+    if ($prelude['parameters'] !== [] || count($prelude['inputs']) !== 1 || $prelude['inputs'][0]['port'] !== 'request') {
+        throw new SemanticRejected('port-coverage');
+    }
+    $preludeIn = resolveDescriptorBinding($prelude['inputs'][0], $inputs, $outputs, $unused);
+    if ($preludeIn->type !== 'raw-receiving-request' || $preludeIn->requestOrigin !== $rawRoot) {
+        throw new SemanticRejected('expected-raw-receiving-request');
+    }
+    $outputs[$prelude['id']]['request'] = new SemanticFact(
+        'admitted-receiving-request',
+        new ProbeOutputOrigin([$id, $prelude['id']], 'request'),
+        requestOrigin: $rawRoot,
+    );
+    $unused[$prelude['id']] = true;
+
+    $steps = [];
+    foreach ($descriptor['steps'] as $i => $row) {
+        $step = parseEntryStep($row, $id, $i + 1);
         $name = $step['id'];
         if (isset($outputs[$name])) {
             throw new SemanticRejected('duplicate-step');
         }
-        [$ports, $port, $type] = signature($step, $calls);
-        $args = links($step['inputs'], $inputs, $outputs, $unused);
-        if ($step['parameters'] || count($args) !== count($ports)) {
+        $kind = $step['kind'];
+        $target = $step['target'];
+        if ($kind === 'composition') {
+            if ($target === 'public-address') {
+                // Receiving MUST invoke the bound generic entry (with raw admission prelude),
+                // never the admitted public-address route directly (PIP00010 parity).
+                $arg = $step['inputs'][0] ?? null;
+                if ($arg !== null) {
+                    $fact = resolveDescriptorBinding($arg, $inputs, $outputs, $unused);
+                    if ($fact->type !== 'admitted-public-request') {
+                        throw new SemanticRejected('expected-admitted-public-request');
+                    }
+                }
+                throw new SemanticRejected('generic-entry-required');
+            }
+            throw new SemanticRejected('unbound-call');
+        }
+        if ($kind === 'entry') {
+            if (!isset($boundEntries[$target])) {
+                throw new SemanticRejected('unknown-entry');
+            }
+            $entryEdges[$id][] = $target;
+            $ports = ['request' => $boundEntries[$target]['input']];
+            $outPort = 'result';
+            $outType = $boundEntries[$target]['output'];
+        } elseif ($kind === 'capability') {
+            if ($target === 'extended-public-key-admission') {
+                $spec = semanticCatalogue()['capabilities'][$target];
+                $ports = ['request' => array_key_first($spec['inputs']['request'])];
+                $outPort = 'node';
+                $outType = $spec['outputs']['node'];
+            } else {
+                [$ports, $outPort, $outType] = ENTRY_CAPABILITIES[$target]
+                    ?? throw new SemanticRejected('unknown-capability');
+            }
+        } else {
+            throw new SemanticRejected('invalid-kind');
+        }
+
+        $args = [];
+        foreach ($step['inputs'] as $binding) {
+            if (isset($args[$binding['port']])) {
+                throw new SemanticRejected('duplicate-port');
+            }
+            $args[$binding['port']] = resolveDescriptorBinding($binding, $inputs, $outputs, $unused);
+        }
+        if ($step['parameters'] !== [] || count($args) !== count($ports)) {
             throw new SemanticRejected('port-coverage');
         }
-        foreach ($ports as $key => $expected) {
-            if (!isset($args[$key]) || $args[$key]->type !== $expected) {
-                throw new SemanticRejected("expected-$expected");
+        foreach ($ports as $port => $expectedType) {
+            if (!isset($args[$port]) || $args[$port]->type !== $expectedType) {
+                throw new SemanticRejected("expected-$expectedType");
             }
-            if ($args[$key]->requestOrigin !== $args['request']->requestOrigin) {
+            if ($args[$port]->requestOrigin !== $args['request']->requestOrigin) {
                 throw new SemanticRejected('foreign-request');
             }
         }
-        // Even a locally admitted generic request cannot replace the bound entry.
-        if ($id !== 'public-address-entry' && $step['target'] === 'public-address') {
-            throw new SemanticRejected('generic-entry-required');
-        }
-        $outputs[$name][$port] = new SemanticFact($type, new ProbeOutputOrigin([$id, $name], $port),
-            requestOrigin: $args['request']->requestOrigin);
+        $outputs[$name][$outPort] = new SemanticFact(
+            $outType,
+            new ProbeOutputOrigin([$id, $name], $outPort),
+            requestOrigin: $args['request']->requestOrigin,
+        );
         $unused[$name] = true;
-        $steps[] = $step + ['output' => $port];
+        $steps[] = $step + ['output' => $outPort];
     }
-    $bindings = selectedLinks($source['outputs'], $id, 'outputs');
-    $result = links($bindings, $inputs, $outputs, $unused);
-    if (count($result) !== 1 || !isset($result['result']) || $result['result']->type !== $export
-        || $result['result']->requestOrigin !== $root || $bindings[0]['source'][0] !== 'output') {
+
+    $exportBindings = selectedLinks($descriptor['outputs'], $id, 'outputs');
+    $exportArgs = [];
+    foreach ($exportBindings as $binding) {
+        if (isset($exportArgs[$binding['port']])) {
+            throw new SemanticRejected('duplicate-port');
+        }
+        $exportArgs[$binding['port']] = resolveDescriptorBinding($binding, $inputs, $outputs, $unused);
+    }
+    if (count($exportArgs) !== 1
+        || !isset($exportArgs['result'])
+        || $exportArgs['result']->type !== 'receiving-address-result'
+        || $exportArgs['result']->requestOrigin !== $rawRoot
+        || $exportBindings[0]['source'][0] !== 'output'
+    ) {
         throw new SemanticRejected('invalid-export');
     }
-    if ($unused) {
+    if ($unused !== []) {
         throw new SemanticRejected('unused-step');
     }
-    return ['steps' => $steps, 'outputs' => $bindings];
+
+    return [
+        'id' => $id,
+        'prelude' => $prelude,
+        'steps' => $steps,
+        'outputs' => $exportBindings,
+    ];
 }
 
-function publicPlans(array $source, array $routes): array
+function checkEntryAcyclicity(array $entryEdges): void
 {
-    $flows = $specs = $plans = [];
-    foreach ($source as $i => $row) {
-        indexFlow($flows, selectedFlow($row, $i));
-    }
-    foreach ($routes as [$root, $targets, $network, $policy]) {
-        $specs["$network/$policy"] = [$root, fixtureTargets(['targets' => $targets]), $network, $policy];
-    }
-    foreach (BoundedLineageChecker::verifyCatalogueRoutes($flows, $specs) as $key => $checked) {
-        if ($checked['report']->contract !== 'public-address') {
-            throw new SemanticRejected('wrong-body');
+    $visiting = $visited = [];
+    $dfs = static function (string $node) use (&$dfs, $entryEdges, &$visiting, &$visited): void {
+        if (isset($visiting[$node])) {
+            throw new SemanticRejected('entry-cycle', "Cyclic entry dependency involving '$node'");
         }
-        $plans[$key] = $checked['plan'];
+        if (isset($visited[$node])) {
+            return;
+        }
+        $visiting[$node] = true;
+        foreach ($entryEdges[$node] ?? [] as $next) {
+            $dfs($next);
+        }
+        unset($visiting[$node]);
+        $visited[$node] = true;
+    };
+    foreach (array_keys($entryEdges) as $node) {
+        $dfs($node);
     }
-    if (count($routes) !== 6 || count($plans) !== 6) {
-        throw new SemanticRejected('route-coverage');
-    }
-    return $plans;
 }
 
-// Fixed, dependency-ordered lab assembly. The same two bridges can instead
-// belong to assembly (absent from authored sources, still inspected and checked).
-function assemble(array $source, array $routes, array $catalogue, array $assembly): array
-{
-    $plans = publicPlans($source, $routes);
-    $body = semanticCatalogue()['contracts']['public-address'];
-    $calls = ['public-address' => [$body['inputs'], 'result', $body['outputs']['result']]];
-    $flows = [];
-    foreach (array_merge($catalogue, $assembly) as $row) {
-        indexFlow($flows, $row);
-    }
-    if (count($flows) !== count(ROOTS)) {
-        throw new SemanticRejected('entry-coverage');
-    }
-    $entries = [];
-    foreach (ROOTS as $id => [$input, $output]) {
-        $entries[$id] = verifyFlow($flows[$id] ?? throw new SemanticRejected('missing-entry'), $calls);
-        $calls[$id] = [['request' => $input], 'result', $output];
-    }
-    return compact('plans', 'entries');
+/**
+ * Unified 5B assembly verification in one single setup pass:
+ *   1) C2 single-read + BoundedLineageChecker::verifyCatalogueRoutes() (+ A1 @network on admit)
+ *   2) Inspectable derive-public-address descriptor (prelude + explicit intent router)
+ *   3) Inspectable derive-receiving-address descriptor (prelude + 4A workflow -> bound generic entry)
+ *   4) Entry-level acyclicity check
+ */
+function verifyCompleteAssembly(
+    array $routeSource,
+    array $routeSpecs,
+    array $publicDescriptor,
+    array $receivingDescriptor,
+    bool $withSeparateDepth = false,
+    bool $bindAdmitNetwork = true,
+): array {
+    $verifiedRoutes = verifyPublicRoutes($routeSource, $routeSpecs, $withSeparateDepth, $bindAdmitNetwork);
+    $entryEdges = [
+        'derive-public-address' => [],
+        'derive-receiving-address' => [],
+    ];
+    $publicEntry = verifyPublicEntryDescriptor($publicDescriptor, $verifiedRoutes, $entryEdges);
+    $boundEntries = [
+        'derive-public-address' => [
+            'input' => 'raw-public-request',
+            'output' => 'public-address-result',
+        ],
+    ];
+    $receivingEntry = verifyReceivingEntryDescriptor($receivingDescriptor, $boundEntries, $entryEdges);
+    checkEntryAcyclicity($entryEdges);
+
+    return [
+        'routes' => $verifiedRoutes,
+        'entries' => [
+            'derive-public-address' => $publicEntry,
+            'derive-receiving-address' => $receivingEntry,
+        ],
+    ];
 }
 
-// Runtime doubles. DomainException messages stand for failure categories.
-// No provisioning, provider work or cryptographic correctness is simulated.
+// Runtime doubles driven strictly from the verified 5B assembly descriptors (single source of truth).
 
 function coordinate(mixed $value): int
 {
@@ -214,18 +722,28 @@ final class Runtime
     public array $trace = [];
     public array $lookups = [];
     public array $genericInputs = [];
+    public array $boundRouteNetworks = [];
 
+    /**
+     * @param array<string, Network> $networks
+     * @param list<array{0: array{0: string, 1: string, 2: int}, 1: string, 2?: int}> $rows
+     */
     public function __construct(
-        private readonly array $checked,
+        private readonly array $assembly,
         private readonly array $networks,
         private readonly array $rows,
         private readonly array $resultFault = [],
         private readonly bool $providerDown = false,
     ) {}
 
+    public function derivePublic(mixed $network, mixed $policy, mixed $key, mixed $path): array
+    {
+        return $this->runPublicEntry(compact('network', 'policy', 'key', 'path'));
+    }
+
     public function receive(mixed $network, mixed $account, mixed $index, mixed $policy): array
     {
-        return $this->run('receiving-address-entry', compact('network', 'account', 'index', 'policy'));
+        return $this->runReceivingEntry(compact('network', 'account', 'index', 'policy'));
     }
 
     private function definition(mixed $network): Network
@@ -240,12 +758,12 @@ final class Runtime
         return $bound;
     }
 
-    private function admit(array $raw, bool $public): array
+    private function admitRaw(array $raw, bool $public): array
     {
         $network = $this->definition($raw['network']);
         if ($public) {
             $path = $raw['path'];
-            if (!is_array($path) || !$path || count($path) > 255 || !array_is_list($path)) {
+            if (!is_array($path) || $path === [] || count($path) > 255 || !array_is_list($path)) {
                 throw new \DomainException('PATH_BOUNDS');
             }
             $owned = [];
@@ -277,12 +795,17 @@ final class Runtime
     {
         $tuple = [$this->definition($network)->identifier, $policy, $account];
         $this->lookups[] = $tuple;
-        foreach ($this->rows as [$selector, $text]) {
-            if ($tuple === $selector) {
-                return $text;
+        foreach ($this->rows as $row) {
+            if ($tuple === $row[0]) {
+                return $row[1];
             }
         }
         throw new \DomainException('MISSING_ACCOUNT_MAPPING');
+    }
+
+    private function keyDepthForFixture(string $key): int
+    {
+        return $key === 'fixture-key-depth-254' ? 254 : 3;
     }
 
     private function select(array $r): string
@@ -295,82 +818,106 @@ final class Runtime
         return ['network' => $r['network'], 'policy' => $r['policy'], 'key' => $key, 'path' => [0, $r['index']]];
     }
 
-    private function body(array $r): array
+    private function runPublicEntry(array $raw): array
     {
-        $network = $r['network']->identifier;
-        $policy = $r['policy'];
-        if (!isset($this->checked['plans']["$network/$policy"])) {
-            throw new \DomainException('UNSUPPORTED_INTENT');
-        }
+        $this->genericInputs[] = $raw;
+        $entry = $this->assembly['entries']['derive-public-address'];
+        $this->trace[] = $entry['prelude']['target'];
+        $admitted = $this->admitRaw($raw, true);
+
+        $routeKey = $admitted['network']->identifier . '/' . $admitted['policy'];
+        $route = $entry['router'][$routeKey] ?? throw new \DomainException('UNSUPPORTED_INTENT');
+        // Explicit @network bound from the verified router entry (A1 + 5B).
+        $boundNetwork = $route['definition'];
+        $this->boundRouteNetworks[] = $boundNetwork->identifier;
+
+        $this->trace[] = 'public-address';
         $this->trace[] = 'extended-public-key-admission';
         if ($this->providerDown) {
             throw new \DomainException('PROVIDER_FAILURE');
         }
-        if ($r['key'] !== 'fixture-key') {
+        if (!in_array($admitted['key'], ['fixture-key', 'fixture-key-depth-254'], true)) {
             throw new \DomainException('MALFORMED_INPUT');
         }
-        return $this->afterAdmission('fixture-node', $network, $policy, $r['path']);
+        $importedDepth = $this->keyDepthForFixture($admitted['key']);
+
+        // 2C: mandatory pre-HMAC remaining-depth guard inside ckd-public-path.
+        $this->trace[] = 'ckd-public-path';
+        if (count($admitted['path']) > 255 - $importedDepth) {
+            throw new \DomainException('PATH_BOUNDS');
+        }
+
+        return $this->afterDerivation($boundNetwork->identifier, $admitted['policy'], $admitted['path']);
     }
 
-    private function afterAdmission(string $node, string $network, string $policy, array $path): array
+    private function afterDerivation(string $network, string $policy, array $path): array
     {
-        if ($node !== 'fixture-node') {
-            throw new \LogicException('invalid fixture');
-        }
         $this->trace[] = 'public-address-result';
         return $this->resultFault + compact('network', 'policy') + [
-            'relativePath' => $path, 'address' => 'fixture-' . implode('-', $path),
+            'relativePath' => $path,
+            'address' => 'fixture-' . implode('-', $path),
         ];
     }
 
-    // Negative control only. Same lookup and result checks, but pretend the
-    // row also retained a node admitted while the provider was healthy.
+    // Negative control only: pretend the account source cached an admitted node
+    // while the provider was healthy, bypassing derive-public-address admission.
     public function shortcut(array $raw): array
     {
-        $r = $this->admit($raw, false);
-        $generic = $this->prepare($r, $this->select($r));
-        return $this->finish($r, $this->afterAdmission('fixture-node', $generic['network']->identifier,
-            $generic['policy'], $generic['path']));
+        $admitted = $this->admitRaw($raw, false);
+        $generic = $this->prepare($admitted, $this->select($admitted));
+        return $this->finish($admitted, $this->afterDerivation(
+            $generic['network']->identifier,
+            $generic['policy'],
+            $generic['path'],
+        ));
     }
 
     private function finish(array $r, array $generic): array
     {
-        if ($generic['network'] !== $r['network']->identifier || $generic['policy'] !== $r['policy']
-            || $generic['relativePath'] !== [0, $r['index']]) {
-            // Provisional C6 category for an owned invariant violation.
+        if ($generic['network'] !== $r['network']->identifier
+            || $generic['policy'] !== $r['policy']
+            || $generic['relativePath'] !== [0, $r['index']]
+        ) {
+            // Provisional C6 category for unexpected owned invariant violation.
             throw new \DomainException('INTERNAL_FAILURE');
         }
-        return ['address' => $generic['address'], 'network' => $generic['network'], 'policy' => $r['policy'],
-            'account' => $r['account'], 'branch' => 0, 'index' => $r['index']];
+        return [
+            'address' => $generic['address'],
+            'network' => $generic['network'],
+            'policy' => $r['policy'],
+            'account' => $r['account'],
+            'branch' => 0,
+            'index' => $r['index'],
+        ];
     }
 
-    /** Execute a checked fixture entry, returning a complete result or throwing at first failure. */
-    public function run(string $id, array $request): array
+    private function runReceivingEntry(array $raw): array
     {
-        if ($id === 'public-address') {
-            return $this->body($request);
-        }
-        if ($id === 'public-address-entry') {
-            $this->genericInputs[] = $request;
-        }
-        $plan = $this->checked['entries'][$id];
-        $outputs = $unused = [];
-        $inputs = compact('request');
-        foreach ($plan['steps'] as $step) {
-            $args = links($step['inputs'], $inputs, $outputs, $unused);
-            $r = $args['request'];
+        $entry = $this->assembly['entries']['derive-receiving-address'];
+        $this->trace[] = $entry['prelude']['target'];
+        $admitted = $this->admitRaw($raw, false);
+
+        $outputs = [$entry['prelude']['id'] => ['request' => $admitted]];
+        $inputs = ['request' => $raw];
+        foreach ($entry['steps'] as $step) {
+            $args = [];
+            foreach ($step['inputs'] as $binding) {
+                $src = $binding['source'];
+                $args[$binding['port']] = $src[0] === 'input'
+                    ? $inputs[$src[1]]
+                    : $outputs[$src[1]][$src[2]];
+            }
             $target = $step['target'];
             $this->trace[] = $target;
             $outputs[$step['id']][$step['output']] = match ($target) {
-                'raw-receiving-request-admission' => $this->admit($r, false),
-                'raw-public-request-admission' => $this->admit($r, true),
-                'account-key-selection' => $this->select($r),
-                'receiving-public-request' => $this->prepare($r, $args['key']),
-                'select-and-prepare' => $this->prepare($r, $this->select($r)),
-                'receiving-address-result' => $this->finish($r, $args['generic']),
-                default => $this->run($target, $r),
+                'account-key-selection' => $this->select($args['request']),
+                'receiving-public-request' => $this->prepare($args['request'], $args['key']),
+                'select-and-prepare' => $this->prepare($args['request'], $this->select($args['request'])),
+                'derive-public-address' => $this->runPublicEntry($args['request']),
+                'receiving-address-result' => $this->finish($args['request'], $args['generic']),
             };
         }
-        return links($plan['outputs'], $inputs, $outputs, $unused)['result'];
+        $exportSrc = $entry['outputs'][0]['source'];
+        return $outputs[$exportSrc[1]][$exportSrc[2]];
     }
 }

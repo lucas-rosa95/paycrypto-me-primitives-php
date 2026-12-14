@@ -37,6 +37,7 @@ final class Doubles
 {
     public array $stages = [];
     public int $pointAdmissions = 0;
+    public int $pointParses = 0; // Single-parse ECC optimization (B): count curve decompressions.
     public int $eccCalls = 0; // Derivation/output additions, separate from imported point admission.
     public int $hmacCalls = 0;
     public array $attempts = [];
@@ -58,6 +59,7 @@ final class Doubles
     public function admit(string $point): string
     {
         ++$this->pointAdmissions;
+        ++$this->pointParses;
         return $point === 'off-curve' ? throw new Failure('MALFORMED_INPUT') : $point;
     }
 
@@ -68,13 +70,21 @@ final class Doubles
         return [$this->tweaks[$index] ?? "t$index", "$parent->chainCode/$index"];
     }
 
+    // M06 optimization (B): validate shape & parse compressed point ONCE.
+    // On zero tweak, canonical-check and return identity with 0 curve additions (preserving C3);
+    // on non-zero tweak, reuse the already-parsed point directly for parsed + tweak*G.
     public function addScalar(string $point, string $tweak): PointAdditionOutcome
     {
+        ++$this->pointParses;
+        if ($point === 'off-curve') {
+            throw new Failure('MALFORMED_INPUT');
+        }
+        if ($tweak === 'zero') {
+            return PointAdditionOutcome::finite($point);
+        }
         ++$this->eccCalls;
-        $this->admit($point);
         return match ($tweak) {
             'cancels' => PointAdditionOutcome::confirmedInfinity(),
-            'zero' => PointAdditionOutcome::finite($point),
             default => PointAdditionOutcome::finite("$point+$tweak"),
         };
     }
@@ -130,6 +140,37 @@ function composedAdmission(Doubles $io, array $steps, string $text, Envelope $fi
         }
     }
     return $node;
+}
+
+// 1B-Staged: stronger alternative adding 4 intermediate semantic types to force order at setup.
+// Prevents reordering, but introduces 4 single-consumer intermediate types and cannot run as a
+// standalone provisioning call without wrapping a 5-step plan.
+const STAGED_TYPES = [
+    'base58check-decode' => ['raw-key-text', 'decoded-envelope'],
+    'structure-metadata' => ['decoded-envelope', 'metadata-valid-envelope'],
+    'version-eligibility' => ['metadata-valid-envelope', 'version-eligible-envelope'],
+    'point-validity' => ['version-eligible-envelope', 'point-valid-envelope'],
+    'intent-compatibility' => ['point-valid-envelope', 'admitted-public-node'],
+];
+
+function checkStagedAdmission(array $steps): int
+{
+    $current = 'raw-key-text';
+    $intermediateTypes = [];
+    foreach ($steps as $stage) {
+        [$expectedIn, $producedOut] = STAGED_TYPES[$stage] ?? throw new Failure('INVALID_DEFINITION');
+        if ($current !== $expectedIn) {
+            throw new Failure('INVALID_DEFINITION');
+        }
+        if ($producedOut !== 'admitted-public-node') {
+            $intermediateTypes[] = $producedOut;
+        }
+        $current = $producedOut;
+    }
+    if ($current !== 'admitted-public-node') {
+        throw new Failure('INVALID_DEFINITION');
+    }
+    return count($intermediateTypes);
 }
 
 // A owns the order. No catalogue argument can change it.
@@ -200,7 +241,16 @@ function child(Node $parent, int $index, string $key, string $right, string $fin
     return new Node($parent->version, $parent->depth + 1, $fingerprint, $index, $right, $key);
 }
 
-// A: direct callers get the same protection even without a composition.
+// Internal exact-index single-edge operation (M02 O01) inside 3A CkdPublicDerivation.
+function deriveChild(Doubles $io, Node $parent, int $index): Node
+{
+    [$left, $right] = $io->hmac($parent, $index);
+    $key = tweak($io, $parent->publicKey, $left);
+    return child($parent, $index, $key, $right, fingerprint($io, $parent));
+}
+
+// 3A: direct callers get mandatory pre-loop remaining-depth protection (2C) and
+// bounded internal iteration over deriveChild() without exposing loops in the DAG.
 function derive(Doubles $io, Node $parent, mixed $path): Node
 {
     if (!is_array($path) || !$path || count($path) > 255 || !array_is_list($path)) {
@@ -213,9 +263,33 @@ function derive(Doubles $io, Node $parent, mixed $path): Node
     }
     remainingDepth($io, $parent, $path, 'derive');
     foreach ($path as $index) {
-        [$left, $right] = $io->hmac($parent, $index);
-        $key = tweak($io, $parent->publicKey, $left);
-        $parent = child($parent, $index, $key, $right, fingerprint($io, $parent));
+        $parent = deriveChild($io, $parent, $index);
+    }
+    return $parent;
+}
+
+// 3C: single-edge ckd-public-child exposed as composition steps (1 step/edge, still requires
+// either a declarative loop primitive or 255 length-specialized plans).
+function singleEdgePlan(int $length): array
+{
+    $plan = [];
+    for ($i = 0; $i < $length; ++$i) {
+        $plan[] = [$i, 'ckd-public-child'];
+    }
+    return $plan;
+}
+
+function runSingleEdgePlan(Doubles $io, Node $parent, array $path, array $plan): Node
+{
+    remainingDepth($io, $parent, $path, 'derive');
+    if (count($plan) !== count($path)) {
+        throw new Failure('INVALID_DEFINITION');
+    }
+    foreach ($plan as [$i, $step]) {
+        if ($step !== 'ckd-public-child') {
+            throw new Failure('INVALID_DEFINITION');
+        }
+        $parent = deriveChild($io, $parent, $path[$i]);
     }
     return $parent;
 }
