@@ -1,50 +1,20 @@
 # Release guide
 
-Releases use Git tags as their version source. Do not add a `version` field to
-Composer metadata or ship `vendor/` with this library.
+Releases use Git tags as the version source. Never add a `version` field to `composer.json` or commit `vendor/`.
 
-1. Review API compatibility, tests and architecture impact. When behavior or
-   architectural decisions change, revise the canonical architecture using the
-   repository's canonical document governance instructions. The [release check](../scripts/check-release.sh) verifies the canonical
-   and its README link, current documentation paths and archive contents.
-   Review semantic consistency separately.
-2. Commit all release changes (including changelog/documentation where needed)
-   and review the intended revision on `main`. The script requires a clean tree
-   and prints the exact commit. It does not generate a meaningless version bump
-   commit: the tag is the version.
-3. Preview: `bash scripts/release.sh -v 0.1.0 --git --dry-run`.
-4. Validate: `bash scripts/release.sh -v 0.1.0`. This checks the distribution
-   archive and docs, then installs development dependencies and runs Composer
-   metadata validation, syntax checks, PHPUnit and PHPStan under real PHP 8.3
-   and 8.4 in isolated temporary directories. Platform requirements are checked
-   against each actual runtime too. All gates must pass; there are no skip flags.
-5. Validate and create an annotated tag:
-   `bash scripts/release.sh -v 0.1.0 --git`.
-6. Push the reviewed commit and tag: `git push --atomic origin main refs/tags/v0.1.0`.
-   Alternatively `--push` performs validation, tagging and that push in one run.
-7. Register the public repository on Packagist once, enable automatic updates,
-   and verify the version and metadata on
-   <https://packagist.org/packages/paycrypto-me/primitives>. Push does not prove
-   indexing succeeded. If indexing is delayed, inspect the Packagist update
-   status before attempting another release. Never move a published tag.
+## Release procedure
 
-GitHub Actions runs the same Composer quality gates for PHP 8.3 and 8.4 and
-checks the distribution archive. Docker network access is required to download
-tooling. The supported PHP baseline is 8.3; the matrix provides actual runtime
-evidence beyond Composer's platform pin.
+1. **Review impact:** check API compatibility, tests, and architectural impact. Revise the canonical architecture via repository governance instructions when behavior or decisions change. The [release check](../scripts/check-release.sh) verifies the canonical file, its `README.md` link, doc paths, and distribution archive; verify semantic consistency separately.
+2. **Commit on `main`:** commit all release changes (including changelog/docs) and review the target SHA. The release script requires a clean working tree, prints the exact commit, and creates no version-bump commit (the tag is the version).
+3. **Preview:** `bash scripts/release.sh -v 0.1.0 --git --dry-run`.
+4. **Validate:** `bash scripts/release.sh -v 0.1.0`. Checks the archive and docs, installs dev dependencies in isolated temporary directories, and runs Composer validation, platform-requirement checks, PHP lint, PHPUnit, and PHPStan on real PHP 8.3 and 8.4. All gates must pass; no skip flags exist.
+5. **Tag:** `bash scripts/release.sh -v 0.1.0 --git` (validates and creates an annotated tag).
+6. **Push:** `git push --atomic origin main refs/tags/v0.1.0` (or pass `--push` to validate, tag, and push in one run).
+7. **Packagist:** register the public repository once, enable automatic updates, and confirm indexing at <https://packagist.org/packages/paycrypto-me/primitives>. Push does not prove indexing; if delayed, check Packagist update status before re-releasing. Never move a published tag.
 
-`composer.lock` is intentionally ignored for this library. Each validation
-resolves development tooling afresh within the declared version constraints;
-Docker image pins do not make that dependency resolution immutable. Consumers
-resolve the library using their own application's lock file.
+## Runtime matrix and container notes
 
-Setup, CI and release read the PHP versions and image digest pins from
-`scripts/php-images.sh`. Update that file deliberately when adopting new PHP
-patches or expanding the matrix. The Dockerfile's fallback PHP image is used
-only by direct builds without an explicit build argument; keep it aligned with
-the default development version when updating the matrix. Composer's image is
-pinned in the Dockerfile in all flows.
-
-The CI container runs with the runner's UID/GID so that the mounted checkout is
-writable. Local development defaults to UID/GID 1000; on other hosts pass
-`--user "$(id -u):$(id -g)" -e COMPOSER_HOME=/tmp/composer` to `docker compose run`.
+- **CI parity:** GitHub Actions runs the same PHP 8.3/8.4 Composer gates and archive check (Docker network access is needed to download tooling). PHP 8.3 is the supported consumer baseline; the matrix supplies runtime proof beyond Composer's platform pin.
+- **No `composer.lock`:** intentionally ignored for libraries; each validation resolves dev tools fresh within constraints (Docker image pins do not freeze Composer resolution). Consumers lock versions in their own applications.
+- **Image pins:** setup, CI, and release read PHP versions and image digests from `scripts/php-images.sh`. Keep `Dockerfile`'s fallback PHP image aligned with the default dev version (used only for direct builds without a build arg). Composer's image is pinned in `Dockerfile` across all flows.
+- **UID/GID:** CI runs as the runner's UID/GID so mounted checkouts stay writable. Local dev defaults to `1000:1000`; on other hosts pass `--user "$(id -u):$(id -g)" -e COMPOSER_HOME=/tmp/composer` to `docker compose run`.

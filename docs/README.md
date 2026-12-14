@@ -1,12 +1,11 @@
 # PayCrypto.Me Primitives — Documentation Map
 
-This map directs readers to the documents that own each decision, review and procedure.
+Directs human and agent readers to the single owning record for each decision, review, and procedure.
 
 ## Repository operations
 
-[GitLab recovery mirror](operations/gitlab-mirror.md) documents synchronization
-policy, activation, verification and recovery. Live operation must be confirmed
-by a successful Actions run and remote-reference verification.
+- [GitLab recovery mirror](operations/gitlab-mirror.md) — synchronization policy, security settings, recovery, and local validation. Authorized activation, live runs, and independent ref comparison are recorded in [Issue #42](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/42).
+- [Release guide](GUIDE-RELEASE.md) — tag-based release validation, archive checks, and Packagist publishing.
 
 ## Current structure
 
@@ -19,9 +18,9 @@ docs/
 │   ├── primitives/paycrypto-primitives-canonical-architecture-reference-v1.8.md
 │   └── public-architecture/paycrypto-public-architecture-canonical-v1.1.md
 ├── evaluations/
-│   └── ai-workflows/
-│       ├── README.md                # AI-workflow evaluation index and final verdicts
-│       ├── EXECUTION-PLAN.md        # 6-phase evaluation playbook and human gates
+│   └── ai-workflows/                # Complete non-canonical evaluations (Issue #49 / PR #51)
+│       ├── README.md                # Index and final verdicts
+│       ├── EXECUTION-PLAN.md        # 6-phase playbook and gates
 │       ├── issue-6-external-gate-spec.md
 │       ├── evo-feasibility-study.md
 │       └── issue-49-open-code-review.md
@@ -32,18 +31,18 @@ docs/
 │       └── COUNTER-PROOF-REPORT-v1.5.md
 └── pips/
     ├── PIP-0003/
-    │   ├── PIP-0003.md              # capability proposal and boundaries
-    │   ├── EXECUTION-PLAN.md        # current execution reference
-    │   ├── M00/                     # early research, reviews and planning evidence
-    │   ├── M01/                     # contract draft, report and diagrams
-    │   ├── M02/                     # accepted protocol record and provider research
-    │   ├── M03/                     # completed, independently reviewed research handoff
-    │   ├── M04/                     # reviewed research; Issue #25 correction merged in PR #36
-    │   ├── M05/                     # C1/C2 agreements and lab evidence; provider/runtime selection open
-    │   └── reviews/                 # pre-M04 execution audit
-    └── PIP00010/                    # approved receiving-entry proposal
+    │   ├── PIP-0003.md              # Approved capability proposal (reader copy)
+    │   ├── EXECUTION-PLAN.md        # Active execution status and roadmap
+    │   ├── M00/                     # Planning baseline, research, and reviews
+    │   ├── M01/                     # Contract draft, report, and diagrams
+    │   ├── M02/                     # Accepted O01–O06 protocol record and O07 probes
+    │   ├── M03/                     # Reviewed ECC, CKDpub, and hash/conversion research
+    │   ├── M04/                     # Reviewed codec, admission, and definition research
+    │   ├── M05/                     # Active: C1/C2 merged; C3–C6 and provider/runtime freeze open
+    │   └── reviews/                 # Pre-M04 execution audit
+    └── PIP00010/                    # Approved receiving-entry proposal
 
-archives/                              # ignored, local to the archiving checkout
+archives/                            # Ignored, local to the archiving checkout
 └── pips/
     ├── PIP-0001/
     └── PIP-0002/
@@ -59,105 +58,45 @@ tools/
 
 | Question | Owning record | Current scope |
 |---|---|---|
-| Approved capability and boundaries | [PIP-0003 at its approved revision](https://github.com/paycrypto-me/paycrypto-me-primitives-php/blob/72c4fa1f0a2c9449a93071b55bf20f85b0008621/docs/pips/PIP-0003/PIP-0003.md) and [receiving PIP00010](pips/PIP00010/PIP00010.md) | Public-only generic address derivation and the separately approved receiving entry point. |
-| Execution, reviewed milestones and next gate | [Execution Plan](pips/PIP-0003/EXECUTION-PLAN.md#current-state) | M00–M04 bounded research/reviews are recorded; M05 is in progress. M06–M09 implementation/assembled verification remain downstream. |
-| Accepted protocol semantics | [M02 O01–O06](pips/PIP-0003/M02/M02-PROTOCOL.md) | Exact path without index advancement, strict initial admission, complete nodes, receiving `[0, index]` and owned failures. |
-| Composition decisions and PHP proposals | [M05 decision status](pips/PIP-0003/M05/PHP-CONTRACTS.md#reading-and-decision-status) and [C2 review cases](pips/PIP-0003/M05/PHP-CONTRACTS.md#remaining-joint-work) | C1 merged. C2 agreed on associative authoring, admission and ownership of the resolved plan. The [independent review and follow-up](pips/PIP-0003/M05/PHP-CONTRACTS.md#independent-review-and-follow-up) record final approval of `cf8d9ad` with zero outstanding findings. |
-| Provider/runtime comparison and reproduction | [M05 assessment](pips/PIP-0003/M05/README.md) | Three pinned graphs, 84 bounded graph commands and four language controls; provider/runtime selection and consumer constraints remain open. |
-| Visual explanations and fitness limits | [M05 visual index](pips/PIP-0003/M05/PHP-CONTRACTS.md#visual-counter-proofs-for-joint-review) and [fitness evidence](pips/PIP-0003/M05/PHP-CONTRACTS.md#exploratory-reuse-fitness-challenges--outside-pip-0003-delivery) | Lifecycle, admission, policy flows and compatible reuse. Symbolic probes do not establish complete future Taproot/CashAddr support. |
-| AI-assisted engineering workflow evaluations | [AI-workflow evaluation index](evaluations/ai-workflows/README.md), [OpenCodeReview report](evaluations/ai-workflows/issue-49-open-code-review.md), and [`evo` feasibility study](evaluations/ai-workflows/evo-feasibility-study.md) | Complete engineering workflow evaluations ([Issue #49](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/49) OpenCodeReview `v1.14.11`: **reject** CI & Delegation, optional local Native supplement only; `evo-hq/evo v0.8.0`: **reject** for stateful engineering workflows). Non-canonical and pre-adoption; not a governed PIP. |
+| Approved capability and boundaries | [PIP-0003 at approved revision](https://github.com/paycrypto-me/paycrypto-me-primitives-php/blob/72c4fa1f0a2c9449a93071b55bf20f85b0008621/docs/pips/PIP-0003/PIP-0003.md) and [PIP00010](pips/PIP00010/PIP00010.md) | Public-only generic address derivation and separately approved receiving entry point. |
+| Active execution status and next gate | [Execution Plan](pips/PIP-0003/EXECUTION-PLAN.md#current-state) | M00–M04 research/reviews complete. **M05 in progress:** C1 and C2 merged; **C3 (semantic compatibility)** is next. M06–M09 remain downstream. |
+| Accepted protocol semantics | [M02 O01–O06](pips/PIP-0003/M02/M02-PROTOCOL.md) | Exact path without advancement, strict 6-version admission, complete nodes, receiving `[0, index]`, and owned failures. |
+| Composition agreements and PHP proposals | [M05 decision status](pips/PIP-0003/M05/PHP-CONTRACTS.md#reading-and-decision-status) and [C2 review record](pips/PIP-0003/M05/PHP-CONTRACTS.md#independent-review-and-follow-up) | C1 merged ([PR #44](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/44) at [`ee542e9`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/ee542e905b1b83f662356091bb2b4e59254186f5)); C2 approved at `cf8d9ad` with zero findings and merged ([PR #46](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/46) at [`fe02905`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/fe029050e746069e8f3f27a2899a294f8a5ae080)). See [C2 review cases](pips/PIP-0003/M05/PHP-CONTRACTS.md#remaining-joint-work). |
+| Provider/runtime comparison | [M05 assessment](pips/PIP-0003/M05/README.md) | Three pinned graphs, 84 bounded commands (PHP 8.2–8.5), and four language controls; provider/runtime selection and consumer constraints remain open. |
+| Visual explanations and fitness limits | [M05 visual index](pips/PIP-0003/M05/PHP-CONTRACTS.md#visual-counter-proofs-for-joint-review) and [fitness evidence](pips/PIP-0003/M05/PHP-CONTRACTS.md#exploratory-reuse-fitness-challenges--outside-pip-0003-delivery) | Lifecycle, admission, policy flows, and compatible reuse. Symbolic probes do not qualify future Taproot/CashAddr support. |
+| AI-workflow evaluations (complete) | [Evaluation index](evaluations/ai-workflows/README.md), [OpenCodeReview report](evaluations/ai-workflows/issue-49-open-code-review.md), [`evo` study](evaluations/ai-workflows/evo-feasibility-study.md) | Non-canonical pre-adoption evaluations ([Issue #49](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/49)): OpenCodeReview `v1.14.11` (**reject** CI & Delegation; optional local Native supplement only); `evo-hq/evo v0.8.0` (**reject** for stateful engineering workflows). |
 
-[Issue #3](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/3)
-coordinates the capability. C1 [Issue #41](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/41)
-concluded with [PR #44](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/44)
-at [`ee542e9`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/ee542e905b1b83f662356091bb2b4e59254186f5).
-[Issue #45](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45)
-coordinates C2 and links its own work branch and PR; subsequent steps are tracked separately.
-The Plan links exact approval, merge, corrective-review and resumption evidence.
-Historical M01 contracts/diagrams and issued reports remain revision-specific
-inputs rather than current implementation or provider-selection claims.
-
-The [earlier plan review](pips/PIP-0003/M00/reviews/plan-first-capability-canonical-alignment.md)
-and [pre-M04 audit](pips/PIP-0003/reviews/pre-m04-audit-2026-10-17.md) retain their
-historical scopes. The latter's forward-looking criteria are read with the
-merged M04 handoff and subsequent corrections linked in the Plan.
+Coordination anchors: [Issue #3](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/3) (PIP-0003), [Issue #41](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/41) (C1), [Issue #45](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45) (C2); subsequent C3–C6 stages use separate Issues, work branches, and PRs. Historical M01 drafts, [earlier plan review](pips/PIP-0003/M00/reviews/plan-first-capability-canonical-alignment.md), and [pre-M04 audit](pips/PIP-0003/reviews/pre-m04-audit-2026-10-17.md) retain their bounded historical scopes rather than current implementation claims.
 
 ## Drafting and maintaining documentation
 
-Use the [documentation maintenance gate](../AGENTS.md#documentation-maintenance-gate)
-when drafting or moving a document, preparing a handoff or reconciling a review.
-It identifies the records to check, the link checker and the checks that need
-manual verification. When moving a file, repair incoming links in the same PR.
-Use a revision-pinned link when readers need an issued artifact at its former path.
+Follow the [documentation maintenance gate](../AGENTS.md#documentation-maintenance-gate) whenever adding/moving documents or updating status, evidence, or review conclusions. Repair incoming links in the same PR and use revision-pinned links for relocated issued artifacts.
 
 ## Approved PIP-0003 revision navigation
 
-The [approved PIP-0003 revision](https://github.com/paycrypto-me/paycrypto-me-primitives-php/blob/72c4fa1f0a2c9449a93071b55bf20f85b0008621/docs/pips/PIP-0003/PIP-0003.md)
-preserves its historical text, including relative links to files later relocated.
-The [current reader copy](pips/PIP-0003/PIP-0003.md) repairs those links and
-points to the Issue decision and current execution status without changing the
-approved capability boundary. Use this map when reading the exact approved
-revision; issued reports retain their assessed text.
+The [approved PIP-0003 revision](https://github.com/paycrypto-me/paycrypto-me-primitives-php/blob/72c4fa1f0a2c9449a93071b55bf20f85b0008621/docs/pips/PIP-0003/PIP-0003.md) keeps its original relative links; the [current reader copy](pips/PIP-0003/PIP-0003.md) repairs navigation without changing approved boundaries.
 
 | Historical target in PIP-0003 | Current location or pinned historical revision |
 |---|---|
 | `milestones/M01-CONTRACTS.md`, `milestones/diagrams/README.md` | [M01 contract draft](pips/PIP-0003/M01/M01-CONTRACTS.md), [M01 diagrams](pips/PIP-0003/M01/diagrams/README.md) |
 | `milestones/M01.md` | [M01 milestone at `96707dd`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/blob/96707dd/docs/pips/PIP-0003/milestones/M01.md) |
-| `../../research/public-address-provider-research.md`, `../../research/delegation-inventory.md`, `../../research/provider-refresh-2026-10-02/README.md`, `../../research/public-address-candidate-worksheet.md`, `../../research/public-address-composition-proposal.md` | [Provider research](pips/PIP-0003/M00/research/public-address-provider-research.md), [delegation inventory](pips/PIP-0003/M00/research/delegation-inventory.md), [probe pack](pips/PIP-0003/M00/research/provider-refresh-2026-10-02/README.md), [candidate worksheet](pips/PIP-0003/M00/research/public-address-candidate-worksheet.md), [composition proposal](pips/PIP-0003/M00/research/public-address-composition-proposal.md) |
+| `../../research/*` (provider research, delegation inventory, probe pack, worksheet, composition proposal) | [Provider research](pips/PIP-0003/M00/research/public-address-provider-research.md), [delegation inventory](pips/PIP-0003/M00/research/delegation-inventory.md), [probe pack](pips/PIP-0003/M00/research/provider-refresh-2026-10-02/README.md), [candidate worksheet](pips/PIP-0003/M00/research/public-address-candidate-worksheet.md), [composition proposal](pips/PIP-0003/M00/research/public-address-composition-proposal.md) |
 | `../../reviews/bitwasp-public-derivation/README.md`, `../../reviews/plan-first-capability-canonical-alignment.md` | [BitWasp investigation](pips/PIP-0003/M00/reviews/bitwasp-public-derivation/README.md), [plan review](pips/PIP-0003/M00/reviews/plan-first-capability-canonical-alignment.md) |
-| `cp-executor-2026-10-03-171445.md`, `cp-executor-2026-10-04-011735.md`, `cp-executor-2026-10-06-210959.md` | [First M00 report](pips/PIP-0003/M00/cp-executor-2026-10-03-171445.md), [second M00 report](pips/PIP-0003/M00/cp-executor-2026-10-04-011735.md), [M01 report](pips/PIP-0003/M01/cp-executor-2026-10-06-210959.md) |
+| `cp-executor-2026-10-03-171445.md`, `2026-10-04-011735.md`, `2026-10-06-210959.md` | [First M00 report](pips/PIP-0003/M00/cp-executor-2026-10-03-171445.md), [second M00 report](pips/PIP-0003/M00/cp-executor-2026-10-04-011735.md), [M01 report](pips/PIP-0003/M01/cp-executor-2026-10-06-210959.md) |
 | `EXECUTION-CONTEXT.md`, `COUNTER-PROOF-TEMPLATES.md`, `MILESTONE-HANDOFF-TEMPLATE.md`, `snapshots/README.md` | [Execution context](https://github.com/paycrypto-me/paycrypto-me-primitives-php/blob/95e83842ed9f4a577998e49851449230f56f56b2/docs/pips/PIP-0003/EXECUTION-CONTEXT.md), [report templates](https://github.com/paycrypto-me/paycrypto-me-primitives-php/blob/95e83842ed9f4a577998e49851449230f56f56b2/docs/pips/PIP-0003/COUNTER-PROOF-TEMPLATES.md), [handoff template](https://github.com/paycrypto-me/paycrypto-me-primitives-php/blob/95e83842ed9f4a577998e49851449230f56f56b2/docs/pips/PIP-0003/MILESTONE-HANDOFF-TEMPLATE.md), [snapshot index](https://github.com/paycrypto-me/paycrypto-me-primitives-php/blob/95e83842ed9f4a577998e49851449230f56f56b2/docs/pips/PIP-0003/snapshots/README.md) |
 
-- `README.md` is the public entry point for the Primitives repository.
-- `docs/canonicals/primitives/` contains the current authoritative Primitives
-  architecture reference.
-- `docs/specifications/` contains project-wide specifications used by this
-  repository. The PIP specification governs PIP identity and process; it does
-  not replace a domain canonical.
-- `docs/protocols/primitives/` contains Primitives-specific operational
-  protocols. Counter-Proof reporting is operational/provenance machinery; the
-  Primitives canonical owns the architectural meaning of each CP.
-- `docs/pips/` contains the consolidated historical capability workspace and any new
-  material-work workspace admitted under the current PIP Specification.
-- PIP archival uses the ignored project-root `archives/pips/` after the
-  originating Issue closes, with the whole workspace moved in a separate
-  post-execution housekeeping commit.
-- New material work starts from its originating Issue. Derive the `PIPxxxxx`
-  identity from that Issue; after approval, create a separate Execution Plan
-  only when execution complexity justifies one. Preserve traceability through
-  PRs to the resulting repository changes.
-- Historical PIP-0001 and PIP-0002 predate v0.2. After their Issues closed, their
-  complete workspaces were copied to the ignored local archive and removed from
-  the tracked current tree. Git history is their durable, shared recovery path.
-  Their issued `SHA256SUMS`
-  manifests identify the files assessed at the time, so checking them against
-  today's working tree is not a valid historical verification. Verify PIP-0001's
-  five files against its [assessed snapshot](https://github.com/paycrypto-me/paycrypto-me-primitives-php/blob/55b4a7bcbee1916801ef2c8387b11ee2650d456e/docs/pips/PIP-0001/SNAPSHOT.md), and
-  PIP-0002's 21 files against Git revision
-  `55b4a7bcbee1916801ef2c8387b11ee2650d456e`. Keep the issued manifests
-  unchanged when current documentation evolves.
-- The PIP-0003 execution package also predates v0.2. Its issued package manifest
-  identifies the baseline at Git revision `95e83842ed9f4a577998e49851449230f56f56b2`;
-  the exact former plan is recoverable at `247f1f1`. M00's unchanged manifests
-  retain their original repository-relative paths, so verify those identities
-  against the archived snapshot or pinned Git revision, not today's layout.
-  The current Execution Plan reconciles that history and the later Issue decision.
-- `docs/pips/PIP-0003/M00/research/` and `M00/reviews/` hold the early
-  public-address investigations and plan review. Some originated under PIP-0002;
-  their placement makes them accessible to PIP-0003 execution without changing
-  their original authorship, assessment scope or authority.
-- `tools/skills/` contains reusable engineering/governance methods. Skills
-  govern how architectural documents are engineered or revised; they are not
-  Primitives architecture.
+## Directory roles and historical baselines
 
-## Current authoritative set included in this package
+- **`README.md`:** public entry point. **`docs/canonicals/`:** authoritative architecture references. **`docs/specifications/`:** project-wide governance (does not replace domain canonicals). **`docs/protocols/primitives/`:** operational reporting (canonical owns CP meaning). **`tools/skills/`:** reusable engineering/governance methods (not Primitives architecture).
+- **PIP lifecycle & archival:** new material work originates in an Issue (`PIPxxxxx` derived from Issue number); separate Execution Plans are created only when justified. After Issue closure, archive the entire workspace into the ignored project-root `archives/pips/` in a separate housekeeping commit; Git history is the durable shared recovery path.
+- **Historical `SHA256SUMS` manifests (verify against pinned Git revisions, not live HEAD):**
+  - **PIP-0001** (5 files) and **PIP-0002** (21 files): archived locally after closure; verify PIP-0001 via its [assessed snapshot](https://github.com/paycrypto-me/paycrypto-me-primitives-php/blob/55b4a7bcbee1916801ef2c8387b11ee2650d456e/docs/pips/PIP-0001/SNAPSHOT.md) and PIP-0002 against `55b4a7bcbee1916801ef2c8387b11ee2650d456e`.
+  - **PIP-0003 package** (pre-v0.2): package manifest identifies `95e83842ed9f4a577998e49851449230f56f56b2`; former embedded plan is recoverable at `247f1f1`. M00 `research/` and `reviews/` include early PIP-0002 investigations relocated for access without changing authorship or authority.
 
-- **Architecture.** [Public Architecture v1.1](canonicals/public-architecture/paycrypto-public-architecture-canonical-v1.1.md) maps domain authority. [Primitives Canonical Architecture Reference v1.8](canonicals/primitives/paycrypto-primitives-canonical-architecture-reference-v1.8.md) governs Primitives internals.
-- **Governance and evidence.** [PayCrypto.Me PIP Specification v1.0](specifications/paycrypto-pip-specification-v1.0.md) governs material work. [Primitives Counter-Proof Report Protocol v1.5](protocols/primitives/COUNTER-PROOF-REPORT-v1.5.md) governs reporting.
-- **Engineering methods.** [Domain Canonical Engineering v1.1](../tools/skills/domain-canonical-engineering/README.md) and [Canonical Document Governance v1.1](../tools/skills/canonical-document-governance/README.md) guide canonical revisions. [Diagram Artifacts](../tools/skills/diagram-artifacts/SKILL.md) covers visual sources and exports.
+## Current authoritative set
 
-Superseded Primitives canonicals, cross-domain architecture v1.0, earlier skill
-and Counter-Proof protocol revisions, and exploratory conceptual reports are
-outside this authoritative set. The original consolidation retained existing
-execution plans, research, release guides, source code and CI outside its input.
-Their owning processes govern revision or retirement.
+- **Architecture:** [Public Architecture v1.1](canonicals/public-architecture/paycrypto-public-architecture-canonical-v1.1.md) (domain map) and [Primitives Canonical Architecture Reference v1.8](canonicals/primitives/paycrypto-primitives-canonical-architecture-reference-v1.8.md) (Primitives internals).
+- **Governance and evidence:** [PayCrypto.Me PIP Specification v1.0](specifications/paycrypto-pip-specification-v1.0.md) and [Primitives Counter-Proof Report Protocol v1.5](protocols/primitives/COUNTER-PROOF-REPORT-v1.5.md).
+- **Engineering methods:** [Domain Canonical Engineering v1.1](../tools/skills/domain-canonical-engineering/README.md), [Canonical Document Governance v1.1](../tools/skills/canonical-document-governance/README.md), and [Diagram Artifacts](../tools/skills/diagram-artifacts/SKILL.md).
+
+Superseded canonicals, cross-domain v1.0, older skill/CP revisions, and exploratory conceptual reports are outside this authoritative set.
