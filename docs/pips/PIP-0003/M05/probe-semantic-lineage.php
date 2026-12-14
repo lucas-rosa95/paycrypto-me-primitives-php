@@ -394,11 +394,26 @@ $rejectsSemantic('f1-catalogue-flow-rejects-false-inner-hash160-in-public-addres
     BoundedLineageChecker::verifyCatalogueFlow($indexSource($splitFakeInAddress), 'public-address', $p2pkhTargets, 'mainnet', 'p2pkh'));
 
 // Cross-catalogue isolation: verifying a valid catalogue first cannot poison a second catalogue
-// that reuses the same composition ID with a false RIPEMD160-only body.
-$check('f1-cross-catalogue-isolation-valid-first-then-malicious-rejected', static function () use ($indexedSelected, $indexSource, $splitFakeInAddress, $p2pkhTargets): bool {
+// that reuses the EXACT SAME composition ID ('hash160') with a false RIPEMD160-only body.
+$check('f1-cross-catalogue-isolation-valid-first-then-malicious-rejected', static function () use ($indexedSelected, $selected, $byId, $indexSource, $p2pkhTargets): bool {
     BoundedLineageChecker::verifyCatalogueFlow($indexedSelected, 'public-address', $p2pkhTargets, 'mainnet', 'p2pkh');
+    $sameIdMalicious = $selected;
+    // Replace the body of 'hash160' itself with RIPEMD160-only and feed it from SHA256 in an outer wrapper.
+    $sameIdMalicious[$byId['hash160']]['steps'] = [
+        ['id' => 'ripe', 'capability' => 'ripemd160', 'inputs' => [['bytes' => ['input' => 'bytes']]], 'parameters' => []],
+    ];
+    $sameIdMalicious[] = [
+        'id' => 'outer-same-id-hash160',
+        'contract' => 'hash160',
+        'steps' => [
+            ['id' => 'sha', 'capability' => 'sha256', 'inputs' => [['bytes' => ['input' => 'bytes']]], 'parameters' => []],
+            ['id' => 'inner', 'composition' => 'hash160', 'inputs' => [['bytes' => ['step' => 'sha', 'output' => 'digest']]], 'parameters' => []],
+        ],
+        'outputs' => [['digest' => ['step' => 'inner', 'output' => 'digest']]],
+    ];
+    $sameIdMalicious[$byId['public-address']]['steps'][3]['composition'] = 'outer-same-id-hash160';
     try {
-        BoundedLineageChecker::verifyCatalogueFlow($indexSource($splitFakeInAddress), 'public-address', $p2pkhTargets, 'mainnet', 'p2pkh');
+        BoundedLineageChecker::verifyCatalogueFlow($indexSource($sameIdMalicious), 'public-address', $p2pkhTargets, 'mainnet', 'p2pkh');
     } catch (SemanticRejected $e) {
         return $e->reason === 'invalid-hash160-lineage';
     }
