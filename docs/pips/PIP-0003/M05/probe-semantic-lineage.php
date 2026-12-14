@@ -5,7 +5,9 @@ namespace M05C3Lab;
 
 use M05C2Lab\ProbeCapabilityNode;
 use M05C2Lab\ProbeOriginBuild;
+use M05C2Lab\ProbeOutputOrigin;
 use M05C2Lab\ProbeRootInput;
+use M05C2Lab\ProbeRootParameter;
 
 ob_start();
 require __DIR__ . '/probe-integrated-admission.php';
@@ -326,6 +328,134 @@ $extraExportPlan['outputs']['extraExport'] = $validHashPlan['outputs']['digest']
 $rejectsSemantic('reject-direct-extra-export-port', 'unknown-export-port', static fn () =>
     BoundedLineageChecker::verify($extraExportPlan, 'hash160'));
 
+// 7h. F1 — Nested subcomposition contract verification (verifyCatalogueFlow).
+$indexSource = static function (array $source): array {
+    $flows = [];
+    foreach ($source as $idx => $entry) {
+        \M05C2Lab\indexFlow($flows, \M05C2Lab\selectedFlow($entry, $idx));
+    }
+    return $flows;
+};
+$indexedSelected = $indexSource($selected);
+foreach ($cases as $index => [$root, $targets, $network]) {
+    $expectedPolicy = $root === 'public-address' ? $terminalToPolicy[$targets[0]['composition']] : null;
+    $check("f1-catalogue-flow-admits-reference-case-$index-$root-$network", static function () use (
+        $indexedSelected, $root, $targets, $network, $expectedPolicy
+    ): bool {
+        $report = BoundedLineageChecker::verifyCatalogueFlow($indexedSelected, $root, $targets, $network, $expectedPolicy);
+        return $report->checker === 'bounded-lineage' && $report->visitedNodeKeys !== [];
+    });
+}
+
+// F1 counterexample: outer(SHA256) -> inner(RIPEMD160-only falsely labeled contract='hash160').
+// Flattening hides the intermediate boundary, so verify() alone admits it; verifyCatalogueFlow() rejects inner.
+$splitFakeHash = $selected;
+$splitFakeHash[] = [
+    'id' => 'fake-inner-hash160',
+    'contract' => 'hash160',
+    'steps' => [[
+        'id' => 'ripe',
+        'capability' => 'ripemd160',
+        'inputs' => [['bytes' => ['input' => 'bytes']]],
+        'parameters' => [],
+    ]],
+    'outputs' => [['digest' => ['step' => 'ripe', 'output' => 'digest']]],
+];
+$splitFakeHash[] = [
+    'id' => 'outer-split-hash160',
+    'contract' => 'hash160',
+    'steps' => [
+        [
+            'id' => 'sha',
+            'capability' => 'sha256',
+            'inputs' => [['bytes' => ['input' => 'bytes']]],
+            'parameters' => [],
+        ],
+        [
+            'id' => 'finish',
+            'composition' => 'fake-inner-hash160',
+            'inputs' => [['bytes' => ['step' => 'sha', 'output' => 'digest']]],
+            'parameters' => [],
+        ],
+    ],
+    'outputs' => [['digest' => ['step' => 'finish', 'output' => 'digest']]],
+];
+$indexedSplitFake = $indexSource($splitFakeHash);
+$flattenedSplitFake = \M05C2Lab\resolvePlan($indexedSplitFake, 'outer-split-hash160', [], 'mainnet', null, 'f1-flat', ProbeOriginBuild::WithNodeRecords);
+$check('f1-flattened-only-cannot-see-false-inner-hash160-contract', static fn (): bool =>
+    BoundedLineageChecker::verify($flattenedSplitFake, 'hash160')->contract === 'hash160');
+$rejectsSemantic('f1-catalogue-flow-rejects-false-inner-hash160-standalone', 'invalid-hash160-lineage', static fn () =>
+    BoundedLineageChecker::verifyCatalogueFlow($indexedSplitFake, 'outer-split-hash160', [], 'mainnet'));
+
+// Also test the split fake hash160 nested inside public-address.keyhash.
+$splitFakeInAddress = $splitFakeHash;
+$splitFakeInAddress[$byId['public-address']]['steps'][3]['composition'] = 'outer-split-hash160';
+$rejectsSemantic('f1-catalogue-flow-rejects-false-inner-hash160-in-public-address', 'invalid-hash160-lineage', static fn () =>
+    BoundedLineageChecker::verifyCatalogueFlow($indexSource($splitFakeInAddress), 'public-address', $p2pkhTargets, 'mainnet', 'p2pkh'));
+
+// 7i. F2 — Direct-call adversarial node path validation (duplicate, NUL-collision, empty/bad segments).
+// F2a. Duplicate ['sha'] dead-node evasion (first ['sha'] is dead, second ['sha'] overwrites $produced/$nodeDeps).
+$dupShaPlan = $validHashPlan;
+$dupShaPlan['nodes'] = [$origSha, $origSha, $validHashPlan['nodes'][1]];
+$rejectsSemantic('f2-reject-duplicate-sha-dead-node-evasion', 'duplicate-node-path', static fn () =>
+    BoundedLineageChecker::verify($dupShaPlan, 'hash160'));
+
+// F2b. NUL-collision ['a', 'b'] vs ["a\0b"] on $node->at AND on ProbeOutputOrigin::$path.
+$nulAtPlan = [
+    'nodes' => [
+        new ProbeCapabilityNode(['a', 'b'], 'sha256', ['bytes' => new ProbeRootInput('bytes')], []),
+        new ProbeCapabilityNode(["a\0b"], 'ripemd160', ['bytes' => new ProbeOutputOrigin(['a', 'b'], 'digest')], []),
+    ],
+    'outputs' => ['digest' => new ProbeOutputOrigin(["a\0b"], 'digest')],
+];
+$rejectsSemantic('f2-reject-nul-segment-in-node-at', 'invalid-node-path', static fn () =>
+    BoundedLineageChecker::verify($nulAtPlan, 'hash160'));
+
+$nulOriginPlan = [
+    'nodes' => [
+        new ProbeCapabilityNode(['a', 'b'], 'sha256', ['bytes' => new ProbeRootInput('bytes')], []),
+        new ProbeCapabilityNode(['ripe'], 'ripemd160', ['bytes' => new ProbeOutputOrigin(["a\0b"], 'digest')], []),
+    ],
+    'outputs' => ['digest' => new ProbeOutputOrigin(['ripe'], 'digest')],
+];
+$rejectsSemantic('f2-reject-nul-segment-in-output-origin', 'invalid-node-path', static fn () =>
+    BoundedLineageChecker::verify($nulOriginPlan, 'hash160'));
+
+// F2c. Duplicate ['admit'] co-reference bypass.
+$validP2pkhPlan = \M05C2Lab\admitSelected($selected, 'public-address', ['targets' => $p2pkhTargets], 'mainnet', 'f2-admit', ProbeOriginBuild::WithNodeRecords);
+$dupAdmitPlan = $validP2pkhPlan;
+array_splice($dupAdmitPlan['nodes'], 1, 0, [$validP2pkhPlan['nodes'][0]]);
+$rejectsSemantic('f2-reject-duplicate-admit-coreference-bypass', 'duplicate-node-path', static fn () =>
+    BoundedLineageChecker::verify($dupAdmitPlan, 'public-address', 'p2pkh'));
+
+// F2d. Empty [] path and malformed segment ([""], [123]).
+foreach (['empty' => [], 'empty-segment' => [''], 'non-string-segment' => [123]] as $label => $badPath) {
+    $badPathPlan = $validHashPlan;
+    $badPathPlan['nodes'][0] = new ProbeCapabilityNode($badPath, 'sha256', $origSha->inputs, []);
+    $rejectsSemantic("f2-reject-invalid-node-path-$label", 'invalid-node-path', static fn () =>
+        BoundedLineageChecker::verify($badPathPlan, 'hash160'));
+}
+
+// 7j. F5 — Fail closed when expectedPolicy is omitted (null) on public-address.
+$rejectsSemantic('f5-reject-null-expected-policy-on-public-address', 'missing-expected-policy', static fn () =>
+    BoundedLineageChecker::verify($validP2pkhPlan, 'public-address', null));
+
+// 7k. F6 — $networkParameterType override must NOT bypass undeclared 'network' parameter check.
+$badTwoResultsPlan = [
+    'nodes' => [
+        new ProbeCapabilityNode(['left'], 'make-result', ['address' => new ProbeRootParameter('network', 'mainnet')], []),
+        new ProbeCapabilityNode(['right'], 'second-result-fixture', ['address' => new ProbeRootInput('address')], []),
+    ],
+    'outputs' => [
+        'first' => new ProbeOutputOrigin(['left'], 'result'),
+        'second' => new ProbeOutputOrigin(['right'], 'result'),
+    ],
+];
+foreach (['network-context', 'p2pkh-network-bundle'] as $overrideType) {
+    $rejectsSemantic("f6-reject-undeclared-network-param-with-override-$overrideType", 'unknown-root-parameter', static fn () =>
+        BoundedLineageChecker::verify($badTwoResultsPlan, 'two-results', null, null, $overrideType));
+}
+
 // 8. Comparative evaluation: CoarseWidth vs NominalType (Cand A) vs BoundedLineage (Cand B) vs steelmanned ExactTemplate (Cand C).
 // Include two legitimate refactorings: (a) local step renames, and (b) wrapping hash160 in an intermediate composition.
 $refactored = $selected;
@@ -349,6 +479,9 @@ $wrappedHash[] = [
     'outputs' => [['digest' => ['step' => 'inner', 'output' => 'digest']]],
 ];
 $wrappedHash[$byId['public-address']]['steps'][3]['composition'] = 'hash160-wrapper';
+// F1 positive control: legitimate hash160-wrapper passes full reached-subcomposition verification.
+$check('f1-catalogue-flow-admits-legitimate-hash160-wrapper', static fn (): bool =>
+    BoundedLineageChecker::verifyCatalogueFlow($indexSource($wrappedHash), 'public-address', $p2pkhTargets, 'mainnet', 'p2pkh')->contract === 'public-address');
 
 $admitRaw = static fn (array $source, string $root, array $targets, string $network): array =>
     \M05C2Lab\admitSelected($source, $root, ['targets' => $targets], $network, 'compare', ProbeOriginBuild::WithNodeRecords);
@@ -438,22 +571,26 @@ foreach (array_slice($cases, 1, 6) as [$root, $targets, $network]) {
     $sixRoutes["$network-$terminal"] = [$root, $targets, $network, $terminalToPolicy[$terminal]];
 }
 
-$assembleOnce = static function (bool $withC3) use ($addressSource, $sixRoutes): array {
+$assembleOnce = static function (bool $withC3, bool $withSubcompositions = false) use ($addressSource, $sixRoutes): array {
     $flows = [];
     foreach ($addressSource as $entryIdx => $entry) {
         \M05C2Lab\indexFlow($flows, \M05C2Lab\selectedFlow($entry, $entryIdx));
     }
     $plans = [];
+    $subCache = [];
     foreach ($sixRoutes as $key => [$root, $targets, $network, $policy]) {
+        $resolvedTargets = \M05C2Lab\fixtureTargets(['targets' => $targets]);
         $plan = \M05C2Lab\resolvePlan(
             $flows,
             $root,
-            \M05C2Lab\fixtureTargets(['targets' => $targets]),
+            $resolvedTargets,
             $network,
             declaration: \M05C2Lab\identifier($key),
             originBuild: ProbeOriginBuild::WithNodeRecords
         );
-        if ($withC3) {
+        if ($withSubcompositions) {
+            BoundedLineageChecker::verifyCatalogueFlow($flows, $root, $resolvedTargets, $network, $policy, $plan, null, null, null, $subCache);
+        } elseif ($withC3) {
             BoundedLineageChecker::verify($plan, 'public-address', $policy);
         }
         $plans[$key] = $plan;
@@ -494,7 +631,8 @@ $benchModes = [
     'c2_per_route_only' => static fn (): array => $assemblePerRoute(false),
     'c2_per_route_plus_c3' => static fn (): array => $assemblePerRoute(true),
     'c2_single_read_only' => static fn (): array => $assembleOnce(false),
-    'c2_single_read_plus_c3' => static fn (): array => $assembleOnce(true),
+    'c2_single_read_plus_c3' => static fn (): array => $assembleOnce(true, false),
+    'c2_single_read_plus_c3_catalogue' => static fn (): array => $assembleOnce(true, true),
 ];
 
 $benchSamples = 200;

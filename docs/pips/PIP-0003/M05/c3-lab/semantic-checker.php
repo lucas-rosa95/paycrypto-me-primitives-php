@@ -5,6 +5,7 @@ namespace M05C3Lab;
 
 use M05C2Lab\ProbeCapabilityNode;
 use M05C2Lab\ProbeFieldProjection;
+use M05C2Lab\ProbeOriginBuild;
 use M05C2Lab\ProbeOutputOrigin;
 use M05C2Lab\ProbeRootInput;
 use M05C2Lab\ProbeRootParameter;
@@ -40,28 +41,36 @@ final readonly class SemanticReport
     /**
      * @param array<string, SemanticFact> $exports
      * @param list<string> $visitedNodeKeys
+     * @param list<string> $verifiedSubcompositions
      */
     public function __construct(
         public string $checker,
         public string $contract,
         public array $exports,
         public array $visitedNodeKeys,
+        public array $verifiedSubcompositions = [],
     ) {}
 }
 
 /**
- * Project identifiers forbid NUL bytes, so NUL-delimited path keys are collision-free
- * and avoid json_encode overhead in the setup hot path.
- *
- * @param list<string> $path
+ * Validates that an occurrence path is a non-empty list of non-empty NUL-free strings
+ * and returns a collision-free NUL-delimited lookup key.
  */
-function originKey(array $path): string
+function originKey(mixed $path): string
 {
+    if (!is_array($path) || $path === [] || !array_is_list($path)) {
+        throw new SemanticRejected('invalid-node-path', 'Node occurrence path must be a non-empty list');
+    }
+    foreach ($path as $segment) {
+        if (!is_string($segment) || $segment === '' || str_contains($segment, "\0")) {
+            throw new SemanticRejected('invalid-node-path', 'Node occurrence path segment must be a non-empty string without NUL bytes');
+        }
+    }
     return implode("\0", $path);
 }
 
 /**
- * Owned bounded catalogue of semantic root signatures, projected field roles,
+ * Owned bounded catalogue of semantic root/subcomposition signatures, projected field roles,
  * and capability semantic contracts (non-author-writable, cached across calls).
  *
  * @return array{
@@ -89,6 +98,19 @@ function semanticCatalogue(): array
                 'inputs' => ['request' => 'admitted-public-request'],
                 'parameters' => ['network' => 'network-context'],
                 'outputs' => ['result' => 'public-address-result'],
+                'allowZeroStepExport' => false,
+            ],
+            'key-hash-address' => [
+                'inputs' => ['keyHash' => 'hash160-digest'],
+                'inputSubjects' => ['keyHash' => 'derived-compressed-public-key'],
+                'parameters' => ['network' => 'network-context'],
+                'outputs' => ['address' => 'address-text'],
+                'allowZeroStepExport' => false,
+            ],
+            'make-result' => [
+                'inputs' => ['address' => 'fixture-address'],
+                'parameters' => [],
+                'outputs' => ['result' => 'fixture-result'],
                 'allowZeroStepExport' => false,
             ],
             'two-results' => [
@@ -368,12 +390,210 @@ final class NominalTypeChecker
 /**
  * Candidate B (proposed): Bounded semantic value types + field roles +
  * deterministic O(N) forward producer-origin lineage + co-reference + exact port coverage
- * + dead-node reachability.
+ * + unique validated occurrence paths + dead-node reachability + reached subcomposition
+ * contract verification.
  * No unification, no backtracking, no arbitrary rewriting, no hardcoded step names,
  * and no per-node closure allocations on the setup hot path.
  */
 final class BoundedLineageChecker
 {
+    /** @var array<string, true> */
+    private const NETWORK_PARAMETER_TYPES = [
+        'network-context' => true,
+        'p2pkh-network-bundle' => true,
+        'p2sh-network-bundle' => true,
+        'segwit-network-bundle' => true,
+    ];
+
+    /**
+     * Verifies BOTH the flattened root plan AND every reached subcomposition's own declared
+     * contract & export obligations in the indexed C2 catalogue (closes F1 where C2 flattening
+     * hides a broken intermediate subcomposition contract such as outer(SHA256) -> inner(RIPEMD160-only labeled hash160)).
+     *
+     * @param array<string, array<string, mixed>> $indexedFlows Normalized C2 flows keyed by composition ID
+     * @param list<array{at: list<string>, composition: string}> $targets Occurrence choices for $root
+     * @param array<string, true> $verifiedCache Optional cross-route cache of already-verified subcomposition keys
+     */
+    public static function verifyCatalogueFlow(
+        array $indexedFlows,
+        string $root,
+        array $targets,
+        string $network,
+        ?string $expectedPolicy = null,
+        ?array $plan = null,
+        ?array $catalogueOverride = null,
+        ?string $networkParameterType = null,
+        ?array $c2ContractsOverride = null,
+        array &$verifiedCache = [],
+    ): SemanticReport {
+        if (!isset($indexedFlows[$root])) {
+            throw new SemanticRejected('unknown-root-composition', "Unknown root composition '$root'");
+        }
+        $rootContract = $indexedFlows[$root]['contract'];
+        $resolvedPlan = $plan ?? \M05C2Lab\resolvePlan(
+            $indexedFlows,
+            $root,
+            $targets,
+            $network,
+            $c2ContractsOverride,
+            'c3-catalogue-flow',
+            ProbeOriginBuild::WithNodeRecords
+        );
+
+        // 1. Verify every reached subcomposition's own declared contract against its local body.
+        $bindingsByPath = [];
+        foreach ($targets as $entry) {
+            $bindingsByPath[originKey($entry['at'])] = $entry['composition'];
+        }
+        $verifiedSubs = [];
+        self::verifyReachedSubcompositions(
+            $indexedFlows,
+            $root,
+            [],
+            $targets,
+            $bindingsByPath,
+            $network,
+            $expectedPolicy,
+            $catalogueOverride,
+            $networkParameterType,
+            $c2ContractsOverride,
+            $verifiedCache,
+            $verifiedSubs
+        );
+
+        // 2. Verify the flattened root plan end-to-end.
+        $report = self::verify(
+            $resolvedPlan,
+            $rootContract,
+            $expectedPolicy,
+            $catalogueOverride,
+            $networkParameterType
+        );
+
+        return new SemanticReport(
+            $report->checker,
+            $report->contract,
+            $report->exports,
+            $report->visitedNodeKeys,
+            $verifiedSubs,
+        );
+    }
+
+    /**
+     * Walks reached nested compositions/intents and verifies each reached subcomposition
+     * against its own declared contract (memoized per unique (subId, relativeTargets, policy)).
+     *
+     * @param array<string, array<string, mixed>> $indexedFlows
+     * @param list<string> $at
+     * @param list<array{at: list<string>, composition: string}> $allTargets
+     * @param array<string, string> $bindingsByPath
+     * @param array<string, true> $verifiedCache
+     * @param list<string> $verifiedSubs
+     */
+    private static function verifyReachedSubcompositions(
+        array $indexedFlows,
+        string $currentId,
+        array $at,
+        array $allTargets,
+        array $bindingsByPath,
+        string $network,
+        ?string $expectedPolicy,
+        ?array $catalogueOverride,
+        ?string $networkParameterType,
+        ?array $c2ContractsOverride,
+        array &$verifiedCache,
+        array &$verifiedSubs,
+    ): void {
+        $flow = $indexedFlows[$currentId];
+        foreach ($flow['steps'] as $step) {
+            $kind = $step['kind'];
+            if ($kind === 'capability') {
+                continue;
+            }
+            $childAt = [...$at, $step['id']];
+            $childId = $kind === 'intent'
+                ? ($bindingsByPath[originKey($childAt)] ?? throw new SemanticRejected('missing-occurrence-binding'))
+                : $step['target'];
+
+            $subTargets = self::extractSubTargets($allTargets, $childAt);
+            $childContract = $indexedFlows[$childId]['contract'];
+            $subPolicy = $childContract === 'key-hash-address' ? $expectedPolicy : null;
+            $cacheKey = $childId . "\0" . ($subPolicy ?? '') . "\0" . ($networkParameterType ?? '') . "\0" . self::targetsCacheKey($subTargets);
+
+            if (!isset($verifiedCache[$cacheKey])) {
+                $subPlan = \M05C2Lab\resolvePlan(
+                    $indexedFlows,
+                    $childId,
+                    $subTargets,
+                    $network,
+                    $c2ContractsOverride,
+                    'c3-subcomposition',
+                    ProbeOriginBuild::WithNodeRecords
+                );
+                self::verify($subPlan, $childContract, $subPolicy, $catalogueOverride, $networkParameterType);
+                $verifiedCache[$cacheKey] = true;
+            }
+            $verifiedSubs[] = $childId . ':' . $childContract;
+
+            self::verifyReachedSubcompositions(
+                $indexedFlows,
+                $childId,
+                $childAt,
+                $allTargets,
+                $bindingsByPath,
+                $network,
+                $expectedPolicy,
+                $catalogueOverride,
+                $networkParameterType,
+                $c2ContractsOverride,
+                $verifiedCache,
+                $verifiedSubs
+            );
+        }
+    }
+
+    /**
+     * @param list<array{at: list<string>, composition: string}> $allTargets
+     * @param list<string> $prefix
+     * @return list<array{at: list<string>, composition: string}>
+     */
+    private static function extractSubTargets(array $allTargets, array $prefix): array
+    {
+        $prefixLen = count($prefix);
+        $sub = [];
+        foreach ($allTargets as $entry) {
+            $path = $entry['at'];
+            if (count($path) <= $prefixLen) {
+                continue;
+            }
+            $matches = true;
+            for ($i = 0; $i < $prefixLen; ++$i) {
+                if ($path[$i] !== $prefix[$i]) {
+                    $matches = false;
+                    break;
+                }
+            }
+            if ($matches) {
+                $sub[] = ['at' => array_slice($path, $prefixLen), 'composition' => $entry['composition']];
+            }
+        }
+        return $sub;
+    }
+
+    /** @param list<array{at: list<string>, composition: string}> $targets */
+    private static function targetsCacheKey(array $targets): string
+    {
+        if ($targets === []) {
+            return '';
+        }
+        $parts = [];
+        foreach ($targets as $entry) {
+            $parts[] = implode('/', $entry['at']) . '=' . $entry['composition'];
+        }
+        sort($parts, SORT_STRING);
+        return implode(';', $parts);
+    }
+
     public static function verify(
         array $plan,
         string $contract,
@@ -383,6 +603,14 @@ final class BoundedLineageChecker
     ): SemanticReport {
         $catalogue = $catalogueOverride ?? semanticCatalogue();
         $spec = $catalogue['contracts'][$contract] ?? throw new SemanticRejected('unknown-semantic-contract');
+
+        // F5: Fail closed on public-address if caller omits expectedPolicy.
+        if ($contract === 'public-address' && $expectedPolicy === null) {
+            throw new SemanticRejected(
+                'missing-expected-policy',
+                "Contract 'public-address' requires an explicit non-null expectedPolicy"
+            );
+        }
 
         if ($plan['nodes'] === [] && !($spec['allowZeroStepExport'] ?? false)) {
             throw new SemanticRejected('zero-step-not-permitted', "Contract '$contract' does not permit zero-step export");
@@ -406,7 +634,11 @@ final class BoundedLineageChecker
             if (!$node instanceof ProbeCapabilityNode) {
                 throw new SemanticRejected('capability-node-record-required');
             }
+            // F2: Validate occurrence path segments (non-empty, NUL-free) and reject duplicates.
             $nodeKey = originKey($node->at);
+            if (isset($produced[$nodeKey])) {
+                throw new SemanticRejected('duplicate-node-path', "Duplicate node occurrence path for capability '{$node->capability}'");
+            }
             $nodeMeta[] = [$nodeKey, $node->capability];
             $capSpec = $capabilities[$node->capability]
                 ?? throw new SemanticRejected('unknown-capability-semantics', "Unknown capability '{$node->capability}'");
@@ -552,19 +784,12 @@ final class BoundedLineageChecker
             return new SemanticFact(
                 type: $type,
                 origin: $source,
+                subjectType: $spec['inputSubjects'][$source->port] ?? null,
                 requestOrigin: $type === 'admitted-public-request' ? $source : null,
             );
         }
         if ($source instanceof ProbeRootParameter) {
-            $type = $networkParameterType !== null && $source->port === 'network'
-                ? $networkParameterType
-                : ($spec['parameters'][$source->port] ?? throw new SemanticRejected('unknown-root-parameter'));
-            $rootParams[$source->port] ??= $source;
-            return new SemanticFact(
-                type: $type,
-                origin: $source,
-                networkOrigin: $source,
-            );
+            return self::resolveRootParameter($source, $spec, $rootParams, $networkParameterType);
         }
         if ($source instanceof ProbeFieldProjection) {
             if ($source->from instanceof ProbeFieldProjection) {
@@ -609,15 +834,7 @@ final class BoundedLineageChecker
                 ?? throw new SemanticRejected('unknown-output-origin');
         }
         if ($from instanceof ProbeRootParameter) {
-            $type = $networkParameterType !== null && $from->port === 'network'
-                ? $networkParameterType
-                : ($spec['parameters'][$from->port] ?? throw new SemanticRejected('unknown-root-parameter'));
-            $rootParams[$from->port] ??= $from;
-            return new SemanticFact(
-                type: $type,
-                origin: $from,
-                networkOrigin: $from,
-            );
+            return self::resolveRootParameter($from, $spec, $rootParams, $networkParameterType);
         }
         if ($from instanceof ProbeRootInput) {
             $type = $spec['inputs'][$from->port] ?? throw new SemanticRejected('unknown-root-input');
@@ -625,10 +842,39 @@ final class BoundedLineageChecker
             return new SemanticFact(
                 type: $type,
                 origin: $from,
+                subjectType: $spec['inputSubjects'][$from->port] ?? null,
                 requestOrigin: $type === 'admitted-public-request' ? $from : null,
             );
         }
         throw new SemanticRejected('unsupported-projection-source');
+    }
+
+    /**
+     * F6: Require the contract to actually declare $param->port BEFORE applying any
+     * $networkParameterType override, and only set networkOrigin for actual network types.
+     *
+     * @param array<string, mixed> $spec
+     * @param array<string, ProbeRootParameter> $rootParams
+     */
+    private static function resolveRootParameter(
+        ProbeRootParameter $param,
+        array $spec,
+        array &$rootParams,
+        ?string $networkParameterType,
+    ): SemanticFact {
+        if (!array_key_exists($param->port, $spec['parameters'])) {
+            throw new SemanticRejected('unknown-root-parameter', "Undeclared root parameter '{$param->port}'");
+        }
+        $declaredType = $spec['parameters'][$param->port];
+        $type = ($networkParameterType !== null && $param->port === 'network' && $declaredType === 'network-context')
+            ? $networkParameterType
+            : $declaredType;
+        $rootParams[$param->port] ??= $param;
+        return new SemanticFact(
+            type: $type,
+            origin: $param,
+            networkOrigin: isset(self::NETWORK_PARAMETER_TYPES[$type]) ? $param : null,
+        );
     }
 
     private static function sourceNodeKey(mixed $source): ?string
@@ -861,6 +1107,18 @@ final class BoundedLineageChecker
                 throw new SemanticRejected('invalid-hash160-lineage', 'hash160 export must be SHA256->RIPEMD160 of root input bytes');
             }
         }
+        if ($contract === 'key-hash-address') {
+            $rootNet = $rootParams['network'] ?? null;
+            if ($rootNet === null || $fact->networkOrigin !== $rootNet) {
+                throw new SemanticRejected('mismatched-network-context', 'key-hash-address export must match bound root network parameter');
+            }
+            if ($expectedPolicy !== null && $fact->terminalPolicy !== $expectedPolicy) {
+                throw new SemanticRejected(
+                    'policy-terminal-mismatch',
+                    "Expected terminal policy '$expectedPolicy', got '{$fact->terminalPolicy}'"
+                );
+            }
+        }
         if ($contract === 'public-address') {
             $rootReq = $rootInputs['request'] ?? null;
             $rootNet = $rootParams['network'] ?? null;
@@ -870,7 +1128,10 @@ final class BoundedLineageChecker
             if ($rootNet === null || $fact->networkOrigin !== $rootNet) {
                 throw new SemanticRejected('mismatched-network-context', 'public-address export must match bound root network parameter');
             }
-            if ($expectedPolicy !== null && $fact->terminalPolicy !== $expectedPolicy) {
+            if ($expectedPolicy === null) {
+                throw new SemanticRejected('missing-expected-policy', "Contract 'public-address' requires an explicit non-null expectedPolicy");
+            }
+            if ($fact->terminalPolicy !== $expectedPolicy) {
                 throw new SemanticRejected(
                     'policy-terminal-mismatch',
                     "Expected terminal policy '$expectedPolicy', got '{$fact->terminalPolicy}'"

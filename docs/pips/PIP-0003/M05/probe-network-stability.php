@@ -46,13 +46,17 @@ final readonly class AliasedArrayNetworkDefinition
 
 final readonly class ImmutableNetworkDefinition
 {
-    /** @param array<string, string> $publicVersions */
+    /**
+     * @param list<array{0: string, 1: string}> $publicVersions Normalized [versionHex, policy] pairs sorted by versionHex
+     * @param array<string, string> $versionByPolicy Keyed by letter-prefixed policy identifier (immune to PHP int-key coercion)
+     */
     private function __construct(
         public string $identifier,
         public string $p2pkhVersion,
         public string $p2shVersion,
         public string $segwitHrp,
         private array $publicVersions,
+        private array $versionByPolicy,
     ) {}
 
     /** @param mixed $entries Pair-list [['identifier', ...], ['p2pkhVersion', ...], ...] */
@@ -105,8 +109,10 @@ final readonly class ImmutableNetworkDefinition
         }
         $admittedPolicies = ['p2pkh' => true, 'p2sh-p2wpkh' => true, 'p2wpkh' => true];
         // Rebuild every scalar leaf to detach any caller PHP reference aliases.
-        $versions = [];
-        $seenPolicies = [];
+        // Never use raw 8-hex strings as PHP array keys (e.g. '12345678' coerces to int).
+        $versionPairs = [];
+        $versionByPolicy = [];
+        $seenHex = [];
         foreach ($map['publicVersions'] as $vPair) {
             if (!is_array($vPair) || !array_is_list($vPair) || count($vPair) !== 2) {
                 throw new SemanticRejected('definition-malformed-version-pair');
@@ -118,31 +124,52 @@ final readonly class ImmutableNetworkDefinition
             if (!isset($admittedPolicies[$policy])) {
                 throw new SemanticRejected('definition-unknown-policy', "Unknown policy '$policy'");
             }
-            if (array_key_exists($hex, $versions)) {
+            $hexTag = 'v:' . $hex;
+            if (isset($seenHex[$hexTag])) {
                 throw new SemanticRejected('definition-duplicate-public-version');
             }
-            if (isset($seenPolicies[$policy])) {
+            if (isset($versionByPolicy[$policy])) {
                 throw new SemanticRejected('definition-duplicate-policy-mapping', "Duplicate policy mapping for '$policy'");
             }
-            $seenPolicies[$policy] = true;
-            // Detached scalar copy.
-            $versions['' . $hex] = '' . $policy;
+            $seenHex[$hexTag] = true;
+            $detachedHex = '' . $hex;
+            $detachedPolicy = '' . $policy;
+            $versionPairs[] = [$detachedHex, $detachedPolicy];
+            $versionByPolicy[$detachedPolicy] = $detachedHex;
         }
-        ksort($versions, SORT_STRING);
+        usort($versionPairs, static fn (array $a, array $b): int => strcmp($a[0], $b[0]));
+        ksort($versionByPolicy, SORT_STRING);
 
         return new self(
             '' . $id,
             hex2bin($p2pkhHex),
             hex2bin($p2shHex),
             '' . $hrp,
-            $versions,
+            $versionPairs,
+            $versionByPolicy,
         );
     }
 
-    /** @return array<string, string> */
+    /** @return list<array{0: string, 1: string}> */
     public function publicVersions(): array
     {
         return $this->publicVersions;
+    }
+
+    /** @return array<string, string> Policy-keyed map (strictly string keys, never int-coerced) */
+    public function versionsByPolicy(): array
+    {
+        return $this->versionByPolicy;
+    }
+
+    public function policyForVersion(string $versionHex): ?string
+    {
+        foreach ($this->publicVersions as [$hex, $policy]) {
+            if ($hex === $versionHex) {
+                return $policy;
+            }
+        }
+        return null;
     }
 
     public function field(string $name): string
@@ -382,13 +409,16 @@ $rawP2pkhHex = '6f';
 $rawPolicy = 'p2wpkh';
 $aliasedSupplierEntries[1][1] = 'ff';
 $check('whole-def-detaches-supplier-refs-and-preserves-p2pkh', static fn (): bool =>
-    $boundWhole->readValue() === "\x00" && $wholeMainnet->publicVersions()['0488b21e'] === 'p2pkh');
+    $boundWhole->readValue() === "\x00" && $wholeMainnet->policyForVersion('0488b21e') === 'p2pkh');
 
 // Attempt mutation via reader-returned array.
 $readerVersions = $wholeMainnet->publicVersions();
-$readerVersions['0488b21e'] = 'p2wpkh';
+$readerVersions[0][1] = 'p2wpkh';
+$readerByPolicy = $wholeMainnet->versionsByPolicy();
+$readerByPolicy['p2pkh'] = 'ffffffff';
 $check('whole-def-reader-array-copy-cannot-mutate-definition', static fn (): bool =>
-    $wholeMainnet->publicVersions()['0488b21e'] === 'p2pkh');
+    $wholeMainnet->policyForVersion('0488b21e') === 'p2pkh'
+    && $wholeMainnet->versionsByPolicy()['p2pkh'] === '0488b21e');
 
 // Attempt direct property write on readonly definition and bound wrapper.
 $check('whole-def-blocks-direct-property-write', static function () use ($wholeMainnet): bool {
@@ -409,7 +439,7 @@ $check('bound-context-blocks-context-replacement', static function () use ($boun
 });
 $check('whole-def-blocks-direct-constructor-bypass', static function (): bool {
     try {
-        new ImmutableNetworkDefinition('mainnet', "\x00", "\x05", 'bc', []);
+        new ImmutableNetworkDefinition('mainnet', "\x00", "\x05", 'bc', [], []);
     } catch (\Error $e) {
         return str_contains($e->getMessage(), 'private');
     }
@@ -464,6 +494,33 @@ $dupVersionBytes = $mainnetEntries;
 $dupVersionBytes[4] = ['publicVersions', [['0488b21e', 'p2pkh'], ['0488b21e', 'p2wpkh']]];
 $rejectsSemantic('whole-def-rejects-duplicate-version-bytes', 'definition-duplicate-public-version', static fn () =>
     ImmutableNetworkDefinition::fromEntries($dupVersionBytes));
+
+// F4 regression control: decimal-only 8-hex version ('12345678') must NEVER suffer PHP int-key coercion.
+$numericHexEntries = $mainnetEntries;
+$numericHexEntries[4] = ['publicVersions', [['12345678', 'p2pkh'], ['049d7cb2', 'p2sh-p2wpkh'], ['04b24746', 'p2wpkh']]];
+$numericHexDef = ImmutableNetworkDefinition::fromEntries($numericHexEntries);
+$numericHexReordered = $mainnetEntries;
+$numericHexReordered[4] = ['publicVersions', array_reverse($numericHexEntries[4][1])];
+$numericHexReorderedDef = ImmutableNetworkDefinition::fromEntries($numericHexReordered);
+$check('f4-numeric-hex-version-avoids-php-int-key-coercion', static function () use ($numericHexDef, $numericHexReorderedDef): bool {
+    foreach ($numericHexDef->publicVersions() as $pair) {
+        if (!is_string($pair[0]) || !is_string($pair[1])) {
+            return false;
+        }
+    }
+    foreach ($numericHexDef->versionsByPolicy() as $policyKey => $hexVal) {
+        if (!is_string($policyKey) || !is_string($hexVal)) {
+            return false;
+        }
+    }
+    return $numericHexDef->policyForVersion('12345678') === 'p2pkh'
+        && $numericHexDef->versionsByPolicy()['p2pkh'] === '12345678'
+        && $numericHexDef->semanticallyEquals($numericHexReorderedDef);
+});
+$dupNumericHex = $mainnetEntries;
+$dupNumericHex[4] = ['publicVersions', [['12345678', 'p2pkh'], ['12345678', 'p2wpkh']]];
+$rejectsSemantic('f4-numeric-hex-duplicate-still-rejected', 'definition-duplicate-public-version', static fn () =>
+    ImmutableNetworkDefinition::fromEntries($dupNumericHex));
 
 // A4. Immutable Candidate 2 (Narrow P2pkhNetworkBundle) under all mutation vectors.
 $narrowP2pkh = P2pkhNetworkBundle::fromDefinition($wholeMainnet);

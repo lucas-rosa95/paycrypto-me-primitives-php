@@ -365,6 +365,16 @@ foreach ($pairZero as $name => [$backend, $ops, $ckd]) {
         $backend->admitCalls === $offCurveCallsBefore + 1 && $backend->calls === 0);
 }
 
+// F5: Vendor exception during admitPoint() must map to PROVIDER_FAILURE (even on zero tweak) with zero vendor leakage.
+foreach ($makePair(['admit' => 'vendor_exception']) as $name => [$backend, $ops, $ckd]) {
+    $rejectsReason("$name-f5-zero-tweak-admit-vendor-exception-maps-to-provider-failure", C3FailureReason::PROVIDER_FAILURE, static fn () =>
+        $ops->addScalar($parentKey, ZERO_SCALAR_BIN));
+    $check("$name-f5-zero-tweak-admit-vendor-exception-never-called-tweak", static fn (): bool =>
+        $backend->admitCalls === 1 && $backend->calls === 0);
+    $rejectsReason("$name-f5-ckd-admit-vendor-exception-maps-to-provider-failure", C3FailureReason::PROVIDER_FAILURE, static fn () =>
+        $ckd->derive($parentNode, [0]));
+}
+
 // 2b. Outcome value object immutability & bypass controls (consistent serialization-disabled reason).
 $check('outcome-blocks-direct-constructor-bypass', static function () use ($parentKey): bool {
     try {

@@ -60,10 +60,17 @@ foreach (['hash160', 'p2pkh-address', 'nested-witness-address', 'native-witness-
         \M05C2Lab\admitSelected($draft, 'hash160', ['targets' => []], 'mainnet', 'zero-step'));
 }
 
-// Even if a synthetic zero-node plan reached C3 on an initial contract, C3 rejects it directly.
-$syntheticEmptyHashPlan = ['nodes' => [], 'outputs' => ['digest' => new ProbeRootInput('bytes')]];
-$rejectsSemantic('initial-scope-c3-rejects-zero-node-hash160', 'zero-step-not-permitted', static fn () =>
-    BoundedLineageChecker::verify($syntheticEmptyHashPlan, 'hash160'));
+// Even if a synthetic zero-node plan reached C3 on ANY initial contract, C3 rejects it directly.
+foreach ([
+    ['hash160', ['digest' => new ProbeRootInput('bytes')], null],
+    ['public-address', ['result' => new ProbeRootInput('request')], 'p2pkh'],
+    ['key-hash-address', ['address' => new ProbeRootInput('keyHash')], 'p2pkh'],
+    ['make-result', ['result' => new ProbeRootInput('address')], null],
+    ['two-results', ['first' => new ProbeRootInput('address'), 'second' => new ProbeRootInput('address')], null],
+] as [$initialContract, $syntheticOutputs, $expectedPolicy]) {
+    $rejectsSemantic("initial-scope-c3-rejects-zero-node-$initialContract", 'zero-step-not-permitted', static fn () =>
+        BoundedLineageChecker::verify(['nodes' => [], 'outputs' => $syntheticOutputs], $initialContract, $expectedPolicy));
+}
 
 // =========================================================================
 // 2. Counterexample 1: Blanket relaxation on hash160 vs. C3 export-origin proof
