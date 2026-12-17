@@ -6,6 +6,7 @@ Directs human and agent readers to the single owning record for each decision, r
 
 - [GitLab recovery mirror](operations/gitlab-mirror.md) — synchronization policy, security settings, recovery, and local validation. Authorized activation, live runs, and independent ref comparison are recorded in [Issue #42](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/42).
 - [Release guide](GUIDE-RELEASE.md) — tag-based release validation, archive checks, and Packagist publishing.
+- [Supply-chain baseline evaluation (proposed)](evaluations/supply-chain-baseline/README.md) — [Issue #53](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/53) candidate evaluation, bounded trials, and staged adoption plan; non-canonical proposal, not active release policy pending maintainer decisions.
 
 ## Current structure
 
@@ -18,12 +19,14 @@ docs/
 │   ├── primitives/paycrypto-primitives-canonical-architecture-reference-v1.8.md
 │   └── public-architecture/paycrypto-public-architecture-canonical-v1.1.md
 ├── evaluations/
-│   └── ai-workflows/                # Complete non-canonical evaluations (Issue #49 / PR #51)
-│       ├── README.md                # Index and final verdicts
-│       ├── EXECUTION-PLAN.md        # 6-phase playbook and gates
-│       ├── issue-6-external-gate-spec.md
-│       ├── evo-feasibility-study.md
-│       └── issue-49-open-code-review.md
+│   ├── ai-workflows/                # Complete non-canonical evaluations (Issue #49 / PR #51)
+│   │   ├── README.md                # Index and final verdicts
+│   │   ├── EXECUTION-PLAN.md        # 6-phase playbook and gates
+│   │   ├── issue-6-external-gate-spec.md
+│   │   ├── evo-feasibility-study.md
+│   │   └── issue-49-open-code-review.md
+│   └── supply-chain-baseline/       # Non-canonical supply-chain baseline proposal (Issue #53)
+│       └── README.md                # Candidate evaluation and staged adoption plan
 ├── specifications/
 │   └── paycrypto-pip-specification-v1.0.md
 ├── protocols/
@@ -65,6 +68,7 @@ tools/
 | Provider/runtime comparison | [M05 assessment](pips/PIP-0003/M05/README.md) | Three pinned graphs, 84 bounded commands (PHP 8.2–8.5), and four language controls; provider/runtime selection and consumer constraints remain open. |
 | Visual explanations and fitness limits | [M05 visual index](pips/PIP-0003/M05/PHP-CONTRACTS.md#visual-counter-proofs-for-joint-review) and [fitness evidence](pips/PIP-0003/M05/PHP-CONTRACTS.md#exploratory-reuse-fitness-challenges--outside-pip-0003-delivery) | Lifecycle, admission, policy flows, and compatible reuse. Symbolic probes do not qualify future Taproot/CashAddr support. |
 | AI-workflow evaluations (complete) | [Evaluation index](evaluations/ai-workflows/README.md), [OpenCodeReview report](evaluations/ai-workflows/issue-49-open-code-review.md), [`evo` study](evaluations/ai-workflows/evo-feasibility-study.md) | Non-canonical pre-adoption evaluations ([Issue #49](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/49)): OpenCodeReview `v1.14.11` (**reject** CI & Delegation; optional local Native supplement only); `evo-hq/evo v0.8.0` (**reject** for stateful engineering workflows). |
+| Supply-chain baseline proposal | [Supply-chain baseline evaluation](evaluations/supply-chain-baseline/README.md) | Non-canonical pre-adoption proposal ([Issue #53](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/53)): Baseline v0 candidates classified, bounded archive/SBOM/Scorecard trials recorded, and decisions/live provenance trial remain open. |
 
 Coordination anchors: [Issue #3](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/3) (PIP-0003), [Issue #41](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/41) (C1), [Issue #45](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45) (C2), [Issue #52](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/52) (C3); subsequent C4–C6 stages use separate Issues, work branches, and PRs. Historical M01 drafts, [earlier plan review](pips/PIP-0003/M00/reviews/plan-first-capability-canonical-alignment.md), and [pre-M04 audit](pips/PIP-0003/reviews/pre-m04-audit-2026-10-17.md) retain their bounded historical scopes rather than current implementation claims.
 

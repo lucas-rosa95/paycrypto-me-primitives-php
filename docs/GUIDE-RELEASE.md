@@ -12,6 +12,10 @@ Releases use Git tags as the version source. Never add a `version` field to `com
 6. **Push:** `git push --atomic origin main refs/tags/v0.1.0` (or pass `--push` to validate, tag, and push in one run).
 7. **Packagist:** register the public repository once, enable automatic updates, and confirm indexing at <https://packagist.org/packages/paycrypto-me/primitives>. Push does not prove indexing; if delayed, check Packagist update status before re-releasing. Never move a published tag.
 
+## Proposed supply-chain baseline (not active)
+
+[Issue #53](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/53) is evaluating an incremental supply-chain baseline (deterministic source archive, GitHub-native artifact provenance, and workflow hardening). It is **not** part of the release procedure above until maintainers approve and integrate it; see the [evaluation and staged plan](evaluations/supply-chain-baseline/README.md). No production tag, GitHub Release, or Packagist publication is authorized by that proposal.
+
 ## Runtime matrix and container notes
 
 - **CI parity:** GitHub Actions runs the same PHP 8.3/8.4 Composer gates and archive check (Docker network access is needed to download tooling). PHP 8.3 is the supported consumer baseline; the matrix supplies runtime proof beyond Composer's platform pin.
