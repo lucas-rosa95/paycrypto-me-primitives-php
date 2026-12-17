@@ -122,6 +122,9 @@ function semanticCatalogue(): array
         ],
         // Advertised immutable field projections: [sourceSemanticType][fieldName] => targetSemanticType.
         'projections' => [
+            'admitted-public-request' => [
+                'relativePath' => 'admitted-relative-path',
+            ],
             'admitted-public-node' => [
                 'publicKey' => 'imported-compressed-public-key',
             ],
@@ -1007,6 +1010,7 @@ final class BoundedLineageChecker
                         type: 'admitted-public-node',
                         origin: new ProbeOutputOrigin($at, 'node'),
                         requestOrigin: $in['request']->requestOrigin,
+                        networkOrigin: isset($param['network']) ? $param['network']->networkOrigin : null,
                     ),
                 ];
 
@@ -1027,20 +1031,29 @@ final class BoundedLineageChecker
                 ];
 
             case 'ckd-public-path':
-                $parentOrigin = $in['parent']->origin;
-                $checked = $in['path']->checkedNodeOrigin;
-                if (!$parentOrigin instanceof ProbeOutputOrigin
-                    || $checked === null
-                    || $checked->path !== $parentOrigin->path
-                    || $checked->port !== $parentOrigin->port
-                ) {
-                    throw new SemanticRejected('unmatched-depth-node', 'ckd-public-path parent does not match remaining-depth checked node');
+                if ($in['path']->type === 'admitted-relative-path') {
+                    // C4 (2C): remaining-depth guard is mandatory pre-loop inside ckd-public-path;
+                    // verify parent and projected request.relativePath share the same request origin.
+                    if ($in['parent']->requestOrigin === null || $in['parent']->requestOrigin !== $in['path']->requestOrigin) {
+                        throw new SemanticRejected('mismatched-request-context', 'ckd-public-path parent and relativePath do not share request origin');
+                    }
+                } else {
+                    $parentOrigin = $in['parent']->origin;
+                    $checked = $in['path']->checkedNodeOrigin;
+                    if (!$parentOrigin instanceof ProbeOutputOrigin
+                        || $checked === null
+                        || $checked->path !== $parentOrigin->path
+                        || $checked->port !== $parentOrigin->port
+                    ) {
+                        throw new SemanticRejected('unmatched-depth-node', 'ckd-public-path parent does not match remaining-depth checked node');
+                    }
                 }
                 return [
                     'node' => new SemanticFact(
                         type: 'derived-public-node',
                         origin: new ProbeOutputOrigin($at, 'node'),
                         requestOrigin: $in['parent']->requestOrigin,
+                        networkOrigin: $in['parent']->networkOrigin,
                     ),
                 ];
 
@@ -1050,6 +1063,9 @@ final class BoundedLineageChecker
                         'invalid-key-hash-lineage',
                         "p2pkh-payload requires HASH160 of derived-compressed-public-key, got subject '{$in['keyHash']->subjectType}'"
                     );
+                }
+                if ($in['keyHash']->networkOrigin !== null && $in['keyHash']->networkOrigin !== $param['version']->networkOrigin) {
+                    throw new SemanticRejected('mismatched-network-context', 'p2pkh-payload keyHash network origin disagrees with version parameter network origin');
                 }
                 return [
                     'payload' => new SemanticFact(
@@ -1075,6 +1091,7 @@ final class BoundedLineageChecker
                         subjectType: 'key-hash160-digest',
                         subjectOrigin: $in['keyHash']->origin,
                         requestOrigin: $in['keyHash']->requestOrigin,
+                        networkOrigin: $in['keyHash']->networkOrigin,
                     ),
                 ];
 
@@ -1084,6 +1101,9 @@ final class BoundedLineageChecker
                         'invalid-script-hash-lineage',
                         "p2sh-payload requires HASH160 of witness-v0-keyhash-script, got subject '{$in['scriptHash']->subjectType}'"
                     );
+                }
+                if ($in['scriptHash']->networkOrigin !== null && $in['scriptHash']->networkOrigin !== $param['version']->networkOrigin) {
+                    throw new SemanticRejected('mismatched-network-context', 'p2sh-payload scriptHash network origin disagrees with version parameter network origin');
                 }
                 return [
                     'payload' => new SemanticFact(
@@ -1112,6 +1132,9 @@ final class BoundedLineageChecker
                         'invalid-witness-program-lineage',
                         "segwit-v0-keyhash-encode requires HASH160 of derived-compressed-public-key, got subject '{$in['program']->subjectType}'"
                     );
+                }
+                if ($in['program']->networkOrigin !== null && $in['program']->networkOrigin !== $param['hrp']->networkOrigin) {
+                    throw new SemanticRejected('mismatched-network-context', 'segwit-v0-keyhash-encode program network origin disagrees with hrp parameter network origin');
                 }
                 return [
                     'address' => new SemanticFact(
