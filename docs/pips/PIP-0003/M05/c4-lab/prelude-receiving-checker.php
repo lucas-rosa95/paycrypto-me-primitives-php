@@ -20,17 +20,24 @@ require_once __DIR__ . '/../c3-lab/semantic-checker.php';
 //     2) derive-receiving-address: raw-receiving-request-admission -> 4-step receiving workflow
 //        (select -> request -> bound entry derive-public-address -> result).
 
-const ENTRY_CAPABILITIES = [
+const PRELUDE_CAPABILITIES = [
     'raw-public-request-admission' => [['request' => 'raw-public-request'], 'request', 'admitted-public-request'],
     'raw-receiving-request-admission' => [['request' => 'raw-receiving-request'], 'request', 'admitted-receiving-request'],
+];
+
+const RECEIVING_WORKFLOW_CAPABILITIES = [
     'account-key-selection' => [['request' => 'admitted-receiving-request'], 'key', 'selected-account-key'],
     'receiving-public-request' => [
         ['request' => 'admitted-receiving-request', 'key' => 'selected-account-key'], 'generic', 'raw-public-request',
     ],
-    'select-and-prepare' => [['request' => 'admitted-receiving-request'], 'generic', 'raw-public-request'],
     'receiving-address-result' => [
         ['request' => 'admitted-receiving-request', 'generic' => 'public-address-result'], 'result', 'receiving-address-result',
     ],
+];
+
+// Retained strictly for explicit 4B (3-step) comparison mode; disallowed in agreed 4A verification.
+const MERGED_RECEIVING_CAPABILITY = [
+    'select-and-prepare' => [['request' => 'admitted-receiving-request'], 'generic', 'raw-public-request'],
 ];
 
 const REQUIRED_PUBLIC_ROUTES = [
@@ -131,9 +138,10 @@ function bindAdmitNetworkParameter(
     array $plan,
     ?ProbeRootParameter $overrideParam = null,
     bool $projectRelativePath = false,
+    bool $bindAdmitNetwork = true,
 ): array {
     $rootNetwork = $overrideParam;
-    if ($rootNetwork === null) {
+    if ($bindAdmitNetwork && $rootNetwork === null) {
         foreach ($plan['nodes'] as $node) {
             foreach ($node->parameters as $src) {
                 if ($src instanceof ProbeRootParameter && $src->port === 'network') {
@@ -147,12 +155,12 @@ function bindAdmitNetworkParameter(
             }
         }
     }
-    if ($rootNetwork === null) {
+    if ($bindAdmitNetwork && $rootNetwork === null) {
         throw new SemanticRejected('missing-network-binding', 'Route plan lacks root network parameter');
     }
     $nodes = [];
     foreach ($plan['nodes'] as $node) {
-        if ($node->capability === 'extended-public-key-admission') {
+        if ($bindAdmitNetwork && $node->capability === 'extended-public-key-admission') {
             $nodes[] = new ProbeCapabilityNode(
                 $node->at,
                 $node->capability,
@@ -249,13 +257,56 @@ function receivingEntryDescriptor(bool $fourStep = true): array
 }
 
 /**
+ * @param list<array{at: list<string>, composition: string}> $allTargets
+ * @param list<string> $prefix
+ * @return list<array{at: list<string>, composition: string}>
+ */
+function extractRelativeSubTargets(array $allTargets, array $prefix): array
+{
+    $prefixLen = count($prefix);
+    $sub = [];
+    foreach ($allTargets as $entry) {
+        $path = $entry['at'];
+        if (count($path) <= $prefixLen) {
+            continue;
+        }
+        $matches = true;
+        for ($i = 0; $i < $prefixLen; ++$i) {
+            if ($path[$i] !== $prefix[$i]) {
+                $matches = false;
+                break;
+            }
+        }
+        if ($matches) {
+            $sub[] = ['at' => array_slice($path, $prefixLen), 'composition' => $entry['composition']];
+        }
+    }
+    return $sub;
+}
+
+/** @param list<array{at: list<string>, composition: string}> $targets */
+function subTargetsCacheKey(array $targets): string
+{
+    if ($targets === []) {
+        return '';
+    }
+    $parts = [];
+    foreach ($targets as $entry) {
+        $parts[] = implode('/', $entry['at']) . '=' . $entry['composition'];
+    }
+    sort($parts, SORT_STRING);
+    return implode(';', $parts);
+}
+
+/**
  * Verifies all 6 C2 route plans + reached subcompositions through BoundedLineageChecker
  * in a single pass per route (no weakened bridge catalogue):
  * - C3 historical 2A mode delegates directly to BoundedLineageChecker::verifyCatalogueRoutes().
  * - Agreed C4 2C+A1 mode resolves each route via C2 resolvePlan(), verifies every reached
- *   subcomposition (hash160 + terminal key-hash-address) via BoundedLineageChecker::verifyCatalogueFlow()
- *   with a privately scoped cache, materializes A1 (admit @network) + A2 ($request.relativePath),
- *   and verifies the final 5-step plan once against the strict C4 catalogue.
+ *   subcomposition (including depth >= 2 nested intents via relative sub-targets) via
+ *   BoundedLineageChecker::verifyCatalogueFlow() with a privately scoped cache, materializes
+ *   A1 (admit @network) and/or A2 ($request.relativePath), and verifies the final plan once
+ *   against the strict C4 catalogue.
  *
  * @return array<string, array{plan: array<string, mixed>, report: \M05C3Lab\SemanticReport}>
  */
@@ -300,7 +351,8 @@ function verifyPublicRoutes(
             ProbeOriginBuild::WithNodeRecords,
         );
 
-        // Verify every reached subcomposition's own declared contract against this same indexed catalogue.
+        // Verify every reached subcomposition's own declared contract against this same indexed catalogue,
+        // preserving depth >= 2 relative intent targets and keying the memoization cache by sub-targets.
         $bindingsByStep = [];
         foreach ($normalizedTargets as $entry) {
             if (count($entry['at']) === 1) {
@@ -316,12 +368,13 @@ function verifyPublicRoutes(
                 : $step['target'];
             $childContract = $flows[$childId]['contract'];
             $childPolicy = $childContract === 'key-hash-address' ? $policy : null;
-            $subKey = $childId . "\0" . ($childPolicy ?? '');
+            $subTargets = extractRelativeSubTargets($normalizedTargets, [$step['id']]);
+            $subKey = $childId . "\0" . ($childPolicy ?? '') . "\0" . subTargetsCacheKey($subTargets);
             if (!isset($verifiedSubs[$subKey])) {
                 BoundedLineageChecker::verifyCatalogueFlow(
                     $flows,
                     $childId,
-                    [],
+                    $subTargets,
                     $network,
                     $childPolicy,
                     $strictC4Catalogue,
@@ -330,8 +383,13 @@ function verifyPublicRoutes(
             }
         }
 
-        $finalPlan = $bindAdmitNetwork
-            ? bindAdmitNetworkParameter($resolvedPlan, null, projectRelativePath: !$withSeparateDepth)
+        $finalPlan = ($bindAdmitNetwork || !$withSeparateDepth)
+            ? bindAdmitNetworkParameter(
+                $resolvedPlan,
+                null,
+                projectRelativePath: !$withSeparateDepth,
+                bindAdmitNetwork: $bindAdmitNetwork,
+            )
             : $resolvedPlan;
         $report = BoundedLineageChecker::verify($finalPlan, $flows[$root]['contract'], $policy, $strictC4Catalogue);
         if ($report->contract !== 'public-address') {
@@ -428,9 +486,6 @@ function verifyPublicEntryDescriptor(array $descriptor, array $verifiedRoutes, a
         throw new SemanticRejected('invalid-router');
     }
     mapFields($router, ['input', 'routes'], [], $id);
-    if (isset($router['entry'])) {
-        $entryEdges[$id][] = $router['entry'];
-    }
     $routerSource = selectedLinks([['request' => $router['input']]], $id, 'router')[0];
     $routerFact = resolveDescriptorBinding($routerSource, $inputs, $outputs, $unused);
     if ($routerFact->type !== 'admitted-public-request') {
@@ -453,10 +508,8 @@ function verifyPublicEntryDescriptor(array $descriptor, array $verifiedRoutes, a
             throw new SemanticRejected('missing-route');
         }
         $row = $routerRoutes[$key];
-        mapFields($row, ['network', 'policy', 'definition', 'route', 'bindNetworkParameter'], ['entry'], $id);
-        if (isset($row['entry'])) {
-            $entryEdges[$id][] = identifier($row['entry']);
-        }
+        // Disallow undeclared/dangling 'entry' fields on router rows (F3).
+        mapFields($row, ['network', 'policy', 'definition', 'route', 'bindNetworkParameter'], [], $id);
         if ($row['network'] !== $expectedNet || $row['policy'] !== $expectedPolicy) {
             throw new SemanticRejected('router-policy-mismatch');
         }
@@ -480,8 +533,13 @@ function verifyPublicEntryDescriptor(array $descriptor, array $verifiedRoutes, a
         if ($checked['report']->contract !== 'public-address') {
             throw new SemanticRejected('wrong-body');
         }
+        // Verify BOTH terminal policy AND bound route network context match the router row (F1).
         if (($checked['report']->exports['result']->terminalPolicy ?? null) !== $expectedPolicy) {
             throw new SemanticRejected('router-policy-mismatch');
+        }
+        $planNetworkContext = $checked['report']->exports['result']->networkOrigin?->context ?? null;
+        if ($planNetworkContext !== $expectedNet || $routeKey !== $key) {
+            throw new SemanticRejected('router-network-mismatch');
         }
         $boundRouter[$key] = [
             'network' => $expectedNet,
@@ -510,6 +568,7 @@ function verifyReceivingEntryDescriptor(
     array $boundEntries,
     array &$entryEdges,
     array $extraRoots = [],
+    bool $allowMergedComparison = false,
 ): array {
     mapFields($descriptor, ['id', 'input', 'output', 'prelude', 'steps', 'outputs']);
     $id = identifier($descriptor['id']);
@@ -578,14 +637,19 @@ function verifyReceivingEntryDescriptor(
             $outPort = 'result';
             $outType = $boundEntries[$target]['output'];
         } elseif ($kind === 'capability') {
-            if ($target === 'extended-public-key-admission') {
-                $spec = semanticCatalogue()['capabilities'][$target];
-                $ports = ['request' => array_key_first($spec['inputs']['request'])];
-                $outPort = 'node';
-                $outType = $spec['outputs']['node'];
+            // Keep prelude capabilities exclusive to the entry prelude slot (F2),
+            // and restrict workflow steps strictly to capabilities dispatchable by Runtime.
+            if (isset(PRELUDE_CAPABILITIES[$target])) {
+                throw new SemanticRejected('prelude-not-allowed-in-steps');
+            }
+            if (isset(RECEIVING_WORKFLOW_CAPABILITIES[$target])) {
+                [$ports, $outPort, $outType] = RECEIVING_WORKFLOW_CAPABILITIES[$target];
+            } elseif ($allowMergedComparison && isset(MERGED_RECEIVING_CAPABILITY[$target])) {
+                [$ports, $outPort, $outType] = MERGED_RECEIVING_CAPABILITY[$target];
+            } elseif (isset(MERGED_RECEIVING_CAPABILITY[$target])) {
+                throw new SemanticRejected('disallowed-workflow-capability');
             } else {
-                [$ports, $outPort, $outType] = ENTRY_CAPABILITIES[$target]
-                    ?? throw new SemanticRejected('unknown-capability');
+                throw new SemanticRejected('unknown-capability');
             }
         } else {
             throw new SemanticRejected('invalid-kind');
@@ -646,10 +710,19 @@ function verifyReceivingEntryDescriptor(
     ];
 }
 
+/**
+ * Validates that every declared entry edge targets a known entry (rejecting dangling references, F3)
+ * and that the entry dependency graph is acyclic.
+ *
+ * @param array<string, list<string>> $entryEdges
+ */
 function checkEntryAcyclicity(array $entryEdges): void
 {
     $visiting = $visited = [];
     $dfs = static function (string $node) use (&$dfs, $entryEdges, &$visiting, &$visited): void {
+        if (!array_key_exists($node, $entryEdges)) {
+            throw new SemanticRejected('unknown-entry', "Unknown entry dependency '$node'");
+        }
         if (isset($visiting[$node])) {
             throw new SemanticRejected('entry-cycle', "Cyclic entry dependency involving '$node'");
         }
@@ -657,7 +730,7 @@ function checkEntryAcyclicity(array $entryEdges): void
             return;
         }
         $visiting[$node] = true;
-        foreach ($entryEdges[$node] ?? [] as $next) {
+        foreach ($entryEdges[$node] as $next) {
             $dfs($next);
         }
         unset($visiting[$node]);
@@ -673,7 +746,7 @@ function checkEntryAcyclicity(array $entryEdges): void
  *   1) C2 single-read + BoundedLineageChecker::verifyCatalogueRoutes() (+ A1 @network on admit)
  *   2) Inspectable derive-public-address descriptor (prelude + explicit intent router)
  *   3) Inspectable derive-receiving-address descriptor (prelude + 4A workflow -> bound generic entry)
- *   4) Entry-level acyclicity check
+ *   4) Entry-level acyclicity & known-destination check
  */
 function verifyCompleteAssembly(
     array $routeSource,
@@ -682,6 +755,7 @@ function verifyCompleteAssembly(
     array $receivingDescriptor,
     bool $withSeparateDepth = false,
     bool $bindAdmitNetwork = true,
+    bool $allowMergedComparison = false,
 ): array {
     $verifiedRoutes = verifyPublicRoutes($routeSource, $routeSpecs, $withSeparateDepth, $bindAdmitNetwork);
     $entryEdges = [
@@ -695,7 +769,13 @@ function verifyCompleteAssembly(
             'output' => 'public-address-result',
         ],
     ];
-    $receivingEntry = verifyReceivingEntryDescriptor($receivingDescriptor, $boundEntries, $entryEdges);
+    $receivingEntry = verifyReceivingEntryDescriptor(
+        $receivingDescriptor,
+        $boundEntries,
+        $entryEdges,
+        [],
+        $allowMergedComparison,
+    );
     checkEntryAcyclicity($entryEdges);
 
     return [
@@ -719,6 +799,8 @@ function coordinate(mixed $value): int
 
 final class Runtime
 {
+    public static int $globalInvocations = 0;
+
     public array $trace = [];
     public array $lookups = [];
     public array $genericInputs = [];
@@ -820,6 +902,7 @@ final class Runtime
 
     private function runPublicEntry(array $raw): array
     {
+        ++self::$globalInvocations;
         $this->genericInputs[] = $raw;
         $entry = $this->assembly['entries']['derive-public-address'];
         $this->trace[] = $entry['prelude']['target'];
@@ -863,6 +946,7 @@ final class Runtime
     // while the provider was healthy, bypassing derive-public-address admission.
     public function shortcut(array $raw): array
     {
+        ++self::$globalInvocations;
         $admitted = $this->admitRaw($raw, false);
         $generic = $this->prepare($admitted, $this->select($admitted));
         return $this->finish($admitted, $this->afterDerivation(
@@ -893,6 +977,7 @@ final class Runtime
 
     private function runReceivingEntry(array $raw): array
     {
+        ++self::$globalInvocations;
         $entry = $this->assembly['entries']['derive-receiving-address'];
         $this->trace[] = $entry['prelude']['target'];
         $admitted = $this->admitRaw($raw, false);

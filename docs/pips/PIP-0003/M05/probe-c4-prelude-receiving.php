@@ -32,18 +32,17 @@ function fails(string $reason, callable $operation): bool
     return false;
 }
 
-$invocations = 0;
+Runtime::$globalInvocations = 0;
 function reject(string $name, string $reason, callable $setup): void
 {
-    global $invocations;
+    $before = Runtime::$globalInvocations;
     try {
         $setup();
-        ++$invocations;
-    } catch (SemanticRejected $error) {
+    } catch (SemanticRejected|\M05C2Lab\Rejected $error) {
         if ($error->reason !== $reason) {
             throw new \LogicException("$name expected $reason got $error->reason");
         }
-        expect($invocations === 0, "$name $reason");
+        expect(Runtime::$globalInvocations === $before, "$name $reason");
         return;
     }
     throw new \LogicException("Accepted $name");
@@ -80,6 +79,38 @@ $c4Routes = verifyPublicRoutes($c4Source, $routes, withSeparateDepth: false, bin
 $c3NodeCount = array_sum(array_map(static fn ($r) => count($r['plan']['nodes']), $c3Routes));
 $c4NodeCount = array_sum(array_map(static fn ($r) => count($r['plan']['nodes']), $c4Routes));
 expect($c3NodeCount === 52 && $c4NodeCount === 46, '2C reduces 6-route expanded nodes 52 -> 46');
+
+// 1b. F4 regression controls:
+// - verifyPublicRoutes() with withSeparateDepth: false, bindAdmitNetwork: false still projects relativePath.
+$c4NoAdmitNet = verifyPublicRoutes($c4Source, $routes, withSeparateDepth: false, bindAdmitNetwork: false);
+expect(count($c4NoAdmitNet) === 6, 'F4b 2C without admit @network still projects relativePath');
+
+// - verifyPublicRoutes() preserves depth >= 2 relative intent targets during subcomposition verification.
+$nestedSource = $c4Source;
+$nestedSource[] = [
+    'id' => 'p2pkh-wrapper',
+    'contract' => 'key-hash-address',
+    'steps' => [
+        [
+            'id' => 'inner', 'intent' => 'key-hash-address',
+            'inputs' => [['keyHash' => ['input' => 'keyHash']]],
+            'parameters' => [['network' => ['parameter' => 'network']]],
+        ],
+    ],
+    'outputs' => [['address' => ['step' => 'inner', 'output' => 'address']]],
+];
+$nestedRoutes = $routes;
+$nestedRoutes[0] = [
+    'public-address',
+    [
+        ['at' => ['encode'], 'composition' => 'p2pkh-wrapper'],
+        ['at' => ['encode', 'inner'], 'composition' => 'p2pkh-address'],
+    ],
+    'mainnet',
+    'p2pkh',
+];
+$nestedChecked = verifyPublicRoutes($nestedSource, $nestedRoutes, withSeparateDepth: false, bindAdmitNetwork: true);
+expect(count($nestedChecked) === 6, 'F4a depth-2 nested intent subcomposition verified');
 
 // 2. Adversarial A1 controls: admit(@network) and encode(@network) with distinct network origins
 // MUST fail in BoundedLineageChecker across all 3 policies with 0 invocations.
@@ -138,11 +169,29 @@ $bad = $publicDesc;
 $bad['router']['routes']['mainnet/p2pkh']['bindNetworkParameter'] = false;
 reject('router-missing-network-binding', 'missing-network-binding', fn () => $setup($bad, $receivingFour));
 
-$bad = $publicDesc;
-$bad['router']['routes']['mainnet/p2pkh']['entry'] = 'derive-receiving-address';
-reject('entry-cycle-public-to-receiving', 'entry-cycle', fn () => $setup($bad, $receivingFour));
+// F1 regression controls: same-policy cross-network route substitution rejected across all 3 policies.
+foreach (['p2pkh', 'p2sh-p2wpkh', 'p2wpkh'] as $policy) {
+    $bad = $publicDesc;
+    $bad['router']['routes']["mainnet/$policy"]['route'] = "testnet/$policy";
+    reject("f1-cross-network-same-policy-$policy", 'router-network-mismatch', fn () => $setup($bad, $receivingFour));
+}
 
-// 4b. Receiving entry prelude bypasses, direct-body shortcuts & structural faults
+// F3 regression controls: undeclared router 'entry' field rejected, plus unknown-entry & cycle checks in checkEntryAcyclicity().
+$bad = $publicDesc;
+$bad['router']['routes']['mainnet/p2pkh']['entry'] = 'unknown-entry';
+reject('f3-router-unknown-entry-field', 'unknown-map-field', fn () => $setup($bad, $receivingFour));
+
+reject('f3-acyclic-unknown-entry-target', 'unknown-entry', fn () => checkEntryAcyclicity([
+    'derive-public-address' => ['unknown-entry'],
+    'derive-receiving-address' => ['derive-public-address'],
+]));
+
+reject('entry-cycle-public-to-receiving', 'entry-cycle', fn () => checkEntryAcyclicity([
+    'derive-public-address' => ['derive-receiving-address'],
+    'derive-receiving-address' => ['derive-public-address'],
+]));
+
+// 4b. Receiving entry prelude bypasses, F2 workflow capability restrictions, direct-body shortcuts & structural faults
 $raw = ['input' => 'request'];
 foreach (['account-key-selection', 'receiving-public-request'] as $target) {
     $bad = $receivingFour;
@@ -155,6 +204,12 @@ foreach (['account-key-selection', 'receiving-public-request'] as $target) {
     }
     reject("raw-to-$target", 'expected-admitted-receiving-request', fn () => $setup($publicDesc, $bad));
 }
+
+// F2 regression controls: prelude capabilities disallowed inside workflow steps, and 4B select-and-prepare disallowed in default 4A mode.
+$bad = $receivingFour;
+array_unshift($bad['steps'], step('again', 'raw-receiving-request-admission', [['request' => $raw]]));
+$bad['steps'][1]['inputs'][0]['request'] = ['step' => 'again', 'output' => 'request'];
+reject('f2-duplicate-receiving-prelude-in-steps', 'prelude-not-allowed-in-steps', fn () => $setup($publicDesc, $bad));
 
 $bad = $receivingFour;
 $bad['steps'][2] = [
@@ -169,7 +224,26 @@ array_splice($bad['steps'], 2, 0, [step('local', 'raw-public-request-admission',
     ['request' => ['step' => 'request', 'output' => 'generic']],
 ])]);
 $bad['steps'][3]['inputs'][0]['request'] = ['step' => 'local', 'output' => 'request'];
-reject('local-prelude-is-not-bound-entry', 'generic-entry-required', fn () => $setup($publicDesc, $bad));
+reject('f2-local-public-prelude-in-steps', 'prelude-not-allowed-in-steps', fn () => $setup($publicDesc, $bad));
+
+reject('f2-merged-4b-disallowed-in-4a-default', 'disallowed-workflow-capability', fn () => $setup($publicDesc, $receivingThree));
+
+// Direct composition public-address given an admitted-public-request still rejects with generic-entry-required.
+$admittedPublicRoot = new ProbeRootInput('request');
+$badDirectAdmitted = $receivingFour;
+$badDirectAdmitted['steps'][2] = [
+    'id' => 'generic',
+    'composition' => 'public-address',
+    'inputs' => [['request' => ['input' => 'admittedPub']]],
+    'parameters' => [],
+];
+$edgesDirect = [];
+reject('direct-admitted-body-requires-bound-entry', 'generic-entry-required', fn () => verifyReceivingEntryDescriptor(
+    $badDirectAdmitted,
+    ['derive-public-address' => ['input' => 'raw-public-request', 'output' => 'public-address-result']],
+    $edgesDirect,
+    ['admittedPub' => new SemanticFact('admitted-public-request', $admittedPublicRoot, requestOrigin: $admittedPublicRoot)],
+));
 
 $bad = $receivingFour;
 array_shift($bad['steps']);
@@ -204,7 +278,9 @@ foreach ([
     $edges = [];
     reject($label, $reason, fn () => verifyReceivingEntryDescriptor($bad, $boundEntries, $edges, $extra($type)));
 }
-$rejections = count($passed) - 1; // exclude node-count check
+$rejections = count($passed) - 3; // exclude node-count + F4a/F4b positive controls
+$runtimeInvocationsDuringSetup = Runtime::$globalInvocations;
+expect($runtimeInvocationsDuringSetup === 0, 'F5 zero runtime invocations during setup rejections');
 
 // 5. Prove weak-caller coercion is active at this call site (declare(strict_types=0)).
 $weak = static fn (int $n): int => $n;
@@ -223,7 +299,7 @@ $modes = [
     'c3-2a-routes-only' => fn () => verifyPublicRoutes($baseSource, $routes, withSeparateDepth: true, bindAdmitNetwork: false),
     'c4-2c-routes-only' => fn () => verifyPublicRoutes($c4Source, $routes, withSeparateDepth: false, bindAdmitNetwork: true),
     'c4-agreed-2c-4a-5b' => fn () => verifyCompleteAssembly($c4Source, $routes, $publicDesc, $receivingFour, false, true),
-    'c4-alt-2c-4b-5b' => fn () => verifyCompleteAssembly($c4Source, $routes, $publicDesc, $receivingThree, false, true),
+    'c4-alt-2c-4b-5b' => fn () => verifyCompleteAssembly($c4Source, $routes, $publicDesc, $receivingThree, false, true, allowMergedComparison: true),
     'c4-alt-2a-4a-5b' => fn () => verifyCompleteAssembly($baseSource, $routes, $publicDesc, $receivingFour, true, true),
 ];
 
@@ -417,20 +493,27 @@ for ($i = 0; $i < 200; ++$i) {
 }
 foreach ($times as $name => $samples) {
     sort($samples);
+    // F6: enforce strict < 2 ms and < 128 KiB thresholds (equality counts as a violation).
+    $over2ms = $samples[189] >= 2000000;
+    $over128KiB = $stats[$name]['peak_B'] >= 131072;
     $stats[$name] += [
         'median_us' => round(($samples[99] + $samples[100]) / 2000, 2),
         'p95_us' => round($samples[189] / 1000, 2),
-        'over_2ms' => $samples[189] > 2000000,
-        'over_128KiB' => $stats[$name]['peak_B'] > 131072,
+        'over_2ms' => $over2ms,
+        'over_128KiB' => $over128KiB,
     ];
+    expect(!$over2ms && !$over128KiB, "F6 setup budget within strict < 2ms and < 128KiB for $name");
 }
+
+expect(Runtime::$globalInvocations > 0, 'F5 runtime instrumentation active');
 
 echo json_encode([
     'php' => PHP_VERSION,
     'opcache_cli' => (bool) ini_get('opcache.enable_cli'),
     'checks_passed' => count($passed),
     'setup_rejections' => $rejections,
-    'invocations_after_rejected_setup' => $invocations,
+    'runtime_invocations_during_setup' => $runtimeInvocationsDuringSetup,
+    'total_runtime_invocations' => Runtime::$globalInvocations,
     'route_nodes' => ['c3_2a' => $c3NodeCount, 'c4_2c' => $c4NodeCount],
     'setup_200_samples' => $stats,
 ], JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR), PHP_EOL;
