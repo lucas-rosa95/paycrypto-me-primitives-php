@@ -5,6 +5,8 @@
 > **Authority:** Not a PIP, domain canonical, or authorization to change workflows, repository settings, release behavior, or publishing state. Ordinary repository infrastructure within accepted boundaries needs no new PIP; stop and assess materiality separately if implementation reveals a new normative architectural guarantee or governed authority change.
 >
 > **Inspected baseline:** `upstream/main` at `74cab7c1fb56a704c1df55ec1ec60029548a2b28` (2026-12-17), plus the prototype [`scripts/source-archive.sh`](../../../scripts/source-archive.sh), explicitly marked as not wired into release or CI.
+>
+> **Phase 1 update (2026-12-18):** draft [PR #60](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/60) at `b0c1a18a28e69db8a498176a48a8d3fc4549ff90`, based on `upstream/main` `5a8af5ecfb030199c13e790c493f3d57f7f5cfbb`, pins all four `actions/checkout` references to `11d5960a326750d5838078e36cf38b85af677262` (`v4.4.0`), disables persisted credentials, and documents the update procedure in `docs/operations/github-actions.md`; CI run [50336511920](https://github.com/paycrypto-me/paycrypto-me-primitives-php/actions/runs/50336511920) passed all four jobs. No §7 decision is frozen; the `v4.4.0` Node.js 20 advisory remains a separate upgrade review.
 
 ---
 
@@ -423,7 +425,7 @@ Each phase is independently reviewable and may be deferred without blocking acti
 
 | Issue #53 requirement | Proposal / evidence status |
 |---|---|
-| Inventory/pin external Actions, least privilege, unpersist credentials, verify CI/mirror preserved | Inventory complete; controls/gaps observed; Phase 1 patch proposed, pending agreement. |
+| Inventory/pin external Actions, least privilege, unpersist credentials, verify CI/mirror preserved | Inventory complete; controls/gaps observed; Phase 1 patch in draft [PR #60](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/60) at `b0c1a18`; pending review/merge. |
 | Select/document one deterministic source artifact and command; reproduce in two clean environments; vary path/time/locale | Prototype + trial byte-identical (SHA-256) across environments/toolchains; GitHub-proxy canonical manifest comparison complete; Packagist blocked (404); merge pending Phase 2. |
 | Check exported content against release checks | `check-release.sh` passes and archive matches export rules; integrate in Phase 2. |
 | Verifiable provenance for exact artifact and source revision; positive + negative verification evidence | Workflow drafted with pinned action/least privilege; live trial **not run** (authorization/permission gate)—no verification claim yet. |
