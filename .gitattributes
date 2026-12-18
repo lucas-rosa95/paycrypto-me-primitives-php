@@ -1,5 +1,6 @@
 # Keep the repository self-contained for contributors while keeping Composer
 # dist archives focused on the library's runtime and public documentation.
+.agents export-ignore
 .dockerignore export-ignore
 .editorconfig export-ignore
 .github export-ignore

@@ -14,7 +14,7 @@ archive_list=$(git archive HEAD | tar -tf -)
 for required in composer.json LICENSE README.md "$canonical"; do
     grep -Fxq "$required" <<< "$archive_list"
 done
-if grep -Eq '^(vendor/|tests/|tools/|scripts/|\.github/|\.phpunit.cache/|\.phpstan.cache/|\.env$|composer.lock$|\.dockerignore$|\.editorconfig$|\.gitignore$|Dockerfile$|docker-compose\.yml$|phpunit\.xml\.dist$|phpstan\.neon\.dist$)' <<< "$archive_list"; then
+if grep -Eq '^(vendor/|tests/|tools/|scripts/|\.agents/|\.github/|\.phpunit.cache/|\.phpstan.cache/|\.env$|composer.lock$|\.dockerignore$|\.editorconfig$|\.gitignore$|Dockerfile$|docker-compose\.yml$|phpunit\.xml\.dist$|phpstan\.neon\.dist$)' <<< "$archive_list"; then
     echo 'Development files leaked into the release archive.' >&2
     exit 1
 fi
