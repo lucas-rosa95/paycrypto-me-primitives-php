@@ -40,7 +40,8 @@ docs/
     │   ├── M04/                     # Reviewed codec, admission, and definition research
     │   ├── M05/                     # Active: C1–C4 merged; C5–C6 & provider/runtime freeze open
     │   └── reviews/                 # Pre-M04 execution audit
-    └── PIP00010/                    # Approved receiving-entry proposal
+    ├── PIP00010/                    # Approved receiving-entry proposal
+    └── PIP00061/                    # Proposal to supersede PIP00010 (Issue #61)
 
 archives/                            # Ignored, local to the archiving checkout
 └── pips/
