@@ -14,6 +14,7 @@
 - No other external Actions or reusable workflows are referenced (2026-12-18). Both workflows declare top-level `permissions: contents: read`; the mirror job's only write target is GitLab via its dedicated repository secret, and it needs no GitHub write token.
 - All checkout steps receive read-only GitHub token permissions. `persist-credentials: false` prevents `actions/checkout` from leaving `GITHUB_TOKEN` in local Git configuration for later steps.
 - Repository ruleset and branch-protection gaps remain owner-side decisions tracked in Issue #53: no classic `main` protection; ruleset `29714161` enforces only deletion/non-fast-forward prevention; `allowed_actions: all`; `sha_pinning_required: false`; default workflow permissions are `read`.
+- **Node.js 20 advisory (CI run 50335971925, 2026-12-18):** GitHub annotates `actions/checkout@v4.4.0` as targeting Node.js 20 and forces Node.js 24; all jobs pass. A major-version upgrade (for example upstream `v7.0.1`, which targets Node.js 24) requires reviewing upstream breaking changes under the update procedure and is not part of this pin-matching change.
 
 ## Updating a pinned Action
 
