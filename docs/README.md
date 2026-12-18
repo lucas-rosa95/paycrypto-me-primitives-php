@@ -4,6 +4,7 @@ Directs human and agent readers to the single owning record for each decision, r
 
 ## Repository operations
 
+- [GitHub Actions pinning](operations/github-actions.md) — external Action inventory, full-SHA pins, unpersisted credentials, and reviewed update procedure for CI and mirror workflows.
 - [GitLab recovery mirror](operations/gitlab-mirror.md) — synchronization policy, security settings, recovery, and local validation. Authorized activation, live runs, and independent ref comparison are recorded in [Issue #42](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/42).
 - [Release guide](GUIDE-RELEASE.md) — tag-based release validation, archive checks, and Packagist publishing.
 
@@ -13,6 +14,7 @@ Directs human and agent readers to the single owning record for each decision, r
 README.md
 docs/
 ├── GUIDE-RELEASE.md
+├── operations/github-actions.md
 ├── operations/gitlab-mirror.md
 ├── canonicals/
 │   ├── primitives/paycrypto-primitives-canonical-architecture-reference-v1.8.md

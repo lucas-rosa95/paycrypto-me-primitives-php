@@ -11,7 +11,7 @@ jobs:
   mirror-policy:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - name: Test mirror policy without network or credentials
@@ -21,7 +21,9 @@ jobs:
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - id: matrix
         run: echo "matrix=$(bash scripts/php-images.sh --matrix)" >> "$GITHUB_OUTPUT"
   quality:
@@ -32,7 +34,9 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.runtimes.outputs.matrix) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Build development image
         run: docker compose build --build-arg 'PHP_IMAGE=${{ matrix.image }}' app
       - name: Install Composer dependencies
