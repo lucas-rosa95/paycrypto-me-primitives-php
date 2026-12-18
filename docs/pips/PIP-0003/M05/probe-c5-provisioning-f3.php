@@ -6,18 +6,19 @@ namespace M05C5Lab;
 use M05C2Lab\Rejected;
 use M05C3Lab\ImmutableNetworkDefinition as Network;
 use M05C3Lab\SemanticRejected;
-use function M05C4Entry\receivingEntryDescriptor;
-use function M05C4Entry\verifyCompleteAssembly;
+use function M05C4Entry\verifyPublicEntryDescriptor;
+use function M05C4Entry\verifyPublicRoutes;
 
-require_once __DIR__ . '/c5-lab/provisioning-wiring-models.php';
+require_once __DIR__ . '/c5-lab/ownership-recovery-models.php';
 
-// Offline M05/C5 Slice 2 verification probe (Areas 4 & 5 + combined 200-sample budget benchmark).
+// Offline M05/C5 post-PIP00061 verification probe (Sub-area 4.1 unified NetworkDefinitions,
+// Sub-area 5.1 parameterized ProviderWiring, complete 6-surface Area 5 F3 weak-caller replay,
+// 200-sample end-to-end setup budget benchmark, and 10,000-op O2 runtime select() microbenchmark).
 // Runs standalone on PHP 8.3.36 / 8.4.27 with -d error_reporting=E_ALL -d display_errors=stderr -d opcache.enable_cli=0.
 
 $counts = [
     'area4_1_network_defs' => 0,
-    'area4_2_account_source' => 0,
-    'area4_3_provider_wiring' => 0,
+    'area5_1_provider_wiring' => 0,
     'area5_f3_weak_callers' => 0,
     'benchmark' => 0,
 ];
@@ -53,10 +54,19 @@ $rejectsProv = static function (
     throw new \LogicException("[$area] $label unexpectedly succeeded (expected '$expectedReason')");
 };
 
-$rejectsAny = static function (string $area, string $label, string $expectedReason, callable $fn) use ($check): void {
+$rejectsAny = static function (string $area, string $label, string $expectedReason, callable $fn, ?string $expectedDetail = null) use ($check): void {
     try {
         $fn();
-    } catch (ProvisioningException|OwnershipRejected|SemanticRejected|Rejected $e) {
+    } catch (ProvisioningException $e) {
+        if ($e->reason !== $expectedReason) {
+            throw new \LogicException("[$area] $label expected reason '$expectedReason', got '{$e->reason}' (detail: {$e->detail})");
+        }
+        if ($expectedDetail !== null && $e->detail !== $expectedDetail) {
+            throw new \LogicException("[$area] $label expected detail '$expectedDetail', got '{$e->detail}'");
+        }
+        $check($area, $label, true);
+        return;
+    } catch (OwnershipRejected|SemanticRejected|Rejected $e) {
         if ($e->reason !== $expectedReason) {
             throw new \LogicException("[$area] $label expected reason '$expectedReason', got '{$e->reason}' ({$e->getMessage()})");
         }
@@ -76,33 +86,48 @@ $makeStringable = static function (string $value): \Stringable {
 $mainnetEntries = ShippedCatalogues::mainnetEntries();
 $testnetEntries = ShippedCatalogues::testnetEntries();
 $signetEntries = QualificationCatalogue::signetEntries();
-$provDefs = ProvisionedNetworkDefinitions::fromEntries([$mainnetEntries, $testnetEntries]);
-$mainnet = $provDefs->get('mainnet');
-$testnet = $provDefs->get('testnet');
+
+$shippedDefs = NetworkDefinitions::shipped();
+$mainnet = $shippedDefs->get('mainnet');
+$testnet = $shippedDefs->get('testnet');
 $signet = Network::fromEntries($signetEntries);
 
 // =========================================================================
-// SUB-AREA 4.1 — NetworkDefinitions Provisioning & Immutability
+// SUB-AREA 4.1 — Unified NetworkDefinitions (shipped() vs Qualification)
+//                & Post-PIP00061 Removal Verification
 // =========================================================================
 
-$check('area4_1_network_defs', '4.1-pair-list-provisions-mainnet-and-testnet',
-    $mainnet->identifier === 'mainnet'
+$check('area4_1_network_defs', '4.1-unified-network-definitions-and-pip00061-cleanup',
+    !class_exists(ProvisionedNetworkDefinitions::class, false)
+    && !class_exists(AccountPublicKeySource::class, false)
+    && !class_exists(ReceivingParityHarness::class, false)
+    && !class_exists(LabKeyAdmission::class, false)
+    && $mainnet->identifier === 'mainnet'
     && $testnet->identifier === 'testnet'
     && $mainnet->p2pkhVersion === "\x00"
     && $testnet->p2pkhVersion === "\x6f"
-    && count($provDefs->all()) === 2
+    && count($shippedDefs->all()) === 2
+);
+
+// Non-public QualificationNetworkDefinitions::fromEntries() shares the exact same pair-list parser.
+$qualDefs = QualificationNetworkDefinitions::fromEntries([$mainnetEntries, $testnetEntries, $signetEntries]);
+$check('area4_1_network_defs', '4.1-qualification-loader-admits-signet-with-same-parser',
+    count($qualDefs->all()) === 3
+    && $qualDefs->get('signet')->semanticallyEquals($signet)
+    && $qualDefs->get('mainnet')->semanticallyEquals($mainnet)
+    && $qualDefs->get('testnet')->semanticallyEquals($testnet)
 );
 
 // Reject non-list, empty list, malformed pairs, missing/extra/duplicate fields, duplicate identifiers,
 // invalid hex widths/case, invalid HRP, empty publicVersions, unknown policy, duplicate version/policy.
 $rejectsProv('area4_1_network_defs', '4.1-rejects-non-list-string', 'INVALID_DEFINITION',
-    static fn () => ProvisionedNetworkDefinitions::fromEntries('mainnet'), 'entries-not-nonempty-list');
+    static fn () => QualificationNetworkDefinitions::fromEntries('mainnet'), 'entries-not-nonempty-list');
 $rejectsProv('area4_1_network_defs', '4.1-rejects-assoc-map-entries', 'INVALID_DEFINITION',
-    static fn () => ProvisionedNetworkDefinitions::fromEntries(['mainnet' => $mainnetEntries]), 'entries-not-nonempty-list');
+    static fn () => QualificationNetworkDefinitions::fromEntries(['mainnet' => $mainnetEntries]), 'entries-not-nonempty-list');
 $rejectsProv('area4_1_network_defs', '4.1-rejects-empty-entries', 'INVALID_DEFINITION',
-    static fn () => ProvisionedNetworkDefinitions::fromEntries([]), 'entries-not-nonempty-list');
+    static fn () => QualificationNetworkDefinitions::fromEntries([]), 'entries-not-nonempty-list');
 $rejectsProv('area4_1_network_defs', '4.1-rejects-duplicate-network-identifier', 'INVALID_DEFINITION',
-    static fn () => ProvisionedNetworkDefinitions::fromEntries([$mainnetEntries, $mainnetEntries]), 'duplicate-network-identifier');
+    static fn () => QualificationNetworkDefinitions::fromEntries([$mainnetEntries, $mainnetEntries]), 'duplicate-network-identifier');
 
 $badRowCases = [
     'malformed-pair-short' => [[['identifier'], ...array_slice($mainnetEntries, 1)], 'definition-malformed-pair'],
@@ -120,7 +145,7 @@ $badRowCases = [
 ];
 foreach ($badRowCases as $label => [$badRow, $expectedDetail]) {
     $rejectsProv('area4_1_network_defs', "4.1-rejects-$label", 'INVALID_DEFINITION',
-        static fn () => ProvisionedNetworkDefinitions::fromEntries([$badRow]), $expectedDetail);
+        static fn () => QualificationNetworkDefinitions::fromEntries([$badRow]), $expectedDetail);
 }
 
 // get(mixed $identifier): MALFORMED_INPUT vs UNSUPPORTED_INTENT distinction.
@@ -134,14 +159,14 @@ foreach ([
     'stringable' => $makeStringable('mainnet'),
 ] as $label => $badId) {
     $rejectsProv('area4_1_network_defs', "4.1-get-malformed-$label", 'MALFORMED_INPUT',
-        static fn () => $provDefs->get($badId), 'malformed-input');
+        static fn () => $shippedDefs->get($badId), 'malformed-input');
 }
 foreach (['signet', 'regtest', 'MAINNET'] as $unknownId) {
     $rejectsProv('area4_1_network_defs', "4.1-get-unsupported-$unknownId", 'UNSUPPORTED_INTENT',
-        static fn () => $provDefs->get($unknownId), 'unsupported-intent');
+        static fn () => $shippedDefs->get($unknownId), 'unsupported-intent');
 }
 
-// Order-independent semantic equivalence vs single-field differences.
+// resolveEquivalent(): fast-path === identity, order-independent semantic equivalence, unknown, non-Network, and single-field conflicts.
 $reorderedMainnetEntries = array_reverse($mainnetEntries);
 foreach ($reorderedMainnetEntries as &$entryPair) {
     if ($entryPair[0] === 'publicVersions') {
@@ -150,10 +175,15 @@ foreach ($reorderedMainnetEntries as &$entryPair) {
 }
 unset($entryPair);
 $reorderedMainnet = Network::fromEntries($reorderedMainnetEntries);
-$check('area4_1_network_defs', '4.1-reordered-entries-and-versions-semantically-equal',
-    $mainnet->semanticallyEquals($reorderedMainnet)
-    && $provDefs->resolveEquivalent($reorderedMainnet)->semanticallyEquals($mainnet)
+$check('area4_1_network_defs', '4.1-resolveEquivalent-fast-path-and-reordered-equivalence',
+    $shippedDefs->resolveEquivalent($mainnet) === $mainnet
+    && $mainnet->semanticallyEquals($reorderedMainnet)
+    && $shippedDefs->resolveEquivalent($reorderedMainnet) === $mainnet
 );
+$rejectsProv('area4_1_network_defs', '4.1-resolveEquivalent-rejects-unknown-signet', 'UNSUPPORTED_INTENT',
+    static fn () => $shippedDefs->resolveEquivalent($signet), 'unsupported-intent');
+$rejectsProv('area4_1_network_defs', '4.1-resolveEquivalent-rejects-non-network', 'MALFORMED_INPUT',
+    static fn () => $shippedDefs->resolveEquivalent('mainnet'), 'non-network-definition');
 
 $singleFieldDiffs = [
     'p2pkhVersion' => array_replace($mainnetEntries, [1 => ['p2pkhVersion', '6f']]),
@@ -165,7 +195,7 @@ foreach ($singleFieldDiffs as $field => $mutated) {
     $tampered = Network::fromEntries($mutated);
     $check('area4_1_network_defs', "4.1-single-field-diff-$field-not-equal", !$mainnet->semanticallyEquals($tampered));
     $rejectsProv('area4_1_network_defs', "4.1-resolveEquivalent-rejects-tampered-$field", 'INVALID_DEFINITION',
-        static fn () => $provDefs->resolveEquivalent($tampered), 'conflicting-network-definition');
+        static fn () => $shippedDefs->resolveEquivalent($tampered), 'conflicting-network-definition');
 }
 
 // Immutability controls: reference aliases, source array mutation, exported view mutation, readonly write, serialize/unserialize.
@@ -180,7 +210,7 @@ $aliasedRows = [[
     ['segwitHrp', 'bc'],
     ['publicVersions', [&$aliasPair, ['049d7cb2', 'p2sh-p2wpkh'], ['04b24746', 'p2wpkh']]],
 ]];
-$detachedDefs = ProvisionedNetworkDefinitions::fromEntries($aliasedRows);
+$detachedDefs = QualificationNetworkDefinitions::fromEntries($aliasedRows);
 $aliasId = 'testnet';
 $aliasP2pkh = '6f';
 $aliasPolicy = 'p2wpkh';
@@ -203,261 +233,142 @@ $check('area4_1_network_defs', '4.1-blocks-direct-property-write', (static funct
 $rejectsProv('area4_1_network_defs', '4.1-blocks-serialize', 'INVALID_DEFINITION',
     static fn () => serialize($detachedDefs), 'serialization-disabled');
 $rejectsProv('area4_1_network_defs', '4.1-blocks-unserialize', 'INVALID_DEFINITION', static function (): void {
-    $cls = ProvisionedNetworkDefinitions::class;
+    $cls = NetworkDefinitions::class;
     unserialize('O:' . strlen($cls) . ':"' . $cls . '":0:{}');
 }, 'serialization-disabled');
 
 // =========================================================================
-// SUB-AREA 4.2 — AccountPublicKeySource Provisioning (4A vs 4B vs 4C)
+// SUB-AREA 5.1 — Explicit Closed 1-to-1 ProviderWiring (5A vs 5B vs 5C)
+//                Parameterized Contract Sets (CP-5.2 / O5) & CP-5.1 Guard
 // =========================================================================
 
-$makeAccountRow = static fn (mixed $net, mixed $pol, mixed $acct, mixed $key): array => [
-    ['network', $net],
-    ['policy', $pol],
-    ['account', $acct],
-    ['extendedPublicKey', $key],
+$defaultM07Entries = defaultProviderEntries();
+$defaultM06Entries = defaultM06ProviderEntries();
+$wiringM07 = ProviderWiring::forM07($defaultM07Entries);
+$wiringM06 = ProviderWiring::forM06P2pkh($defaultM06Entries);
+
+$check('area5_1_provider_wiring', '5a-m07-binds-exact-6-required-contracts',
+    count($wiringM07->contractNames()) === 6
+    && $wiringM07->providerFor('sha256') instanceof Sha256Provider
+    && $wiringM07->providerFor('ripemd160') instanceof Ripemd160Provider
+    && $wiringM07->providerFor('hmac-sha512') instanceof HmacSha512Provider
+    && $wiringM07->providerFor('public-point-operations') instanceof PublicPointOperationsProvider
+    && $wiringM07->providerFor('base58check') instanceof Base58CheckProvider
+    && $wiringM07->providerFor('segwit-v0-keyhash-encoder') instanceof SegwitV0KeyHashEncoderProvider
+    && $wiringM07->encodeBase58Check("\x00\x01") === 'b58:0001'
+    && $wiringM07->encodeSegwitV0KeyHash('bc', str_repeat("\x11", 20)) === 'bc1q' . str_repeat('11', 20)
+    && strlen($wiringM07->admitPublicPoint(str_repeat("\x02", 33))) === 33
+    && strlen($wiringM07->hashSha256('abc')) === 32
+    && strlen($wiringM07->hashRipemd160('abc')) === 20
+);
+
+// CP-5.2 / O5: M06 5-contract wiring omits segwit-v0-keyhash-encoder cleanly!
+$check('area5_1_provider_wiring', '5a-cp52-m06-binds-exact-5-contracts-without-segwit',
+    count($wiringM06->contractNames()) === 5
+    && !in_array('segwit-v0-keyhash-encoder', $wiringM06->contractNames(), true)
+    && $wiringM06->providerFor('base58check') instanceof Base58CheckProvider
+    && $wiringM06->encodeBase58Check("\x00\x01") === 'b58:0001'
+);
+$rejectsProv('area5_1_provider_wiring', '5a-cp52-m06-rejects-extra-segwit-contract', 'INVALID_DEFINITION',
+    static fn () => ProviderWiring::forM06P2pkh($defaultM07Entries), 'unknown-contract');
+$rejectsProv('area5_1_provider_wiring', '5a-cp52-m06-providerFor-segwit-rejected', 'INVALID_DEFINITION',
+    static fn () => $wiringM06->providerFor('segwit-v0-keyhash-encoder'), 'unknown-contract');
+$rejectsProv('area5_1_provider_wiring', '5a-cp52-m06-encodeSegwit-rejected', 'INVALID_DEFINITION',
+    static fn () => $wiringM06->encodeSegwitV0KeyHash('bc', str_repeat("\x11", 20)), 'unknown-contract');
+
+// Custom qualification contract set parameterization!
+$customContractMap = [
+    'sha256' => Sha256Provider::class,
+    'base58check' => Base58CheckProvider::class,
 ];
-
-$sixValidAccountRows = [
-    $makeAccountRow('mainnet', 'p2pkh', 0, 'valid:mainnet:p2pkh:d3:acct0'),
-    $makeAccountRow('mainnet', 'p2sh-p2wpkh', 1, 'valid:mainnet:p2sh-p2wpkh:d3:acct1'),
-    $makeAccountRow('mainnet', 'p2wpkh', 2, 'valid:mainnet:p2wpkh:d3:acct2'),
-    $makeAccountRow('testnet', 'p2pkh', 0, 'valid:testnet:p2pkh:d3:tacct0'),
-    $makeAccountRow('testnet', 'p2sh-p2wpkh', 2147483647, 'valid:testnet:p2sh-p2wpkh:d3:tacctMax'),
-    $makeAccountRow('testnet', 'p2wpkh', 5, 'valid:testnet:p2wpkh:d3:tacct5'),
-];
-
-// Ordinary case: 6 valid rows + empty source [] across 4A, 4B, 4C.
-$adm4A = new LabKeyAdmission();
-$source4A = AccountPublicKeySource::fromEntries($sixValidAccountRows, $provDefs, $adm4A);
-$admEmpty = new LabKeyAdmission();
-$emptySource4A = AccountPublicKeySource::fromEntries([], $provDefs, $admEmpty);
-$adm4B = new LabKeyAdmission();
-$source4BInterleaved = InterleavedOrLazyAccountSource::fromEntriesInterleaved($sixValidAccountRows, $provDefs, $adm4B);
-$adm4C = new LabKeyAdmission();
-$source4C = ShortcutAndDepthRejectingAccountSource::fromEntries($sixValidAccountRows, $provDefs, $adm4C, rejectDepthAtProvisioning: true);
-
-$check('area4_2_account_source', '4.2-ordinary-6-rows-and-empty-source',
-    $source4A->count() === 6
-    && $adm4A->calls === 6
-    && $emptySource4A->count() === 0
-    && $admEmpty->calls === 0
-    && $adm4B->calls === 6
-    && $adm4C->calls === 6
-    && $source4A->keyFor($mainnet, 'p2pkh', 0) === 'valid:mainnet:p2pkh:d3:acct0'
-    && $source4A->keyFor($testnet, 'p2sh-p2wpkh', 2147483647) === 'valid:testnet:p2sh-p2wpkh:d3:tacctMax'
-    && $source4BInterleaved->keyFor($mainnet, 'p2pkh', 0) === 'valid:mainnet:p2pkh:d3:acct0'
-    && $source4C->cachedNodeFor($mainnet, 'p2pkh', 0)->serializedKey === 'valid:mainnet:p2pkh:d3:acct0'
+$customWiring = ProviderWiring::fromEntries(
+    [['sha256', new LabSha256Provider()], ['base58check', new LabBase58CheckProvider()]],
+    null,
+    $customContractMap,
 );
-
-// 4A Phase 1 atomicity: row 0 is valid, row 1 has a shape/type/support/duplicate defect -> admissionCalls MUST be 0!
-$phase1BadCases = [
-    'entries-not-list' => ['not-a-list', 'entries-not-list'],
-    'row-not-list' => [[$sixValidAccountRows[0], ['network' => 'mainnet']], 'row-not-list'],
-    'malformed-pair' => [[$sixValidAccountRows[0], [['network'], ['policy', 'p2pkh'], ['account', 1], ['extendedPublicKey', 'valid:mainnet:p2pkh:d3:x']]], 'malformed-pair'],
-    'unknown-field' => [[$sixValidAccountRows[0], [...$sixValidAccountRows[1], ['extra', 'x']]], 'unknown-field'],
-    'duplicate-field' => [[$sixValidAccountRows[0], [...$sixValidAccountRows[1], ['account', 1]]], 'duplicate-field'],
-    'missing-field' => [[$sixValidAccountRows[0], array_slice($sixValidAccountRows[1], 1)], 'missing-field'],
-    'account-negative' => [[$sixValidAccountRows[0], $makeAccountRow('mainnet', 'p2pkh', -1, 'valid:mainnet:p2pkh:d3:x')], 'invalid-account'],
-    'account-over-max' => [[$sixValidAccountRows[0], $makeAccountRow('mainnet', 'p2pkh', 2147483648, 'valid:mainnet:p2pkh:d3:x')], 'invalid-account'],
-    'account-numeric-string' => [[$sixValidAccountRows[0], $makeAccountRow('mainnet', 'p2pkh', '1', 'valid:mainnet:p2pkh:d3:x')], 'invalid-account'],
-    'account-bool' => [[$sixValidAccountRows[0], $makeAccountRow('mainnet', 'p2pkh', true, 'valid:mainnet:p2pkh:d3:x')], 'invalid-account'],
-    'account-float' => [[$sixValidAccountRows[0], $makeAccountRow('mainnet', 'p2pkh', 1.0, 'valid:mainnet:p2pkh:d3:x')], 'invalid-account'],
-    'unknown-network' => [[$sixValidAccountRows[0], $makeAccountRow('signet', 'p2pkh', 1, 'valid:signet:p2pkh:d3:x')], 'unknown-network'],
-    'unsupported-policy' => [[$sixValidAccountRows[0], $makeAccountRow('mainnet', 'p2tr', 1, 'valid:mainnet:p2tr:d3:x')], 'unsupported-policy'],
-    'key-empty' => [[$sixValidAccountRows[0], $makeAccountRow('mainnet', 'p2pkh', 1, '')], 'invalid-key-text'],
-    'key-over-160B' => [[$sixValidAccountRows[0], $makeAccountRow('mainnet', 'p2pkh', 1, str_repeat('k', 161))], 'invalid-key-text'],
-    'duplicate-tuple' => [[$sixValidAccountRows[0], $makeAccountRow('mainnet', 'p2pkh', 0, 'valid:mainnet:p2pkh:d3:other')], 'duplicate-tuple'],
-];
-foreach ($phase1BadCases as $label => [$badEntries, $expectedDetail]) {
-    $admCheck = new LabKeyAdmission();
-    $rejectsProv('area4_2_account_source', "4a-phase1-rejects-$label", 'INVALID_ACCOUNT_SOURCE',
-        static fn () => AccountPublicKeySource::fromEntries($badEntries, $provDefs, $admCheck), $expectedDetail);
-    $check('area4_2_account_source', "4a-phase1-zero-admission-calls-$label", $admCheck->calls === 0);
-}
-
-// 4A Phase 2 eager key admission: bad/incompatible keys -> INVALID_ACCOUNT_SOURCE;
-// provider/env faults MUST preserve PROVIDER_FAILURE / ENVIRONMENT_FAILURE!
-$phase2Cases = [
-    'malformed-key' => ['malformed:bad-checksum', 'INVALID_ACCOUNT_SOURCE', 'key-admission-failed:MALFORMED_INPUT'],
-    'unsupported-version' => ['unsupported-version:xprv', 'INVALID_ACCOUNT_SOURCE', 'key-admission-failed:UNSUPPORTED_VERSION'],
-    'incompatible-network' => ['valid:testnet:p2pkh:d3:wrongnet', 'INVALID_ACCOUNT_SOURCE', 'key-admission-failed:INCOMPATIBLE_INTENT'],
-    'incompatible-policy' => ['valid:mainnet:p2wpkh:d3:wrongpol', 'INVALID_ACCOUNT_SOURCE', 'key-admission-failed:INCOMPATIBLE_INTENT'],
-    'provider-fault-preserved' => ['provider-fault:vendor-boom', 'PROVIDER_FAILURE', 'provider-fault'],
-    'env-fault-preserved' => ['env-fault:no-gmp', 'ENVIRONMENT_FAILURE', 'environment-fault'],
-];
-foreach ($phase2Cases as $label => [$keyToken, $expectedReason, $expectedDetail]) {
-    $admP2 = new LabKeyAdmission();
-    $rows = [$sixValidAccountRows[0], $makeAccountRow('mainnet', 'p2pkh', 9, $keyToken)];
-    $rejectsProv('area4_2_account_source', "4a-phase2-$label", $expectedReason,
-        static fn () => AccountPublicKeySource::fromEntries($rows, $provDefs, $admP2), $expectedDetail);
-    $check('area4_2_account_source', "4a-phase2-ran-eager-admission-$label", $admP2->calls === 2);
-}
-
-// 4A C4 C1 preservation: depth=254 and depth=255 MUST be admitted at provisioning and fail at
-// request time with PATH_BOUNDS in exact parity with direct generic [0, index]!
-$depthRows = [
-    $makeAccountRow('testnet', 'p2pkh', 2, 'valid:testnet:p2pkh:d254:edge254'),
-    $makeAccountRow('mainnet', 'p2wpkh', 3, 'valid:mainnet:p2wpkh:d255:edge255'),
-];
-$admDepth = new LabKeyAdmission();
-$depthSource4A = AccountPublicKeySource::fromEntries($depthRows, $provDefs, $admDepth);
-$check('area4_2_account_source', '4a-c1-admits-depth-254-and-255-at-provisioning',
-    $depthSource4A->count() === 2
-    && $admDepth->calls === 2
-    && $depthSource4A->keyFor($testnet, 'p2pkh', 2) === 'valid:testnet:p2pkh:d254:edge254'
-    && $depthSource4A->keyFor($mainnet, 'p2wpkh', 3) === 'valid:mainnet:p2wpkh:d255:edge255'
+$check('area5_1_provider_wiring', '5a-cp52-custom-qualification-contract-map-supported',
+    $customWiring->contractNames() === ['sha256', 'base58check']
+    && $customWiring->encodeBase58Check("\x00\x02") === 'b58:0002'
 );
-$rejectsProv('area4_2_account_source', '4a-c1-depth-254-receiving-fails-request-time-path-bounds', 'PATH_BOUNDS',
-    static fn () => ReceivingParityHarness::deriveReceiving4A($depthSource4A, $admDepth, $testnet, 'p2pkh', 2, 7));
-$rejectsProv('area4_2_account_source', '4a-c1-depth-254-generic-parity-path-bounds', 'PATH_BOUNDS',
-    static fn () => ReceivingParityHarness::deriveGeneric($admDepth, $testnet, 'p2pkh', 'valid:testnet:p2pkh:d254:edge254', [0, 7]));
-$rejectsProv('area4_2_account_source', '4a-c1-depth-255-receiving-fails-request-time-path-bounds', 'PATH_BOUNDS',
-    static fn () => ReceivingParityHarness::deriveReceiving4A($depthSource4A, $admDepth, $mainnet, 'p2wpkh', 3, 0));
-
-// 4A keyFor() equivalence, conflicting definition (INVALID_DEFINITION, NOT MISSING_ACCOUNT_MAPPING), and missing tuple.
-$check('area4_2_account_source', '4a-keyFor-accepts-reordered-equivalent-definition',
-    $source4A->keyFor($reorderedMainnet, 'p2pkh', 0) === 'valid:mainnet:p2pkh:d3:acct0'
-);
-$tamperedMainnet = Network::fromEntries($singleFieldDiffs['p2pkhVersion']);
-$rejectsProv('area4_2_account_source', '4a-keyFor-conflicting-definition-throws-invalid-definition-not-missing', 'INVALID_DEFINITION',
-    static fn () => $source4A->keyFor($tamperedMainnet, 'p2pkh', 0), 'conflicting-network-definition');
-$rejectsProv('area4_2_account_source', '4a-keyFor-missing-tuple-throws-missing-account-mapping', 'MISSING_ACCOUNT_MAPPING',
-    static fn () => $source4A->keyFor($mainnet, 'p2pkh', 99), 'missing-account-mapping');
-$rejectsProv('area4_2_account_source', '4a-keyFor-empty-source-throws-missing-account-mapping', 'MISSING_ACCOUNT_MAPPING',
-    static fn () => $emptySource4A->keyFor($mainnet, 'p2pkh', 0), 'missing-account-mapping');
-$rejectsProv('area4_2_account_source', '4a-keyFor-unknown-network-throws-unsupported-intent', 'UNSUPPORTED_INTENT',
-    static fn () => $source4A->keyFor($signet, 'p2pkh', 0));
-$rejectsProv('area4_2_account_source', '4a-keyFor-unknown-policy-throws-unsupported-intent', 'UNSUPPORTED_INTENT',
-    static fn () => $source4A->keyFor($mainnet, 'p2tr', 0));
-$rejectsProv('area4_2_account_source', '4a-keyFor-out-of-range-account-throws-path-bounds', 'PATH_BOUNDS',
-    static fn () => $source4A->keyFor($mainnet, 'p2pkh', -1));
-
-// 4A immutability controls (caller alias detachment + serialize/unserialize disabled).
-$aliasAcctKey = 'valid:mainnet:p2pkh:d3:aliased';
-$aliasAcctNet = 'mainnet';
-$aliasedAcctRows = [[
-    ['network', &$aliasAcctNet],
-    ['policy', 'p2pkh'],
-    ['account', 7],
-    ['extendedPublicKey', &$aliasAcctKey],
-]];
-$detachedAcctSource = AccountPublicKeySource::fromEntries($aliasedAcctRows, $provDefs, new LabKeyAdmission());
-$aliasAcctKey = 'tampered-after-construction';
-$aliasAcctNet = 'testnet';
-$aliasedAcctRows[0][3][1] = 'mutated-array';
-$check('area4_2_account_source', '4a-detaches-caller-aliases-and-arrays',
-    $detachedAcctSource->keyFor($mainnet, 'p2pkh', 7) === 'valid:mainnet:p2pkh:d3:aliased'
-);
-$rejectsProv('area4_2_account_source', '4a-blocks-serialize', 'INVALID_DEFINITION',
-    static fn () => serialize($detachedAcctSource), 'serialization-disabled');
-$rejectsProv('area4_2_account_source', '4a-blocks-unserialize', 'INVALID_DEFINITION', static function (): void {
-    $cls = AccountPublicKeySource::class;
-    unserialize('O:' . strlen($cls) . ':"' . $cls . '":0:{}');
-}, 'serialization-disabled');
-
-// 4B distinguishing controls: interleaved calls admission before catching duplicate; lazy admits corrupted key!
-$adm4BDup = new LabKeyAdmission();
-$dupRows = [$sixValidAccountRows[0], $makeAccountRow('mainnet', 'p2pkh', 0, 'valid:mainnet:p2pkh:d3:dup')];
-$rejectsProv('area4_2_account_source', '4b-interleaved-rejects-duplicate-tuple', 'INVALID_ACCOUNT_SOURCE',
-    static fn () => InterleavedOrLazyAccountSource::fromEntriesInterleaved($dupRows, $provDefs, $adm4BDup), 'duplicate-tuple');
-$check('area4_2_account_source', '4b-interleaved-violates-phase1-atomicity-calls-admission-before-dup',
-    $adm4BDup->calls === 1
-);
-
-$lazyCorruptedRows = [$makeAccountRow('mainnet', 'p2pkh', 0, 'malformed:corrupted-key-undetected-at-setup')];
-$lazySource = InterleavedOrLazyAccountSource::fromEntriesLazy($lazyCorruptedRows, $provDefs);
-$check('area4_2_account_source', '4b-lazy-admits-corrupted-key-until-request-time',
-    $lazySource->keyFor($mainnet, 'p2pkh', 0) === 'malformed:corrupted-key-undetected-at-setup'
-);
-$rejectsProv('area4_2_account_source', '4b-lazy-corrupted-key-fails-late-at-request-time', 'MALFORMED_INPUT',
-    static fn () => ReceivingParityHarness::deriveGeneric(new LabKeyAdmission(), $mainnet, 'p2pkh', $lazySource->keyFor($mainnet, 'p2pkh', 0), [0, 0]));
-
-// 4C distinguishing controls: setup depth-254 rejection (violates C4 C1) & prevalidated-node shortcut parity break!
-$rejectsProv('area4_2_account_source', '4c-rejects-valid-depth-254-at-provisioning-violating-c1', 'INVALID_ACCOUNT_SOURCE',
-    static fn () => ShortcutAndDepthRejectingAccountSource::fromEntries($depthRows, $provDefs, new LabKeyAdmission(), rejectDepthAtProvisioning: true),
-    'depth-254-rejected-at-provisioning');
-
-$runtimeAdm = new LabKeyAdmission();
-$source4ARuntime = AccountPublicKeySource::fromEntries([$sixValidAccountRows[0]], $provDefs, $runtimeAdm);
-$source4CRuntime = ShortcutAndDepthRejectingAccountSource::fromEntries([$sixValidAccountRows[0]], $provDefs, $runtimeAdm, rejectDepthAtProvisioning: false);
-$runtimeAdm->providerDown = true; // Inject runtime provider fault AFTER setup!
-$rejectsProv('area4_2_account_source', '4a-receiving-aborts-on-runtime-provider-fault', 'PROVIDER_FAILURE',
-    static fn () => ReceivingParityHarness::deriveReceiving4A($source4ARuntime, $runtimeAdm, $mainnet, 'p2pkh', 0, 7));
-$rejectsProv('area4_2_account_source', '4a-generic-parity-aborts-on-runtime-provider-fault', 'PROVIDER_FAILURE',
-    static fn () => ReceivingParityHarness::deriveGeneric($runtimeAdm, $mainnet, 'p2pkh', 'valid:mainnet:p2pkh:d3:acct0', [0, 7]));
-$shortcutResult = ReceivingParityHarness::deriveReceiving4CShortcut($source4CRuntime, $mainnet, 'p2pkh', 0, 7);
-$check('area4_2_account_source', '4c-cached-node-shortcut-silently-bypasses-runtime-provider-fault',
-    $shortcutResult['address'] === 'addr:mainnet:p2pkh:0-7'
-);
-
-// =========================================================================
-// SUB-AREA 4.3 — Explicit Provider Wiring Boundary (5A vs 5B vs 5C)
-// =========================================================================
-
-$defaultWiringEntries = defaultProviderEntries();
-$wiring5A = ProviderWiring::fromEntries($defaultWiringEntries);
-$check('area4_3_provider_wiring', '5a-binds-exact-6-required-contracts',
-    $wiring5A->providerFor('sha256') instanceof Sha256Provider
-    && $wiring5A->providerFor('ripemd160') instanceof Ripemd160Provider
-    && $wiring5A->providerFor('hmac-sha512') instanceof HmacSha512Provider
-    && $wiring5A->providerFor('public-point-operations') instanceof PublicPointOperationsProvider
-    && $wiring5A->providerFor('base58check') instanceof Base58CheckProvider
-    && $wiring5A->providerFor('segwit-v0-keyhash-encoder') instanceof SegwitV0KeyHashEncoderProvider
-    && $wiring5A->encodeBase58Check("\x00\x01") === 'b58:0001'
-    && strlen($wiring5A->admitPublicPoint(str_repeat("\x02", 33))) === 33
-);
+$rejectsProv('area5_1_provider_wiring', '5a-rejects-empty-required-contracts', 'INVALID_DEFINITION',
+    static fn () => ProviderWiring::fromEntries([], null, []), 'empty-required-contracts');
 
 // 5A setup rejections: non-list, malformed pair, missing/unknown/duplicate contract, null/closure/wrong-interface provider, env failure.
-$rejectsProv('area4_3_provider_wiring', '5a-rejects-non-list', 'INVALID_DEFINITION',
-    static fn () => ProviderWiring::fromEntries(['sha256' => new LabSha256Provider()]), 'entries-not-list');
-$rejectsProv('area4_3_provider_wiring', '5a-rejects-malformed-pair', 'INVALID_DEFINITION',
-    static fn () => ProviderWiring::fromEntries([['sha256']]), 'malformed-pair');
-$rejectsProv('area4_3_provider_wiring', '5a-rejects-missing-contract', 'INVALID_DEFINITION',
-    static fn () => ProviderWiring::fromEntries(array_slice($defaultWiringEntries, 0, 5)), 'missing-contract');
-$rejectsProv('area4_3_provider_wiring', '5a-rejects-unknown-contract', 'INVALID_DEFINITION',
-    static fn () => ProviderWiring::fromEntries([...$defaultWiringEntries, ['taproot-tweak', new LabSha256Provider()]]), 'unknown-contract');
-$rejectsProv('area4_3_provider_wiring', '5a-rejects-duplicate-contract', 'INVALID_DEFINITION',
-    static fn () => ProviderWiring::fromEntries([...$defaultWiringEntries, ['sha256', new LabSha256Provider()]]), 'duplicate-contract');
-$rejectsProv('area4_3_provider_wiring', '5a-rejects-null-provider', 'INVALID_DEFINITION',
-    static fn () => ProviderWiring::fromEntries(array_replace($defaultWiringEntries, [0 => ['sha256', null]])), 'invalid-provider');
-$rejectsProv('area4_3_provider_wiring', '5a-rejects-closure-provider', 'INVALID_DEFINITION',
-    static fn () => ProviderWiring::fromEntries(array_replace($defaultWiringEntries, [0 => ['sha256', static fn (string $b): string => $b]])), 'invalid-provider');
-$rejectsProv('area4_3_provider_wiring', '5a-rejects-wrong-interface-provider', 'INVALID_DEFINITION',
-    static fn () => ProviderWiring::fromEntries(array_replace($defaultWiringEntries, [4 => ['base58check', new LabSha256Provider()]])), 'invalid-provider');
+$rejectsProv('area5_1_provider_wiring', '5a-rejects-non-list', 'INVALID_DEFINITION',
+    static fn () => ProviderWiring::forM07(['sha256' => new LabSha256Provider()]), 'entries-not-list');
+$rejectsProv('area5_1_provider_wiring', '5a-rejects-malformed-pair', 'INVALID_DEFINITION',
+    static fn () => ProviderWiring::forM07([['sha256']]), 'malformed-pair');
+$rejectsProv('area5_1_provider_wiring', '5a-rejects-missing-contract', 'INVALID_DEFINITION',
+    static fn () => ProviderWiring::forM07($defaultM06Entries), 'missing-contract');
+$rejectsProv('area5_1_provider_wiring', '5a-rejects-unknown-contract', 'INVALID_DEFINITION',
+    static fn () => ProviderWiring::forM07([...$defaultM07Entries, ['taproot-tweak', new LabSha256Provider()]]), 'unknown-contract');
+$rejectsProv('area5_1_provider_wiring', '5a-rejects-duplicate-contract', 'INVALID_DEFINITION',
+    static fn () => ProviderWiring::forM07([...$defaultM07Entries, ['sha256', new LabSha256Provider()]]), 'duplicate-contract');
+$rejectsProv('area5_1_provider_wiring', '5a-rejects-null-provider', 'INVALID_DEFINITION',
+    static fn () => ProviderWiring::forM07(array_replace($defaultM07Entries, [0 => ['sha256', null]])), 'invalid-provider');
+$rejectsProv('area5_1_provider_wiring', '5a-rejects-closure-provider', 'INVALID_DEFINITION',
+    static fn () => ProviderWiring::forM07(array_replace($defaultM07Entries, [0 => ['sha256', static fn (string $b): string => $b]])), 'invalid-provider');
+$rejectsProv('area5_1_provider_wiring', '5a-rejects-wrong-interface-provider', 'INVALID_DEFINITION',
+    static fn () => ProviderWiring::forM07(array_replace($defaultM07Entries, [4 => ['base58check', new LabSha256Provider()]])), 'invalid-provider');
 
 $missingEnv = new LabEnvironmentCheck(['php-64bit' => true, 'hash-sha256' => true, 'hash-ripemd160' => false, 'hash-hmac-sha512' => true, 'ecc-backend' => true]);
-$rejectsProv('area4_3_provider_wiring', '5a-rejects-missing-runtime-facility', 'ENVIRONMENT_FAILURE',
-    static fn () => ProviderWiring::fromEntries($defaultWiringEntries, $missingEnv), 'missing-facility:hash-ripemd160');
+$rejectsProv('area5_1_provider_wiring', '5a-rejects-missing-runtime-facility', 'ENVIRONMENT_FAILURE',
+    static fn () => ProviderWiring::forM07($defaultM07Entries, $missingEnv), 'missing-facility:hash-ripemd160');
 
 // 5A auditor substitution through the EXACT SAME ProviderWiring validator, keeping definitions & catalogue digest unchanged.
 $auditB58 = new LabBase58CheckProvider(label: 'auditor-b58', overridePrefix: 'AUDIT-B58:');
-$auditWiring5A = ProviderWiring::fromEntries(defaultProviderEntries(['base58check' => $auditB58]));
+$auditWiring5A = ProviderWiring::forM07(defaultProviderEntries(['base58check' => $auditB58]));
 $v1Source = ShippedCatalogues::sourceForRevision(ShippedCatalogues::REVISION_M07_V1);
-$check('area4_3_provider_wiring', '5a-auditor-double-substitutes-cleanly-without-touching-data',
+$check('area5_1_provider_wiring', '5a-auditor-double-substitutes-cleanly-without-touching-data',
     $auditWiring5A->encodeBase58Check("\x00\xab") === 'AUDIT-B58:00ab'
-    && $wiring5A->encodeBase58Check("\x00\xab") === 'b58:00ab'
-    && canonicalCatalogueDigest($v1Source) === canonicalCatalogueDigest($v1Source)
+    && $wiringM07->encodeBase58Check("\x00\xab") === 'b58:00ab'
+    && exactCatalogueDigest($v1Source) === exactCatalogueDigest($v1Source)
 );
 
 // 5A immediate PROVIDER_FAILURE abort on throw or bad return shape (zero fallback, zero vendor message leak).
-$faultyB58Wiring = ProviderWiring::fromEntries(defaultProviderEntries(['base58check' => new LabBase58CheckProvider(faultOnEncode: true)]));
-$badShapeB58Wiring = ProviderWiring::fromEntries(defaultProviderEntries(['base58check' => new LabBase58CheckProvider(badReturn: '')]));
-$faultyEccWiring = ProviderWiring::fromEntries(defaultProviderEntries(['public-point-operations' => new LabPublicPointOperationsProvider(faultOnAdmit: true)]));
-$badWidthEccWiring = ProviderWiring::fromEntries(defaultProviderEntries(['public-point-operations' => new LabPublicPointOperationsProvider(badReturn: str_repeat("\x02", 16))]));
+$faultyB58Wiring = ProviderWiring::forM07(defaultProviderEntries(['base58check' => new LabBase58CheckProvider(faultOnEncode: true)]));
+$badShapeB58Wiring = ProviderWiring::forM07(defaultProviderEntries(['base58check' => new LabBase58CheckProvider(badReturn: '')]));
+$faultySegwitWiring = ProviderWiring::forM07(defaultProviderEntries(['segwit-v0-keyhash-encoder' => new LabSegwitV0EncoderProvider(faultOnEncode: true)]));
+$badShapeSegwitWiring = ProviderWiring::forM07(defaultProviderEntries(['segwit-v0-keyhash-encoder' => new LabSegwitV0EncoderProvider(badReturn: '')]));
+$faultyEccWiring = ProviderWiring::forM07(defaultProviderEntries(['public-point-operations' => new LabPublicPointOperationsProvider(faultOnAdmit: true)]));
+$badWidthEccWiring = ProviderWiring::forM07(defaultProviderEntries(['public-point-operations' => new LabPublicPointOperationsProvider(badReturn: str_repeat("\x02", 16))]));
+$badWidthShaWiring = ProviderWiring::forM07(defaultProviderEntries(['sha256' => new LabSha256Provider(badReturn: 'short')]));
+$badWidthRipeWiring = ProviderWiring::forM07(defaultProviderEntries(['ripemd160' => new LabRipemd160Provider(badReturn: 'short')]));
 
-$rejectsProv('area4_3_provider_wiring', '5a-base58-throw-aborts-with-provider-failure', 'PROVIDER_FAILURE',
+$rejectsProv('area5_1_provider_wiring', '5a-base58-throw-aborts-with-provider-failure', 'PROVIDER_FAILURE',
     static fn () => $faultyB58Wiring->encodeBase58Check("\x00\xab"), 'base58check-provider-threw');
-$rejectsProv('area4_3_provider_wiring', '5a-base58-empty-aborts-with-provider-failure', 'PROVIDER_FAILURE',
+$rejectsProv('area5_1_provider_wiring', '5a-base58-empty-aborts-with-provider-failure', 'PROVIDER_FAILURE',
     static fn () => $badShapeB58Wiring->encodeBase58Check("\x00\xab"), 'base58check-empty-output');
-$rejectsProv('area4_3_provider_wiring', '5a-point-throw-aborts-with-provider-failure', 'PROVIDER_FAILURE',
+$rejectsProv('area5_1_provider_wiring', '5a-segwit-throw-aborts-with-provider-failure', 'PROVIDER_FAILURE',
+    static fn () => $faultySegwitWiring->encodeSegwitV0KeyHash('bc', str_repeat("\x11", 20)), 'segwit-provider-threw');
+$rejectsProv('area5_1_provider_wiring', '5a-segwit-empty-aborts-with-provider-failure', 'PROVIDER_FAILURE',
+    static fn () => $badShapeSegwitWiring->encodeSegwitV0KeyHash('bc', str_repeat("\x11", 20)), 'segwit-empty-output');
+$rejectsProv('area5_1_provider_wiring', '5a-point-throw-aborts-with-provider-failure', 'PROVIDER_FAILURE',
     static fn () => $faultyEccWiring->admitPublicPoint(str_repeat("\x02", 33)), 'point-provider-threw');
-$rejectsProv('area4_3_provider_wiring', '5a-point-bad-width-aborts-with-provider-failure', 'PROVIDER_FAILURE',
+$rejectsProv('area5_1_provider_wiring', '5a-point-bad-width-aborts-with-provider-failure', 'PROVIDER_FAILURE',
     static fn () => $badWidthEccWiring->admitPublicPoint(str_repeat("\x02", 33)), 'point-invalid-width');
+$rejectsProv('area5_1_provider_wiring', '5a-sha256-bad-width-aborts-with-provider-failure', 'PROVIDER_FAILURE',
+    static fn () => $badWidthShaWiring->hashSha256('abc'), 'sha256-invalid-width');
+$rejectsProv('area5_1_provider_wiring', '5a-ripemd160-bad-width-aborts-with-provider-failure', 'PROVIDER_FAILURE',
+    static fn () => $badWidthRipeWiring->hashRipemd160('abc'), 'ripemd160-invalid-width');
 
-$rejectsProv('area4_3_provider_wiring', '5a-blocks-serialize', 'INVALID_DEFINITION',
-    static fn () => serialize($wiring5A), 'serialization-disabled');
-$rejectsProv('area4_3_provider_wiring', '5a-blocks-unserialize', 'INVALID_DEFINITION', static function (): void {
+// Alias detachment and disabled serialization on ProviderWiring.
+$aliasContractName = 'sha256';
+$aliasedWiringEntries = defaultProviderEntries();
+$aliasedWiringEntries[0] = [&$aliasContractName, new LabSha256Provider()];
+$detachedWiring = ProviderWiring::forM07($aliasedWiringEntries);
+$aliasContractName = 'tampered';
+$aliasedWiringEntries[0][0] = 'tampered2';
+$exportedNames = $detachedWiring->contractNames();
+$exportedNames[0] = 'mutated-view';
+$check('area5_1_provider_wiring', '5a-detaches-caller-aliases-and-exported-contract-names',
+    $detachedWiring->contractNames()[0] === 'sha256'
+    && $detachedWiring->providerFor('sha256') instanceof Sha256Provider
+);
+
+$rejectsProv('area5_1_provider_wiring', '5a-blocks-serialize', 'INVALID_DEFINITION',
+    static fn () => serialize($wiringM07), 'serialization-disabled');
+$rejectsProv('area5_1_provider_wiring', '5a-blocks-unserialize', 'INVALID_DEFINITION', static function (): void {
     $cls = ProviderWiring::class;
     unserialize('O:' . strlen($cls) . ':"' . $cls . '":0:{}');
 }, 'serialization-disabled');
@@ -468,26 +379,26 @@ $fallback5B = new FallbackChainProviderWiring([
     new LabBase58CheckProvider(label: 'secondary-silent', overridePrefix: 'FALLBACK:'),
 ]);
 $fallbackOut = $fallback5B->encodeWithSilentFallback("\x00\xab");
-$check('area4_3_provider_wiring', '5b-fallback-chain-violates-immediate-abort-and-no-fallback',
+$check('area5_1_provider_wiring', '5b-fallback-chain-violates-immediate-abort-and-no-fallback',
     $fallbackOut['usedIndex'] === 1 && $fallbackOut['address'] === 'FALLBACK:00ab'
 );
 
-// 5C distinguishing controls: embedding provider inside NetworkDefinition or composition breaks pure-data boundaries & equivalence!
+// 5C distinguishing controls: embedding provider inside NetworkDefinition or composition breaks pure-data boundaries!
 $embeddedDefA = new EmbeddedProviderDefinition('mainnet', "\x00", new LabBase58CheckProvider(label: 'provA'));
 $embeddedDefB = new EmbeddedProviderDefinition('mainnet', "\x00", new LabBase58CheckProvider(label: 'provB'));
-$check('area4_3_provider_wiring', '5c-embedded-provider-breaks-data-only-network-equivalence',
+$check('area5_1_provider_wiring', '5c-embedded-provider-breaks-data-only-network-equivalence',
     !$embeddedDefA->equalsIncludingEmbeddedProvider($embeddedDefB)
 );
-$rejectsAny('area4_3_provider_wiring', '5c-provider-in-network-entries-rejected-by-pure-data-definition', 'definition-unknown-field',
+$rejectsAny('area5_1_provider_wiring', '5c-provider-in-network-entries-rejected-by-pure-data-definition', 'definition-unknown-field',
     static fn () => Network::fromEntries([...$mainnetEntries, ['base58checkProvider', new LabBase58CheckProvider()]]));
 $flowWithEmbeddedProvider = $v1Source;
 $flowWithEmbeddedProvider[0]['steps'][0]['provider'] = new LabSha256Provider();
-$rejectsAny('area4_3_provider_wiring', '5c-provider-in-composition-rejected-by-pure-data-detacher', 'non-data-leaf',
+$rejectsAny('area5_1_provider_wiring', '5c-provider-in-composition-rejected-by-pure-data-detacher', 'non-data-leaf',
     static fn () => detachScalarTree($flowWithEmbeddedProvider));
 
 // =========================================================================
 // AREA 5 — Complete F3 Weak-Caller (declare(strict_types=0)) Replay
-//          across ALL Externally Callable C5 Entries
+//          across ALL 6 Remaining Externally Callable C5 Surfaces
 // =========================================================================
 
 /** @var array<string, \Closure> $weak */
@@ -500,18 +411,25 @@ $weak = eval(<<<'PHP'
     return [
         'proveWeakInt' => static fn (mixed $v): int => $weakIntCallee($v),
         'proveWeakStr' => static fn (mixed $v): string => $weakStrCallee($v),
-        'selectorCreate' => static fn (NetworkDefinitions $d, array $t): PairedCatalogueSelector => PairedCatalogueSelector::create($d, $t),
-        'selectorSelect' => static fn (PairedCatalogueSelector $s, mixed $n, mixed $p): NetworkPairedSelection => $s->select($n, $p),
-        'selectorById' => static fn (PairedCatalogueSelector $s, mixed $n, mixed $p): NetworkPairedSelection => $s->selectById($n, $p),
-        'selectorSymbolic' => static fn (PairedCatalogueSelector $s, mixed $n, mixed $p, mixed $d): NetworkPairedSelection => $s->selectWithSymbolicRow($n, $p, $d),
+        // Surface 1: PairedCatalogueSelector::fromBindingRows() + select()
+        'selectorFromRows' => static fn (NetworkDefinitions $d, mixed $rows): PairedCatalogueSelector =>
+            PairedCatalogueSelector::fromBindingRows($d, $rows, ShippedCatalogues::M07_POLICIES),
+        'selectorSelect' => static fn (PairedCatalogueSelector $s, mixed $n, mixed $p): NetworkPairedSelection =>
+            $s->select($n, $p),
+        // Surface 2: ImmutableNetworkDefinition::fromEntries() (C3 carry-forward)
         'netDefFromEntries' => static fn (mixed $e): Network => Network::fromEntries($e),
-        'slice1NetDefsRaw' => static fn (mixed $e): NetworkDefinitions => NetworkDefinitions::fromRawEntries($e),
-        'slice1NetDefsGet' => static fn (NetworkDefinitions $d, mixed $id): Network => $d->get($id),
-        'provDefsFromEntries' => static fn (mixed $e): ProvisionedNetworkDefinitions => ProvisionedNetworkDefinitions::fromEntries($e),
-        'provDefsGet' => static fn (ProvisionedNetworkDefinitions $d, mixed $id): Network => $d->get($id),
-        'acctFromEntries' => static fn (mixed $e, ProvisionedNetworkDefinitions $d, KeyAdmission $a): AccountPublicKeySource => AccountPublicKeySource::fromEntries($e, $d, $a),
-        'acctKeyFor' => static fn (AccountPublicKeySource $s, mixed $n, mixed $p, mixed $a): string => $s->keyFor($n, $p, $a),
+        // Surface 3: NetworkDefinitions::get() + resolveEquivalent() + QualificationNetworkDefinitions::fromEntries()
+        'netDefsGet' => static fn (NetworkDefinitions $d, mixed $id): Network => $d->get($id),
+        'netDefsResolve' => static fn (NetworkDefinitions $d, mixed $net): Network => $d->resolveEquivalent($net),
+        'qualNetDefsFromEntries' => static fn (mixed $e): NetworkDefinitions => QualificationNetworkDefinitions::fromEntries($e),
+        // Surface 4: ProviderWiring::fromEntries() + providerFor() (CP-5.1)
         'wiringFromEntries' => static fn (mixed $e): ProviderWiring => ProviderWiring::fromEntries($e),
+        'wiringProviderFor' => static fn (ProviderWiring $w, mixed $c): object => $w->providerFor($c),
+        // Surface 5: QualificationCatalogue::fromInMemory()
+        'qualCatFromInMemory' => static fn (mixed $label, mixed $src, NetworkDefinitions $d, mixed $rows): QualificationCatalogue =>
+            QualificationCatalogue::fromInMemory($label, $src, $d, $rows),
+        // Surface 6: PlanProvenance::compositionAt() (CP-3.4)
+        'provCompositionAt' => static fn (PlanProvenance $p, mixed $path): ?string => $p->compositionAt($path),
     ];
     PHP);
 
@@ -526,35 +444,43 @@ $check('area5_f3_weak_callers', '5.0-weak-mode-coercion-active-in-caller',
 
 $strMainnet = $makeStringable('mainnet');
 $strP2pkh = $makeStringable('p2pkh');
-$strZero = $makeStringable('0');
 $strPublicAddr = $makeStringable('public-address');
 $strReview = $makeStringable('review');
 $strSha256 = $makeStringable('sha256');
-$strKey = $makeStringable('valid:mainnet:p2pkh:d3:acct0');
+$strEncode = $makeStringable('encode');
+$strProfile = $makeStringable('qual-profile');
 
-// 5.1 C5 Catalogue Selection (PairedCatalogueSelector from Slice 1 + C2 F3 choice-row replay).
-$v1RouteTable = ShippedCatalogues::routeTableForRevision(ShippedCatalogues::REVISION_M07_V1);
-$slice1Defs = $provDefs->toSelectorDefinitions();
-$selector = $weak['selectorCreate']($slice1Defs, $v1RouteTable);
+// Surface 1: PairedCatalogueSelector::fromBindingRows() (C2 F3 choice-row replay) + select().
+$v1BindingRows = ShippedCatalogues::bindingRowsForRevision(ShippedCatalogues::REVISION_M07_V1);
+$selector = $weak['selectorFromRows']($shippedDefs, $v1BindingRows);
 $check('area5_f3_weak_callers', '5.1-weak-caller-valid-selection-succeeds',
     $weak['selectorSelect']($selector, $mainnet, 'p2pkh')->routeKey === 'mainnet/p2pkh'
 );
 
-// Direct C2 F3 replay on choice-row admission: Stringable root/set + bool network in weak mode!
-$badRootTable = $v1RouteTable;
-$badRootTable['mainnet/p2pkh']['root'] = $strPublicAddr;
+$badRootRows = $v1BindingRows;
+$badRootRows[0]['root'] = $strPublicAddr;
 $rejectsAny('area5_f3_weak_callers', '5.1-f3-choice-row-stringable-root', 'non-text-field',
-    static fn () => $weak['selectorCreate']($slice1Defs, $badRootTable));
+    static fn () => $weak['selectorFromRows']($shippedDefs, $badRootRows));
 
-$badSetTable = $v1RouteTable;
-$badSetTable['mainnet/p2pkh']['set'] = $strReview;
+$badSetRows = $v1BindingRows;
+$badSetRows[0]['set'] = $strReview;
 $rejectsAny('area5_f3_weak_callers', '5.1-f3-choice-row-stringable-set', 'non-text-field',
-    static fn () => $weak['selectorCreate']($slice1Defs, $badSetTable));
+    static fn () => $weak['selectorFromRows']($shippedDefs, $badSetRows));
 
-$badNetTable = $v1RouteTable;
-$badNetTable['mainnet/p2pkh']['network'] = true;
-$rejectsAny('area5_f3_weak_callers', '5.1-f3-choice-row-bool-network', 'invalid-definition',
-    static fn () => $weak['selectorCreate']($slice1Defs, $badNetTable));
+$badPolicyRows = $v1BindingRows;
+$badPolicyRows[0]['policy'] = $strP2pkh;
+$rejectsProv('area5_f3_weak_callers', '5.1-f3-choice-row-stringable-policy', 'INVALID_DEFINITION',
+    static fn () => $weak['selectorFromRows']($shippedDefs, $badPolicyRows), 'invalid-policy-type');
+
+$badNetRows = $v1BindingRows;
+$badNetRows[0]['network'] = true;
+$rejectsProv('area5_f3_weak_callers', '5.1-f3-choice-row-bool-network', 'INVALID_DEFINITION',
+    static fn () => $weak['selectorFromRows']($shippedDefs, $badNetRows), 'invalid-network-type');
+
+$badTargetSegRows = $v1BindingRows;
+$badTargetSegRows[0]['targets'] = [['at' => [$strEncode], 'composition' => 'p2pkh-address']];
+$rejectsAny('area5_f3_weak_callers', '5.1-f3-choice-row-stringable-target-at', 'non-text-field',
+    static fn () => $weak['selectorFromRows']($shippedDefs, $badTargetSegRows));
 
 foreach ([
     'stringable' => $strMainnet,
@@ -564,19 +490,15 @@ foreach ([
     'float-0' => 0.0,
     'null' => null,
 ] as $label => $rawVal) {
-    $rejectsAny('area5_f3_weak_callers', "5.1-select-network-$label", 'invalid-definition',
-        static fn () => $weak['selectorSelect']($selector, $rawVal, 'p2pkh'));
-    $rejectsAny('area5_f3_weak_callers', "5.1-byId-network-$label", 'invalid-definition',
-        static fn () => $weak['selectorById']($selector, $rawVal, 'p2pkh'));
-    $rejectsAny('area5_f3_weak_callers', "5.1-symbolic-network-$label", 'invalid-definition',
-        static fn () => $weak['selectorSymbolic']($selector, $rawVal, 'p2pkh', $mainnet));
+    $rejectsProv('area5_f3_weak_callers', "5.1-select-network-$label", 'MALFORMED_INPUT',
+        static fn () => $weak['selectorSelect']($selector, $rawVal, 'p2pkh'), 'non-network-definition');
 }
 foreach (['stringable' => $strP2pkh, 'bool' => true, 'int' => 42, 'float' => 7.0, 'null' => null] as $label => $rawPol) {
-    $rejectsAny('area5_f3_weak_callers', "5.1-select-policy-$label", 'invalid-definition',
-        static fn () => $weak['selectorSelect']($selector, $mainnet, $rawPol));
+    $rejectsProv('area5_f3_weak_callers', "5.1-select-policy-$label", 'MALFORMED_INPUT',
+        static fn () => $weak['selectorSelect']($selector, $mainnet, $rawPol), 'invalid-policy-type');
 }
 
-// 5.2 ImmutableNetworkDefinition::fromEntries() — explicit C3 carry-forward F3 replay!
+// Surface 2: ImmutableNetworkDefinition::fromEntries() — explicit C3 carry-forward F3 replay!
 $f3NetDefCases = [
     'key-stringable' => [array_replace($mainnetEntries, [0 => [$makeStringable('identifier'), 'mainnet']]), 'definition-unknown-field'],
     'key-int' => [array_replace($mainnetEntries, [0 => [0, 'mainnet']]), 'definition-unknown-field'],
@@ -603,78 +525,100 @@ foreach ($f3NetDefCases as $label => [$mutatedEntries, $expectedReason]) {
         static fn () => $weak['netDefFromEntries']($mutatedEntries));
 }
 
-// 5.3 NetworkDefinitions::fromRawEntries()/get() (Slice 1) & ProvisionedNetworkDefinitions::fromEntries()/get() (Slice 2).
+// Surface 3: NetworkDefinitions::get() + resolveEquivalent() + QualificationNetworkDefinitions::fromEntries().
 foreach (['stringable' => $strMainnet, 'bool' => true, 'int' => 0, 'float' => 0.0, 'null' => null] as $label => $rawId) {
-    $rejectsAny('area5_f3_weak_callers', "5.3-slice1-netDefs-get-$label", 'invalid-definition',
-        static fn () => $weak['slice1NetDefsGet']($slice1Defs, $rawId));
-    $rejectsProv('area5_f3_weak_callers', "5.3-provDefs-get-$label", 'MALFORMED_INPUT',
-        static fn () => $weak['provDefsGet']($provDefs, $rawId), 'malformed-input');
+    $rejectsProv('area5_f3_weak_callers', "5.3-netDefs-get-$label", 'MALFORMED_INPUT',
+        static fn () => $weak['netDefsGet']($shippedDefs, $rawId), 'malformed-input');
+    $rejectsProv('area5_f3_weak_callers', "5.3-netDefs-resolveEquivalent-$label", 'MALFORMED_INPUT',
+        static fn () => $weak['netDefsResolve']($shippedDefs, $rawId), 'non-network-definition');
 }
-$rejectsAny('area5_f3_weak_callers', '5.3-slice1-netDefs-fromRawEntries-nested-stringable', 'definition-invalid-identifier',
-    static fn () => $weak['slice1NetDefsRaw']([array_replace($mainnetEntries, [0 => ['identifier', $strMainnet]])]));
-$rejectsProv('area5_f3_weak_callers', '5.3-provDefs-fromEntries-nested-stringable', 'INVALID_DEFINITION',
-    static fn () => $weak['provDefsFromEntries']([array_replace($mainnetEntries, [0 => ['identifier', $strMainnet]])]), 'definition-invalid-identifier');
+$rejectsProv('area5_f3_weak_callers', '5.3-qualNetDefs-fromEntries-nested-stringable', 'INVALID_DEFINITION',
+    static fn () => $weak['qualNetDefsFromEntries']([array_replace($mainnetEntries, [0 => ['identifier', $strMainnet]])]),
+    'definition-invalid-identifier');
 
-// 5.4 AccountPublicKeySource::fromEntries() & keyFor() weak-caller F3 replay!
-$f3AccountRows = [
-    'account-str-0' => [$makeAccountRow('mainnet', 'p2pkh', '0', 'valid:mainnet:p2pkh:d3:a'), 'invalid-account'],
-    'account-str-7' => [$makeAccountRow('mainnet', 'p2pkh', '7', 'valid:mainnet:p2pkh:d3:a'), 'invalid-account'],
-    'account-bool-true' => [$makeAccountRow('mainnet', 'p2pkh', true, 'valid:mainnet:p2pkh:d3:a'), 'invalid-account'],
-    'account-bool-false' => [$makeAccountRow('mainnet', 'p2pkh', false, 'valid:mainnet:p2pkh:d3:a'), 'invalid-account'],
-    'account-float-0' => [$makeAccountRow('mainnet', 'p2pkh', 0.0, 'valid:mainnet:p2pkh:d3:a'), 'invalid-account'],
-    'account-float-7' => [$makeAccountRow('mainnet', 'p2pkh', 7.0, 'valid:mainnet:p2pkh:d3:a'), 'invalid-account'],
-    'account-stringable-0' => [$makeAccountRow('mainnet', 'p2pkh', $strZero, 'valid:mainnet:p2pkh:d3:a'), 'invalid-account'],
-    'account-null' => [$makeAccountRow('mainnet', 'p2pkh', null, 'valid:mainnet:p2pkh:d3:a'), 'invalid-account'],
-    'network-stringable' => [$makeAccountRow($strMainnet, 'p2pkh', 0, 'valid:mainnet:p2pkh:d3:a'), 'invalid-network-type'],
-    'network-bool' => [$makeAccountRow(true, 'p2pkh', 0, 'valid:mainnet:p2pkh:d3:a'), 'invalid-network-type'],
-    'policy-stringable' => [$makeAccountRow('mainnet', $strP2pkh, 0, 'valid:mainnet:p2pkh:d3:a'), 'invalid-policy-type'],
-    'policy-bool' => [$makeAccountRow('mainnet', true, 0, 'valid:mainnet:p2pkh:d3:a'), 'invalid-policy-type'],
-    'key-stringable' => [$makeAccountRow('mainnet', 'p2pkh', 0, $strKey), 'invalid-key-text'],
-    'key-bool' => [$makeAccountRow('mainnet', 'p2pkh', 0, true), 'invalid-key-text'],
-    'field-key-stringable' => [[[$makeStringable('network'), 'mainnet'], ['policy', 'p2pkh'], ['account', 0], ['extendedPublicKey', 'valid:mainnet:p2pkh:d3:a']], 'unknown-field'],
-];
-foreach ($f3AccountRows as $label => [$badRow, $expectedDetail]) {
-    $admF3 = new LabKeyAdmission();
-    $rejectsProv('area5_f3_weak_callers', "5.4-acct-fromEntries-$label", 'INVALID_ACCOUNT_SOURCE',
-        static fn () => $weak['acctFromEntries']([$badRow], $provDefs, $admF3), $expectedDetail);
-    $check('area5_f3_weak_callers', "5.4-acct-fromEntries-zero-calls-$label", $admF3->calls === 0);
-}
-
-foreach ([
-    'account-str-0' => [$mainnet, 'p2pkh', '0', 'PATH_BOUNDS'],
-    'account-str-7' => [$mainnet, 'p2pkh', '7', 'PATH_BOUNDS'],
-    'account-bool-true' => [$mainnet, 'p2pkh', true, 'PATH_BOUNDS'],
-    'account-bool-false' => [$mainnet, 'p2pkh', false, 'PATH_BOUNDS'],
-    'account-float-0' => [$mainnet, 'p2pkh', 0.0, 'PATH_BOUNDS'],
-    'account-stringable-0' => [$mainnet, 'p2pkh', $strZero, 'PATH_BOUNDS'],
-    'account-null' => [$mainnet, 'p2pkh', null, 'PATH_BOUNDS'],
-    'network-string' => ['mainnet', 'p2pkh', 0, 'MALFORMED_INPUT'],
-    'network-stringable' => [$strMainnet, 'p2pkh', 0, 'MALFORMED_INPUT'],
-    'network-bool' => [true, 'p2pkh', 0, 'MALFORMED_INPUT'],
-    'policy-stringable' => [$mainnet, $strP2pkh, 0, 'MALFORMED_INPUT'],
-    'policy-bool' => [$mainnet, true, 0, 'MALFORMED_INPUT'],
-    'policy-int' => [$mainnet, 0, 0, 'MALFORMED_INPUT'],
-] as $label => [$netArg, $polArg, $acctArg, $expectedReason]) {
-    $rejectsProv('area5_f3_weak_callers', "5.4-acct-keyFor-$label", $expectedReason,
-        static fn () => $weak['acctKeyFor']($source4A, $netArg, $polArg, $acctArg));
-}
-
-// 5.5 ProviderWiring::fromEntries() weak-caller F3 replay!
+// Surface 4: ProviderWiring::fromEntries() + ProviderWiring::providerFor() (CP-5.1)!
 $f3WiringCases = [
-    'contract-stringable' => [array_replace($defaultWiringEntries, [0 => [$strSha256, new LabSha256Provider()]]), 'invalid-contract-name'],
-    'contract-bool' => [array_replace($defaultWiringEntries, [0 => [true, new LabSha256Provider()]]), 'invalid-contract-name'],
-    'contract-int' => [array_replace($defaultWiringEntries, [0 => [0, new LabSha256Provider()]]), 'invalid-contract-name'],
-    'contract-float' => [array_replace($defaultWiringEntries, [0 => [0.0, new LabSha256Provider()]]), 'invalid-contract-name'],
-    'contract-null' => [array_replace($defaultWiringEntries, [0 => [null, new LabSha256Provider()]]), 'invalid-contract-name'],
-    'provider-stringable' => [array_replace($defaultWiringEntries, [0 => ['sha256', $strSha256]]), 'invalid-provider'],
-    'provider-bool' => [array_replace($defaultWiringEntries, [0 => ['sha256', true]]), 'invalid-provider'],
-    'provider-int' => [array_replace($defaultWiringEntries, [0 => ['sha256', 42]]), 'invalid-provider'],
-    'provider-string' => [array_replace($defaultWiringEntries, [0 => ['sha256', LabSha256Provider::class]]), 'invalid-provider'],
-    'provider-null' => [array_replace($defaultWiringEntries, [0 => ['sha256', null]]), 'invalid-provider'],
+    'contract-stringable' => [array_replace($defaultM07Entries, [0 => [$strSha256, new LabSha256Provider()]]), 'invalid-contract-name'],
+    'contract-bool' => [array_replace($defaultM07Entries, [0 => [true, new LabSha256Provider()]]), 'invalid-contract-name'],
+    'contract-int' => [array_replace($defaultM07Entries, [0 => [0, new LabSha256Provider()]]), 'invalid-contract-name'],
+    'contract-float' => [array_replace($defaultM07Entries, [0 => [0.0, new LabSha256Provider()]]), 'invalid-contract-name'],
+    'contract-null' => [array_replace($defaultM07Entries, [0 => [null, new LabSha256Provider()]]), 'invalid-contract-name'],
+    'provider-stringable' => [array_replace($defaultM07Entries, [0 => ['sha256', $strSha256]]), 'invalid-provider'],
+    'provider-bool' => [array_replace($defaultM07Entries, [0 => ['sha256', true]]), 'invalid-provider'],
+    'provider-int' => [array_replace($defaultM07Entries, [0 => ['sha256', 42]]), 'invalid-provider'],
+    'provider-string' => [array_replace($defaultM07Entries, [0 => ['sha256', LabSha256Provider::class]]), 'invalid-provider'],
+    'provider-null' => [array_replace($defaultM07Entries, [0 => ['sha256', null]]), 'invalid-provider'],
 ];
 foreach ($f3WiringCases as $label => [$badWiringEntries, $expectedDetail]) {
-    $rejectsProv('area5_f3_weak_callers', "5.5-wiring-fromEntries-$label", 'INVALID_DEFINITION',
+    $rejectsProv('area5_f3_weak_callers', "5.4-wiring-fromEntries-$label", 'INVALID_DEFINITION',
         static fn () => $weak['wiringFromEntries']($badWiringEntries), $expectedDetail);
+}
+foreach ([
+    'stringable' => $strSha256,
+    'bool-true' => true,
+    'int-0' => 0,
+    'float-0' => 0.0,
+    'null' => null,
+    'empty-string' => '',
+] as $label => $rawContract) {
+    $rejectsProv('area5_f3_weak_callers', "5.4-cp51-wiring-providerFor-$label", 'MALFORMED_INPUT',
+        static fn () => $weak['wiringProviderFor']($wiringM07, $rawContract), 'invalid-contract-name');
+}
+
+// Surface 5: QualificationCatalogue::fromInMemory() weak-caller coercion closure!
+$rejectsAny('area5_f3_weak_callers', '5.5-qualCat-stringable-profileLabel', 'non-text-field',
+    static fn () => $weak['qualCatFromInMemory']($strProfile, $v1Source, $shippedDefs, $v1BindingRows));
+$rejectsAny('area5_f3_weak_callers', '5.5-qualCat-bool-profileLabel', 'non-text-field',
+    static fn () => $weak['qualCatFromInMemory'](true, $v1Source, $shippedDefs, $v1BindingRows));
+$rejectsProv('area5_f3_weak_callers', '5.5-qualCat-assoc-rows', 'INVALID_DEFINITION',
+    static fn () => $weak['qualCatFromInMemory']('ok-label', $v1Source, $shippedDefs, ['mainnet/p2pkh' => $v1BindingRows[0]]), 'entries-not-list');
+
+$qcBadNet = $v1BindingRows;
+$qcBadNet[0]['network'] = $strMainnet;
+$rejectsProv('area5_f3_weak_callers', '5.5-qualCat-row-stringable-network', 'INVALID_DEFINITION',
+    static fn () => $weak['qualCatFromInMemory']('ok-label', $v1Source, $shippedDefs, $qcBadNet), 'invalid-network-type');
+
+$qcBadPol = $v1BindingRows;
+$qcBadPol[0]['policy'] = true;
+$rejectsProv('area5_f3_weak_callers', '5.5-qualCat-row-bool-policy', 'INVALID_DEFINITION',
+    static fn () => $weak['qualCatFromInMemory']('ok-label', $v1Source, $shippedDefs, $qcBadPol), 'invalid-policy-type');
+
+$qcBadSet = $v1BindingRows;
+$qcBadSet[0]['set'] = 123;
+$rejectsAny('area5_f3_weak_callers', '5.5-qualCat-row-int-set', 'non-text-field',
+    static fn () => $weak['qualCatFromInMemory']('ok-label', $v1Source, $shippedDefs, $qcBadSet));
+
+$qcBadRoot = $v1BindingRows;
+$qcBadRoot[0]['root'] = $strPublicAddr;
+$rejectsAny('area5_f3_weak_callers', '5.5-qualCat-row-stringable-root', 'non-text-field',
+    static fn () => $weak['qualCatFromInMemory']('ok-label', $v1Source, $shippedDefs, $qcBadRoot));
+
+$qcBadLeaf = $v1Source;
+$qcBadLeaf[0]['id'] = $makeStringable('hash160');
+$rejectsAny('area5_f3_weak_callers', '5.5-qualCat-source-stringable-leaf', 'non-data-leaf',
+    static fn () => $weak['qualCatFromInMemory']('ok-label', $qcBadLeaf, $shippedDefs, $v1BindingRows));
+
+// Surface 6: PlanProvenance::compositionAt() weak-caller F3 + CP-3.4 replay!
+$shippedM07 = ShippedAssembly::buildShipped($wiringM07);
+/** @var PlanProvenance $provM07 */
+$provM07 = $shippedM07->provenanceForRoute('mainnet/p2sh-p2wpkh');
+$check('area5_f3_weak_callers', '5.6-weak-caller-valid-compositionAt-succeeds',
+    $weak['provCompositionAt']($provM07, ['encode', 'scripthash']) === 'hash160'
+);
+foreach ([
+    'stringable-seg' => [$strEncode],
+    'int-seg' => [0],
+    'bool-seg' => [true],
+    'float-seg' => [1.5],
+    'null-seg' => [null],
+    'non-list-string' => 'encode',
+    'non-list-stringable' => $strEncode,
+    'empty-list' => [],
+    'slash-in-seg' => ['encode/scripthash'],
+    'nul-in-seg' => ["encode\0x"],
+] as $label => $badPath) {
+    $rejectsAny('area5_f3_weak_callers', "5.6-cp34-prov-compositionAt-$label", 'invalid-occurrence-path',
+        static fn () => $weak['provCompositionAt']($provM07, $badPath));
 }
 
 // =========================================================================
@@ -682,43 +626,24 @@ foreach ($f3WiringCases as $label => [$badWiringEntries, $expectedDetail]) {
 // =========================================================================
 
 $c4RouteSpecs = [];
-foreach ($v1RouteTable as $row) {
+foreach ($v1BindingRows as $row) {
     $c4RouteSpecs[] = [$row['root'], $row['targets'], $row['network'], $row['policy']];
 }
 $c4PublicDescBaseline = $selector->toPublicEntryDescriptor();
-$c4ReceivingDesc = receivingEntryDescriptor(true);
 $benchEnv = new LabEnvironmentCheck();
 
 $benchModes = [
-    'c4-baseline' => static fn (): array => verifyCompleteAssembly(
-        $v1Source,
-        $c4RouteSpecs,
-        $c4PublicDescBaseline,
-        $c4ReceivingDesc,
+    'c4-public-only-baseline' => static function () use ($v1Source, $c4RouteSpecs, $c4PublicDescBaseline): array {
+        $verifiedRoutes = verifyPublicRoutes($v1Source, $c4RouteSpecs, false, true);
+        $entryEdges = ['derive-public-address' => []];
+        $publicEntry = verifyPublicEntryDescriptor($c4PublicDescBaseline, $verifiedRoutes, $entryEdges);
+        return ['routes' => $verifiedRoutes, 'entry' => $publicEntry];
+    },
+    'c5-full-m07-agreed' => static fn (): ShippedAssembly => ShippedAssembly::buildShipped(
+        ProviderWiring::forM07($defaultM07Entries, $benchEnv)
     ),
-    'c5-full-structural-3a-wiring' => static fn (): array => buildFullC5AssemblyWithProvisioning(
-        $v1Source,
-        $v1RouteTable,
-        $defaultWiringEntries,
-        $benchEnv,
-        null,
-        null,
-    ),
-    'c5-full-with-empty-account-source' => static fn (): array => buildFullC5AssemblyWithProvisioning(
-        $v1Source,
-        $v1RouteTable,
-        $defaultWiringEntries,
-        $benchEnv,
-        [],
-        new LabKeyAdmission(),
-    ),
-    'c5-full-with-6-account-source' => static fn (): array => buildFullC5AssemblyWithProvisioning(
-        $v1Source,
-        $v1RouteTable,
-        $defaultWiringEntries,
-        $benchEnv,
-        $sixValidAccountRows,
-        new LabKeyAdmission(),
+    'c5-full-m06-p2pkh-agreed' => static fn (): ShippedAssembly => ShippedAssembly::buildM06P2pkh(
+        ProviderWiring::forM06P2pkh($defaultM06Entries, $benchEnv)
     ),
 ];
 
@@ -761,16 +686,59 @@ foreach ($times as $name => $samples) {
     ];
 }
 
-foreach (['c4-baseline', 'c5-full-structural-3a-wiring', 'c5-full-with-empty-account-source'] as $strictMode) {
+foreach (['c4-public-only-baseline', 'c5-full-m07-agreed', 'c5-full-m06-p2pkh-agreed'] as $strictMode) {
     $check('benchmark', "$strictMode-within-strict-2ms-128KiB",
         !$stats[$strictMode]['over_2ms'] && !$stats[$strictMode]['over_128KiB']);
 }
 
+// =========================================================================
+// 10,000-OP RUNTIME select() MICROBENCHMARK (O2 / M1 + M3 Verification)
+// =========================================================================
+
+// Warm up frame & caches once before measurement.
+$warmFast = $selector->select($mainnet, 'p2pkh');
+$warmEquiv = $selector->select($reorderedMainnet, 'p2pkh');
+$selOut = null;
+
+$fastBaseMem = memory_get_usage(false);
+$fastStart = hrtime(true);
+for ($k = 0; $k < 10000; ++$k) {
+    $selOut = $selector->select($mainnet, 'p2pkh');
+}
+$fastElapsedNs = hrtime(true) - $fastStart;
+$fastDeltaMem = memory_get_usage(false) - $fastBaseMem;
+
+$equivBaseMem = memory_get_usage(false);
+$equivStart = hrtime(true);
+for ($k = 0; $k < 10000; ++$k) {
+    $selOut = $selector->select($reorderedMainnet, 'p2pkh');
+}
+$equivElapsedNs = hrtime(true) - $equivStart;
+$equivDeltaMem = memory_get_usage(false) - $equivBaseMem;
+
+$runtimeSelectBench = [
+    'ops' => 10000,
+    'fast_path_total_us' => round($fastElapsedNs / 1000, 2),
+    'fast_path_ns_per_op' => round($fastElapsedNs / 10000, 1),
+    'fast_path_heap_delta_B' => $fastDeltaMem,
+    'equiv_path_total_us' => round($equivElapsedNs / 1000, 2),
+    'equiv_path_ns_per_op' => round($equivElapsedNs / 10000, 1),
+    'equiv_path_heap_delta_B' => $equivDeltaMem,
+];
+
+$check('benchmark', 'o2-runtime-select-10k-zero-heap-allocation-and-same-instance',
+    $warmFast === $warmEquiv
+    && $selOut === $warmFast
+    && $fastDeltaMem === 0
+    && $equivDeltaMem === 0
+);
+
 echo json_encode([
     'php' => PHP_VERSION,
     'opcache_cli' => (bool) ini_get('opcache.enable_cli'),
-    'probe' => 'c5-slice2-provisioning-f3',
+    'probe' => 'c5-slice3a-provisioning-f3',
     'checks_passed' => count($passed),
     'checks_by_area' => $counts,
     'setup_200_samples' => $stats,
+    'runtime_select_10k_o2' => $runtimeSelectBench,
 ], JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR), PHP_EOL;
