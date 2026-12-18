@@ -70,6 +70,21 @@ const CONTRACTED_CAPABILITIES = [
     'second-result-fixture' => true,
 ];
 
+/**
+ * Delegated capabilities -> required lower ProviderWiring contract names (F5).
+ * Verified at QualificationAssembly::build() setup so uncovered delegated capabilities
+ * fail immediately with INVALID_DEFINITION (missing-contract) unless bound in ProviderWiring
+ * or explicitly substituted via a Tier-2 CapabilityDouble.
+ */
+const DELEGATED_CAPABILITY_CONTRACTS = [
+    'sha256' => ['sha256'],
+    'ripemd160' => ['ripemd160'],
+    'extended-public-key-admission' => ['base58check', 'public-point-operations'],
+    'ckd-public-path' => ['hmac-sha512', 'sha256', 'ripemd160', 'public-point-operations'],
+    'base58check-encode' => ['base58check'],
+    'segwit-v0-keyhash-encode' => ['segwit-v0-keyhash-encoder'],
+];
+
 final class OwnershipRejected extends \RuntimeException
 {
     public function __construct(public readonly string $reason, ?string $message = null)
@@ -517,8 +532,40 @@ final class AuditSourceCapture
     /** @var array<string, list<array{at: list<string>, composition: string}>> */
     private array $targetsByKey = [];
 
-    /** @var array<string, list<array{network: string, policy: string, set: string, root: string, targets: list<array{at: list<string>, composition: string}>}>> */
-    private array $bindingRowsByDigest = [];
+    /**
+     * @var array<string, array<string, list<array{network: string, policy: string, set: string, root: string, targets: list<array{at: list<string>, composition: string}>}>>>
+     */
+    private array $bindingRowSetsByDigest = [];
+
+    /**
+     * Computes a deterministic SHA-256 digest over a detached binding-rows list so multiple
+     * assemblies sharing the same catalogue source (e.g. M07 6-route and Signet 9-route) are
+     * preserved independently without overwriting earlier captures (F6).
+     *
+     * @param list<array{network: string, policy: string, set: string, root: string, targets: list<array{at: list<string>, composition: string}>}> $detachedRows
+     */
+    public static function bindingRowsDigest(array $detachedRows): string
+    {
+        $ctx = hash_init('sha256');
+        hash_update($ctx, "paycrypto-c5-binding-rows-v1\n");
+        hash_update($ctx, 'rows:' . count($detachedRows) . "\n");
+        foreach ($detachedRows as $row) {
+            $tDigest = canonicalTargetsDigest($row['targets']);
+            $net = $row['network'];
+            $pol = $row['policy'];
+            $set = $row['set'];
+            $root = $row['root'];
+            hash_update(
+                $ctx,
+                strlen($net) . ':' . $net
+                . '|' . strlen($pol) . ':' . $pol
+                . '|' . strlen($set) . ':' . $set
+                . '|' . strlen($root) . ':' . $root
+                . '|' . $tDigest . "\n"
+            );
+        }
+        return hash_final($ctx);
+    }
 
     /**
      * Records a verified standalone declaration + targets strictly AFTER admission succeeds.
@@ -573,7 +620,8 @@ final class AuditSourceCapture
                 'targets' => $detachedTargets,
             ];
         }
-        $this->bindingRowsByDigest[$catalogueDigest] = $detachedRows;
+        $rowsDigest = self::bindingRowsDigest($detachedRows);
+        $this->bindingRowSetsByDigest[$catalogueDigest][$rowsDigest] = $detachedRows;
     }
 
     public function hasDigest(string $catalogueDigest): bool
@@ -612,16 +660,33 @@ final class AuditSourceCapture
 
     /**
      * Returns a freshly detached copy of captured assembly binding rows for $catalogueDigest.
+     * When multiple distinct binding-row sets were captured under the same catalogue digest,
+     * callers must pass $rowsDigest (or call exportAllBindingRowSetsForDigest()).
      *
      * @return list<array{network: string, policy: string, set: string, root: string, targets: list<array{at: list<string>, composition: string}>}>
      */
-    public function exportBindingRowsForDigest(string $catalogueDigest): array
+    public function exportBindingRowsForDigest(string $catalogueDigest, ?string $rowsDigest = null): array
     {
-        if (!isset($this->bindingRowsByDigest[$catalogueDigest])) {
+        if (!isset($this->bindingRowSetsByDigest[$catalogueDigest])) {
             throw new OwnershipRejected('captured-binding-rows-not-found', "No captured binding rows for digest '$catalogueDigest'");
         }
+        $sets = $this->bindingRowSetsByDigest[$catalogueDigest];
+        if ($rowsDigest !== null) {
+            if (!isset($sets[$rowsDigest])) {
+                throw new OwnershipRejected('captured-binding-rows-not-found', "No captured binding rows for digest '$catalogueDigest' and rowsDigest '$rowsDigest'");
+            }
+            $selected = $sets[$rowsDigest];
+        } else {
+            if (count($sets) > 1) {
+                throw new OwnershipRejected(
+                    'ambiguous-captured-binding-rows',
+                    "Multiple distinct binding-row sets captured for digest '$catalogueDigest'; specify rowsDigest or use exportAllBindingRowSetsForDigest()"
+                );
+            }
+            $selected = reset($sets);
+        }
         $copy = [];
-        foreach ($this->bindingRowsByDigest[$catalogueDigest] as $row) {
+        foreach ($selected as $row) {
             $copy[] = [
                 'network' => '' . $row['network'],
                 'policy' => '' . $row['policy'],
@@ -631,6 +696,23 @@ final class AuditSourceCapture
             ];
         }
         return $copy;
+    }
+
+    /**
+     * Returns all distinct captured assembly binding-row sets for $catalogueDigest, keyed by rowsDigest.
+     *
+     * @return array<string, list<array{network: string, policy: string, set: string, root: string, targets: list<array{at: list<string>, composition: string}>}>>
+     */
+    public function exportAllBindingRowSetsForDigest(string $catalogueDigest): array
+    {
+        if (!isset($this->bindingRowSetsByDigest[$catalogueDigest])) {
+            throw new OwnershipRejected('captured-binding-rows-not-found', "No captured binding rows for digest '$catalogueDigest'");
+        }
+        $out = [];
+        foreach ($this->bindingRowSetsByDigest[$catalogueDigest] as $rowsDigest => $rows) {
+            $out['' . $rowsDigest] = $this->exportBindingRowsForDigest($catalogueDigest, $rowsDigest);
+        }
+        return $out;
     }
 }
 
@@ -739,6 +821,9 @@ final class SourceRecovery
         $revisionId = $record->provenance->revisionId;
         if ($revisionId === null) {
             throw new OwnershipRejected('non-shipped-revision', 'Admitted plan carries no shipped revisionId');
+        }
+        if (!$record->c4Mode) {
+            throw new OwnershipRejected('provenance-mismatch', 'Shipped record must be admitted in C4 mode');
         }
         $shippedSource = ShippedCatalogues::sourceForRevision($revisionId);
         $shippedRow = ShippedCatalogues::bindingRowForRevisionAndRoute($revisionId, $routeKey);
@@ -849,8 +934,8 @@ final class SourceRecovery
                 $record->provenance->bindingSetId,
                 ProbeOriginBuild::WithNodeRecords,
             );
-            verifyReachedSubcompositionsForRoot($flows, $root, $normalizedTargets, $record->networkId, null, $baseCatalogue);
-            BoundedLineageChecker::verify($resolved, $flows[$root]['contract'], null, $baseCatalogue);
+            verifyReachedSubcompositionsForRoot($flows, $root, $normalizedTargets, $record->networkId, $record->policy, $baseCatalogue);
+            BoundedLineageChecker::verify($resolved, $flows[$root]['contract'], $record->policy, $baseCatalogue);
             $replayedPlan = $resolved;
         }
 
@@ -1102,8 +1187,12 @@ final readonly class PairedCatalogueSelector
             if (!is_string($rawPolicy) || $rawPolicy === '') {
                 throw new ProvisioningException('INVALID_DEFINITION', 'invalid-policy-type', 'Binding row policy must be a non-empty string');
             }
-            if ($allowedPolicies !== null && !isset($allowedPolicies[$rawPolicy])) {
-                throw new ProvisioningException('UNSUPPORTED_INTENT', 'unsupported-policy', "Unsupported policy '$rawPolicy'");
+            if ($allowedPolicies !== null) {
+                if (($allowedPolicies[$rawPolicy] ?? false) !== true) {
+                    throw new ProvisioningException('UNSUPPORTED_INTENT', 'unsupported-policy', "Unsupported policy '$rawPolicy'");
+                }
+            } elseif (!$requireNetworkPolicyVersion) {
+                identifier($rawPolicy);
             }
             if ($requireNetworkPolicyVersion && !isset($net->versionsByPolicy()[$rawPolicy])) {
                 throw new ProvisioningException('UNSUPPORTED_INTENT', 'network-policy-unsupported', "Network '{$net->identifier}' does not support policy '$rawPolicy'");
@@ -1140,8 +1229,8 @@ final readonly class PairedCatalogueSelector
     public function select(mixed $network, mixed $policy): NetworkPairedSelection
     {
         $bound = $this->definitions->resolveEquivalent($network);
-        if (!is_string($policy) || $policy === '') {
-            throw new ProvisioningException('MALFORMED_INPUT', 'invalid-policy-type', 'Policy must be a non-empty string');
+        if (!is_string($policy)) {
+            throw new ProvisioningException('MALFORMED_INPUT', 'invalid-policy-type', 'Policy must be a string');
         }
         return $this->selectionsByNetwork[$bound->identifier][$policy]
             ?? throw new ProvisioningException('UNSUPPORTED_INTENT', 'unsupported-intent', "Unsupported intent '{$bound->identifier}/$policy'");
@@ -1152,8 +1241,11 @@ final readonly class PairedCatalogueSelector
         return $this->definitions;
     }
 
-    public function selectByRouteKey(string $routeKey): NetworkPairedSelection
+    public function selectByRouteKey(mixed $routeKey): NetworkPairedSelection
     {
+        if (!is_string($routeKey) || $routeKey === '') {
+            throw new ProvisioningException('MALFORMED_INPUT', 'invalid-route-key', 'Route key must be a non-empty string');
+        }
         return $this->selectionsByRouteKey[$routeKey]
             ?? throw new OwnershipRejected('missing-route', "Unknown route '$routeKey'");
     }
@@ -1559,7 +1651,7 @@ function buildVerifiedAssemblyData(
             $sel->root,
             $sel->targets,
             $sel->network->identifier,
-            $c4PublicAddressMode ? $sel->policy : null,
+            $sel->policy,
             $strictCatalogue,
             $verifiedSubs,
         );
@@ -1582,7 +1674,7 @@ function buildVerifiedAssemblyData(
             $report = BoundedLineageChecker::verify(
                 $finalPlan,
                 $flows[$sel->root]['contract'],
-                null,
+                $sel->policy,
                 $strictCatalogue,
             );
         }
@@ -2036,8 +2128,11 @@ function buildAssemblyInspectView(
  *
  * @param array<string, mixed> $verifiedData
  */
-function buildAdmittedPlanRecord(array $verifiedData, string $routeKey): AdmittedPlanRecord
+function buildAdmittedPlanRecord(array $verifiedData, mixed $routeKey): AdmittedPlanRecord
 {
+    if (!is_string($routeKey) || $routeKey === '') {
+        throw new ProvisioningException('MALFORMED_INPUT', 'invalid-route-key', 'Route key must be a non-empty string');
+    }
     $route = $verifiedData['routes'][$routeKey]
         ?? throw new OwnershipRejected('missing-route', "Unknown route '$routeKey'");
     $prov = $verifiedData['provenance'][$routeKey]
@@ -2081,12 +2176,16 @@ function executeVerifiedPublicRoute(
         $log->trace[] = $entry['prelude']['target'];
     }
 
-    // Prelude: raw-public-request-admission (exact types, value-based NetworkDefinition equivalence).
-    if (!$network instanceof Network) {
-        throw new \DomainException('MALFORMED_INPUT');
-    }
+    // Stage 1a: Network definition admission & value-based semantic equivalence (M02 O06).
     /** @var PairedCatalogueSelector $selector */
     $selector = $verifiedData['selector'];
+    try {
+        $boundNetwork = $selector->definitions()->resolveEquivalent($network);
+    } catch (ProvisioningException $e) {
+        throw new \DomainException($e->reason);
+    }
+
+    // Stage 1b: Relative path bounds (non-empty list 1..255 of exact non-hardened ints 0..2147483647).
     if (!is_array($path) || $path === [] || count($path) > 255 || !array_is_list($path)) {
         throw new \DomainException('PATH_BOUNDS');
     }
@@ -2094,17 +2193,18 @@ function executeVerifiedPublicRoute(
     foreach ($path as $child) {
         $ownedPath[] = coordinate($child);
     }
-    if (!is_string($policy) || $policy === '') {
-        throw new \DomainException('MALFORMED_INPUT');
-    }
-    if (!is_string($key) || $key === '' || strlen($key) > 160) {
-        throw new \DomainException('MALFORMED_INPUT');
-    }
 
+    // Stage 1c: Policy & paired route selection (O2 === fast-path on $boundNetwork;
+    // non-string -> MALFORMED_INPUT, any unsupported string including '' -> UNSUPPORTED_INTENT).
     try {
-        $selection = $selector->select($network, $policy);
+        $selection = $selector->select($boundNetwork, $policy);
     } catch (ProvisioningException $e) {
         throw new \DomainException($e->reason);
+    }
+
+    // Stage 1d: Serialized extended public key raw envelope (exact non-empty string <= 160 B).
+    if (!is_string($key) || $key === '' || strlen($key) > 160) {
+        throw new \DomainException('MALFORMED_INPUT');
     }
 
     $routerRow = $entry['router'][$selection->routeKey] ?? throw new \DomainException('UNSUPPORTED_INTENT');
@@ -2119,6 +2219,7 @@ function executeVerifiedPublicRoute(
     $nodes = $routerRow['plan']['nodes'];
     $state = [
         'depth' => 3,
+        'admittedNode' => '',
         'pubKeyBytes' => '',
         'shaDigest' => '',
         'keyHash' => '',
@@ -2146,29 +2247,65 @@ function executeVerifiedPublicRoute(
             if ($log !== null) {
                 $log->doubleCalls[] = ['capability' => $cap, 'label' => $double->label, 'at' => $node->at];
             }
-            $out = ($double->handler)([
-                'network' => $routeNetwork->identifier,
-                'policy' => $policy,
-                'key' => $key,
-                'path' => $ownedPath,
-                'projectedParam' => $projectedParam,
-                'state' => $state,
-            ]);
+            try {
+                $out = ($double->handler)([
+                    'network' => $routeNetwork->identifier,
+                    'policy' => $policy,
+                    'key' => $key,
+                    'path' => $ownedPath,
+                    'projectedParam' => $projectedParam,
+                    'at' => $node->at,
+                    'state' => $state,
+                ]);
+            } catch (\DomainException $e) {
+                throw $e;
+            } catch (\Throwable) {
+                throw new \DomainException('PROVIDER_FAILURE');
+            }
+            if ($cap === 'extended-public-key-admission') {
+                if (is_int($out)) {
+                    if ($out < 0 || $out > 255) {
+                        throw new \DomainException('PROVIDER_FAILURE');
+                    }
+                    $state['depth'] = $out;
+                } elseif (is_string($out) && $out !== '') {
+                    $state['admittedNode'] = $out;
+                } else {
+                    throw new \DomainException('PROVIDER_FAILURE');
+                }
+                continue;
+            }
             if (!is_string($out) || $out === '') {
                 throw new \DomainException('PROVIDER_FAILURE');
             }
-            if ($cap === 'base58check-encode' || $cap === 'segwit-v0-keyhash-encode') {
-                $state['address'] = $out;
-            } elseif ($cap === 'p2pkh-payload' || $cap === 'p2sh-payload') {
-                $state['payload'] = $out;
-            } elseif ($cap === 'ripemd160') {
-                if ($state['script'] !== null) {
-                    $state['scriptHash'] = $out;
-                } else {
-                    $state['keyHash'] = $out;
-                }
-            } elseif ($cap === 'sha256') {
-                $state['shaDigest'] = $out;
+            switch ($cap) {
+                case 'ckd-public-path':
+                    $state['pubKeyBytes'] = $out;
+                    break;
+                case 'sha256':
+                    $state['shaDigest'] = $out;
+                    break;
+                case 'ripemd160':
+                    if ($state['script'] !== null || (($node->at[0] ?? null) === 'encode')) {
+                        $state['scriptHash'] = $out;
+                    } else {
+                        $state['keyHash'] = $out;
+                    }
+                    break;
+                case 'witness-v0-keyhash-script':
+                    $state['script'] = $out;
+                    break;
+                case 'p2pkh-payload':
+                case 'p2sh-payload':
+                    $state['payload'] = $out;
+                    break;
+                case 'base58check-encode':
+                case 'segwit-v0-keyhash-encode':
+                case 'public-address-result':
+                    $state['address'] = $out;
+                    break;
+                default:
+                    throw new \DomainException('INTERNAL_FAILURE');
             }
             continue;
         }
@@ -2319,20 +2456,23 @@ final readonly class ShippedAssembly
         return $selector->select($network, $policy);
     }
 
-    public function selectionForRoute(string $routeKey): NetworkPairedSelection
+    public function selectionForRoute(mixed $routeKey): NetworkPairedSelection
     {
         /** @var PairedCatalogueSelector $selector */
         $selector = $this->verifiedData['selector'];
         return $selector->selectByRouteKey($routeKey);
     }
 
-    public function provenanceForRoute(string $routeKey): PlanProvenance|DigestOnlyProvenance
+    public function provenanceForRoute(mixed $routeKey): PlanProvenance|DigestOnlyProvenance
     {
+        if (!is_string($routeKey) || $routeKey === '') {
+            throw new ProvisioningException('MALFORMED_INPUT', 'invalid-route-key', 'Route key must be a non-empty string');
+        }
         return $this->verifiedData['provenance'][$routeKey]
             ?? throw new OwnershipRejected('missing-route', "Unknown route '$routeKey'");
     }
 
-    public function admittedPlanRecord(string $routeKey): AdmittedPlanRecord
+    public function admittedPlanRecord(mixed $routeKey): AdmittedPlanRecord
     {
         return buildAdmittedPlanRecord($this->verifiedData, $routeKey);
     }
@@ -2638,9 +2778,9 @@ final readonly class QualificationCatalogue
         NetworkDefinitions $definitions,
         mixed $bindingRows,
         ?array $allowedPolicies = null,
-        string $expectedBodyContract = 'public-address',
-        bool $requireNetworkPolicyVersion = true,
-        bool $c4PublicAddressMode = true,
+        mixed $expectedBodyContract = 'public-address',
+        mixed $requireNetworkPolicyVersion = true,
+        mixed $c4PublicAddressMode = true,
         ?array $requiredContracts = null,
     ): self {
         $validLabel = '' . identifier($profileLabel);
@@ -2675,6 +2815,12 @@ final readonly class QualificationCatalogue
         }
 
         $validContract = '' . identifier($expectedBodyContract);
+        if (!is_bool($requireNetworkPolicyVersion)) {
+            throw new ProvisioningException('MALFORMED_INPUT', 'invalid-boolean-flag', 'requireNetworkPolicyVersion must be a boolean');
+        }
+        if (!is_bool($c4PublicAddressMode)) {
+            throw new ProvisioningException('MALFORMED_INPUT', 'invalid-boolean-flag', 'c4PublicAddressMode must be a boolean');
+        }
         $policies = $allowedPolicies ?? ShippedCatalogues::M07_POLICIES;
         $contracts = $requiredContracts ?? REQUIRED_M07_CONTRACTS;
 
@@ -2752,6 +2898,7 @@ final readonly class QualificationAssembly
         }
 
         // Exact same C2 + C3/C4 + 5B admission pipeline used by ShippedAssembly!
+        // Defer AuditSourceCapture recording until delegated-capability coverage also passes (CP-3.1 + F5).
         $verified = buildVerifiedAssemblyData(
             $catalogue->source,
             $catalogue->definitions,
@@ -2762,8 +2909,34 @@ final readonly class QualificationAssembly
             $catalogue->c4PublicAddressMode,
             '3A',
             null,
-            $capture,
+            null,
         );
+
+        // F5: Setup-time delegated-capability coverage check across all reached route nodes.
+        $boundContracts = array_fill_keys($wiring->contractNames(), true);
+        foreach ($verified['routes'] as $routeEntry) {
+            /** @var ProbeCapabilityNode $node */
+            foreach ($routeEntry['plan']['nodes'] as $node) {
+                $cap = $node->capability;
+                if (isset($doublesByCap[$cap]) || !isset(DELEGATED_CAPABILITY_CONTRACTS[$cap])) {
+                    continue;
+                }
+                foreach (DELEGATED_CAPABILITY_CONTRACTS[$cap] as $reqContract) {
+                    if (!isset($boundContracts[$reqContract])) {
+                        throw new ProvisioningException(
+                            'INVALID_DEFINITION',
+                            'missing-contract',
+                            "Delegated capability '$cap' requires bound provider contract '$reqContract' or a Tier-2 CapabilityDouble"
+                        );
+                    }
+                }
+            }
+        }
+
+        if ($capture !== null) {
+            $capture->recordAssembly($verified['catalogueDigest'], $catalogue->source, $catalogue->bindingRows);
+        }
+
         return new self($catalogue->profileLabel, 'qualification-audit', $verified, $wiring, $doublesByCap);
     }
 
@@ -2774,20 +2947,23 @@ final readonly class QualificationAssembly
         return $selector->select($network, $policy);
     }
 
-    public function selectionForRoute(string $routeKey): NetworkPairedSelection
+    public function selectionForRoute(mixed $routeKey): NetworkPairedSelection
     {
         /** @var PairedCatalogueSelector $selector */
         $selector = $this->verifiedData['selector'];
         return $selector->selectByRouteKey($routeKey);
     }
 
-    public function provenanceForRoute(string $routeKey): PlanProvenance|DigestOnlyProvenance
+    public function provenanceForRoute(mixed $routeKey): PlanProvenance|DigestOnlyProvenance
     {
+        if (!is_string($routeKey) || $routeKey === '') {
+            throw new ProvisioningException('MALFORMED_INPUT', 'invalid-route-key', 'Route key must be a non-empty string');
+        }
         return $this->verifiedData['provenance'][$routeKey]
             ?? throw new OwnershipRejected('missing-route', "Unknown route '$routeKey'");
     }
 
-    public function admittedPlanRecord(string $routeKey): AdmittedPlanRecord
+    public function admittedPlanRecord(mixed $routeKey): AdmittedPlanRecord
     {
         return buildAdmittedPlanRecord($this->verifiedData, $routeKey);
     }
@@ -2860,13 +3036,22 @@ final readonly class QualificationAssembly
                 if ($log !== null) {
                     $log->doubleCalls[] = ['capability' => $cap, 'label' => $double->label, 'at' => $node->at];
                 }
-                $out = ($double->handler)([
-                    'network' => $sel->network->identifier,
-                    'policy' => $sel->policy,
-                    'address' => $address,
-                    'at' => $node->at,
-                ]);
-                $produced[$pathKey]['result'] = (string) $out;
+                try {
+                    $out = ($double->handler)([
+                        'network' => $sel->network->identifier,
+                        'policy' => $sel->policy,
+                        'address' => $address,
+                        'at' => $node->at,
+                    ]);
+                } catch (\DomainException $e) {
+                    throw $e;
+                } catch (\Throwable) {
+                    throw new \DomainException('PROVIDER_FAILURE');
+                }
+                if (!is_string($out) || $out === '') {
+                    throw new \DomainException('PROVIDER_FAILURE');
+                }
+                $produced[$pathKey]['result'] = $out;
             } else {
                 $produced[$pathKey]['result'] = $cap . '(' . $address . ')';
             }

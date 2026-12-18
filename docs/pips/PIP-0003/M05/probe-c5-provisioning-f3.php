@@ -411,11 +411,13 @@ $weak = eval(<<<'PHP'
     return [
         'proveWeakInt' => static fn (mixed $v): int => $weakIntCallee($v),
         'proveWeakStr' => static fn (mixed $v): string => $weakStrCallee($v),
-        // Surface 1: PairedCatalogueSelector::fromBindingRows() + select()
+        // Surface 1: PairedCatalogueSelector::fromBindingRows() + select() + selectByRouteKey() (F4)
         'selectorFromRows' => static fn (NetworkDefinitions $d, mixed $rows): PairedCatalogueSelector =>
             PairedCatalogueSelector::fromBindingRows($d, $rows, ShippedCatalogues::M07_POLICIES),
         'selectorSelect' => static fn (PairedCatalogueSelector $s, mixed $n, mixed $p): NetworkPairedSelection =>
             $s->select($n, $p),
+        'selectorByRouteKey' => static fn (PairedCatalogueSelector $s, mixed $key): NetworkPairedSelection =>
+            $s->selectByRouteKey($key),
         // Surface 2: ImmutableNetworkDefinition::fromEntries() (C3 carry-forward)
         'netDefFromEntries' => static fn (mixed $e): Network => Network::fromEntries($e),
         // Surface 3: NetworkDefinitions::get() + resolveEquivalent() + QualificationNetworkDefinitions::fromEntries()
@@ -425,11 +427,27 @@ $weak = eval(<<<'PHP'
         // Surface 4: ProviderWiring::fromEntries() + providerFor() (CP-5.1)
         'wiringFromEntries' => static fn (mixed $e): ProviderWiring => ProviderWiring::fromEntries($e),
         'wiringProviderFor' => static fn (ProviderWiring $w, mixed $c): object => $w->providerFor($c),
-        // Surface 5: QualificationCatalogue::fromInMemory()
+        // Surface 5: QualificationCatalogue::fromInMemory() (including secondary params per F4)
         'qualCatFromInMemory' => static fn (mixed $label, mixed $src, NetworkDefinitions $d, mixed $rows): QualificationCatalogue =>
             QualificationCatalogue::fromInMemory($label, $src, $d, $rows),
-        // Surface 6: PlanProvenance::compositionAt() (CP-3.4)
+        'qualCatFull' => static fn (
+            mixed $label,
+            mixed $src,
+            NetworkDefinitions $d,
+            mixed $rows,
+            ?array $pol,
+            mixed $contract,
+            mixed $reqVer,
+            mixed $c4Mode,
+        ): QualificationCatalogue => QualificationCatalogue::fromInMemory($label, $src, $d, $rows, $pol, $contract, $reqVer, $c4Mode),
+        // Surface 6: PlanProvenance::compositionAt() (CP-3.4) + Assembly route-key lookups (F4)
         'provCompositionAt' => static fn (PlanProvenance $p, mixed $path): ?string => $p->compositionAt($path),
+        'shippedSelectionForRoute' => static fn (ShippedAssembly $a, mixed $key): NetworkPairedSelection => $a->selectionForRoute($key),
+        'shippedProvenanceForRoute' => static fn (ShippedAssembly $a, mixed $key): PlanProvenance|DigestOnlyProvenance => $a->provenanceForRoute($key),
+        'shippedAdmittedPlanRecord' => static fn (ShippedAssembly $a, mixed $key): AdmittedPlanRecord => $a->admittedPlanRecord($key),
+        'qualSelectionForRoute' => static fn (QualificationAssembly $a, mixed $key): NetworkPairedSelection => $a->selectionForRoute($key),
+        'qualProvenanceForRoute' => static fn (QualificationAssembly $a, mixed $key): PlanProvenance|DigestOnlyProvenance => $a->provenanceForRoute($key),
+        'qualAdmittedPlanRecord' => static fn (QualificationAssembly $a, mixed $key): AdmittedPlanRecord => $a->admittedPlanRecord($key),
     ];
     PHP);
 
@@ -496,6 +514,16 @@ foreach ([
 foreach (['stringable' => $strP2pkh, 'bool' => true, 'int' => 42, 'float' => 7.0, 'null' => null] as $label => $rawPol) {
     $rejectsProv('area5_f3_weak_callers', "5.1-select-policy-$label", 'MALFORMED_INPUT',
         static fn () => $weak['selectorSelect']($selector, $mainnet, $rawPol), 'invalid-policy-type');
+}
+// F6 taxonomy alignment: empty string policy is a well-typed unsupported string -> UNSUPPORTED_INTENT.
+$rejectsProv('area5_f3_weak_callers', '5.1-f6-select-empty-policy-unsupported-intent', 'UNSUPPORTED_INTENT',
+    static fn () => $weak['selectorSelect']($selector, $mainnet, ''), 'unsupported-intent');
+
+// F4: selectByRouteKey() weak-caller F3 replay!
+$strRouteKey = $makeStringable('mainnet/p2pkh');
+foreach (['stringable' => $strRouteKey, 'bool' => true, 'int' => 0, 'float' => 1.0, 'null' => null, 'empty' => ''] as $label => $badKey) {
+    $rejectsProv('area5_f3_weak_callers', "5.1-f4-selectByRouteKey-$label", 'MALFORMED_INPUT',
+        static fn () => $weak['selectorByRouteKey']($selector, $badKey), 'invalid-route-key');
 }
 
 // Surface 2: ImmutableNetworkDefinition::fromEntries() — explicit C3 carry-forward F3 replay!
@@ -598,8 +626,21 @@ $qcBadLeaf[0]['id'] = $makeStringable('hash160');
 $rejectsAny('area5_f3_weak_callers', '5.5-qualCat-source-stringable-leaf', 'non-data-leaf',
     static fn () => $weak['qualCatFromInMemory']('ok-label', $qcBadLeaf, $shippedDefs, $v1BindingRows));
 
-// Surface 6: PlanProvenance::compositionAt() weak-caller F3 + CP-3.4 replay!
+// F4: QualificationCatalogue::fromInMemory() secondary parameters weak-caller F3 replay!
+$rejectsAny('area5_f3_weak_callers', '5.5-f4-qualCat-stringable-expectedBodyContract', 'non-text-field',
+    static fn () => $weak['qualCatFull']('ok-label', $v1Source, $shippedDefs, $v1BindingRows, null, $strPublicAddr, true, true));
+$rejectsAny('area5_f3_weak_callers', '5.5-f4-qualCat-int-expectedBodyContract', 'non-text-field',
+    static fn () => $weak['qualCatFull']('ok-label', $v1Source, $shippedDefs, $v1BindingRows, null, 123, true, true));
+foreach (['str-1' => '1', 'int-1' => 1, 'stringable-1' => $makeStringable('1'), 'null' => null] as $label => $badBool) {
+    $rejectsProv('area5_f3_weak_callers', "5.5-f4-qualCat-requireNetworkPolicyVersion-$label", 'MALFORMED_INPUT',
+        static fn () => $weak['qualCatFull']('ok-label', $v1Source, $shippedDefs, $v1BindingRows, null, 'public-address', $badBool, true), 'invalid-boolean-flag');
+    $rejectsProv('area5_f3_weak_callers', "5.5-f4-qualCat-c4PublicAddressMode-$label", 'MALFORMED_INPUT',
+        static fn () => $weak['qualCatFull']('ok-label', $v1Source, $shippedDefs, $v1BindingRows, null, 'public-address', true, $badBool), 'invalid-boolean-flag');
+}
+
+// Surface 6: PlanProvenance::compositionAt() weak-caller F3 + CP-3.4 replay + Assembly route-key F4 replay!
 $shippedM07 = ShippedAssembly::buildShipped($wiringM07);
+$qualSignetAsm = QualificationAssembly::build(QualificationCatalogue::withSignetProfile(), $wiringM07);
 /** @var PlanProvenance $provM07 */
 $provM07 = $shippedM07->provenanceForRoute('mainnet/p2sh-p2wpkh');
 $check('area5_f3_weak_callers', '5.6-weak-caller-valid-compositionAt-succeeds',
@@ -619,6 +660,20 @@ foreach ([
 ] as $label => $badPath) {
     $rejectsAny('area5_f3_weak_callers', "5.6-cp34-prov-compositionAt-$label", 'invalid-occurrence-path',
         static fn () => $weak['provCompositionAt']($provM07, $badPath));
+}
+foreach (['stringable' => $strRouteKey, 'bool' => true, 'int' => 0, 'null' => null, 'empty' => ''] as $label => $badKey) {
+    $rejectsProv('area5_f3_weak_callers', "5.6-f4-shipped-selectionForRoute-$label", 'MALFORMED_INPUT',
+        static fn () => $weak['shippedSelectionForRoute']($shippedM07, $badKey), 'invalid-route-key');
+    $rejectsProv('area5_f3_weak_callers', "5.6-f4-shipped-provenanceForRoute-$label", 'MALFORMED_INPUT',
+        static fn () => $weak['shippedProvenanceForRoute']($shippedM07, $badKey), 'invalid-route-key');
+    $rejectsProv('area5_f3_weak_callers', "5.6-f4-shipped-admittedPlanRecord-$label", 'MALFORMED_INPUT',
+        static fn () => $weak['shippedAdmittedPlanRecord']($shippedM07, $badKey), 'invalid-route-key');
+    $rejectsProv('area5_f3_weak_callers', "5.6-f4-qual-selectionForRoute-$label", 'MALFORMED_INPUT',
+        static fn () => $weak['qualSelectionForRoute']($qualSignetAsm, $badKey), 'invalid-route-key');
+    $rejectsProv('area5_f3_weak_callers', "5.6-f4-qual-provenanceForRoute-$label", 'MALFORMED_INPUT',
+        static fn () => $weak['qualProvenanceForRoute']($qualSignetAsm, $badKey), 'invalid-route-key');
+    $rejectsProv('area5_f3_weak_callers', "5.6-f4-qual-admittedPlanRecord-$label", 'MALFORMED_INPUT',
+        static fn () => $weak['qualAdmittedPlanRecord']($qualSignetAsm, $badKey), 'invalid-route-key');
 }
 
 // =========================================================================

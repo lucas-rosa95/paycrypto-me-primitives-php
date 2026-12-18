@@ -380,6 +380,78 @@ $rejects('area1', '1a-qualification-bad-wiring-with-valid-double-aborts-before-i
     static fn () => QualificationAssembly::build(QualificationCatalogue::withSignetProfile($badSignetRoleSwap), $wiringM07, [$neverInvokedDouble]));
 $check('area1', '1a-qualification-double-zero-invocations-on-setup-rejection', $uninvokedCount === 0);
 
+// F3 regression: Tier-2 doubles on witness-v0-keyhash-script, ckd-public-path, and non-domain exception containment!
+$scriptDouble = new CapabilityDouble(
+    'witness-v0-keyhash-script',
+    'auditor-witness-script-double',
+    static fn (array $ctx): string => "\x00\x14" . str_repeat("\x5a", 20)
+);
+$scriptDoubleAsm = QualificationAssembly::build($signetCat, $wiringM07, [$scriptDouble]);
+$scriptDoubleAddr = $scriptDoubleAsm->derivePublic($mainnet, 'p2sh-p2wpkh', 'fixture-key', [0, 7])['address'];
+$check('area1', '1a-f3-witness-script-double-produces-full-p2sh-address',
+    strlen($scriptDoubleAddr) === 46
+    && str_starts_with($scriptDoubleAddr, 'b58:05')
+    && $scriptDoubleAddr !== 'b58:05'
+    && $scriptDoubleAddr !== $v1Outputs['mainnet/p2sh-p2wpkh']['address']
+);
+
+$ckdDouble = new CapabilityDouble(
+    'ckd-public-path',
+    'auditor-ckd-double',
+    static fn (array $ctx): string => 'ckd-custom:' . $ctx['key'] . ':' . implode('/', $ctx['path'])
+);
+$ckdDoubleAsm = QualificationAssembly::build($signetCat, $wiringM07, [$ckdDouble]);
+$ckdAddr1 = $ckdDoubleAsm->derivePublic($mainnet, 'p2pkh', 'fixture-key', [0, 7])['address'];
+$ckdAddr2 = $ckdDoubleAsm->derivePublic($mainnet, 'p2pkh', 'fixture-key', [0, 8])['address'];
+$ckdAddr3 = $ckdDoubleAsm->derivePublic($mainnet, 'p2pkh', 'other-key', [0, 7])['address'];
+$check('area1', '1a-f3-ckd-double-differentiates-distinct-keys-and-paths',
+    $ckdAddr1 !== $ckdAddr2
+    && $ckdAddr1 !== $ckdAddr3
+    && $ckdAddr2 !== $ckdAddr3
+    && $ckdAddr1 !== $v1Outputs['mainnet/p2pkh']['address']
+);
+
+$throwingDouble = new CapabilityDouble(
+    'base58check-encode',
+    'throwing-runtime-double',
+    static function (): string {
+        throw new \RuntimeException('vendor-double-boom');
+    }
+);
+$throwingDoubleAsm = QualificationAssembly::build($signetCat, $wiringM07, [$throwingDouble]);
+$domainFails('area1', '1a-f3-tier2-runtime-exception-normalized-to-provider-failure', 'PROVIDER_FAILURE',
+    static fn () => $throwingDoubleAsm->derivePublic($mainnet, 'p2pkh', 'fixture-key', [0, 7]));
+
+// F5 regression: setup-time delegated-capability coverage check in QualificationAssembly::build()!
+$p2wpkhOnlyRows = [[
+    'network' => 'mainnet',
+    'policy' => 'p2wpkh',
+    'set' => 'p2wpkh_m06_uncovered',
+    'root' => 'public-address',
+    'targets' => [['at' => ['encode'], 'composition' => 'native-witness-address']],
+]];
+$p2wpkhM06Cat = QualificationCatalogue::fromInMemory(
+    'p2wpkh-with-m06-wiring',
+    $v1Source,
+    $shippedDefs,
+    $p2wpkhOnlyRows,
+    ShippedCatalogues::M07_POLICIES,
+    'public-address',
+    true,
+    true,
+    REQUIRED_M06_P2PKH_CONTRACTS,
+);
+$uncoveredCapture = new AuditSourceCapture();
+$rejects('area1', '1a-f5-p2wpkh-with-m06-5-contract-wiring-rejected-at-setup', 'INVALID_DEFINITION',
+    static fn () => QualificationAssembly::build($p2wpkhM06Cat, $wiringM06, [], $uncoveredCapture), 'missing-contract');
+$check('area1', '1a-f5-uncovered-setup-rejection-does-not-pollute-capture',
+    !$uncoveredCapture->hasDigest($assemblyV1->catalogueDigest)
+);
+$coveredByDoubleAsm = QualificationAssembly::build($p2wpkhM06Cat, $wiringM06, [$bech32Double]);
+$check('area1', '1a-f5-tier2-double-covers-missing-delegated-contract-at-setup',
+    str_starts_with($coveredByDoubleAsm->derivePublic($mainnet, 'p2wpkh', 'fixture-key', [0, 7])['address'], 'DOUBLE-BECH32[mainnet:bc:')
+);
+
 // 1.4b C1 independent-flow fitness control: synthetic non-Bitcoin independent root/policy passes through
 // the EXACT SAME internal C2 + C3 + 3A engine in QualificationCatalogue while ShippedAssembly rejects it!
 $c1SyntheticCat = QualificationCatalogue::withSyntheticIndependentFlowProfile();
@@ -408,6 +480,19 @@ $domainFails('area1', '1a-shipped-rejects-c1-synthetic-network', 'UNSUPPORTED_IN
     static fn () => $assemblyV1->derivePublic($syntheticNet, 'synthetic-two-results', 'fixture-key', [0, 7]));
 $domainFails('area1', '1a-shipped-rejects-c1-synthetic-policy-on-mainnet', 'UNSUPPORTED_INTENT',
     static fn () => $assemblyV1->derivePublic($mainnet, 'synthetic-two-results', 'fixture-key', [0, 7]));
+
+// F6 regression: executeSyntheticRoute() double empty-return and non-domain throw normalize to PROVIDER_FAILURE.
+$synthEmptyDouble = new CapabilityDouble('make-result', 'synth-empty', static fn (): string => '');
+$synthEmptyAsm = QualificationAssembly::build($c1SyntheticCat, $wiringM06, [$synthEmptyDouble]);
+$domainFails('area1', '1a-f6-synthetic-empty-double-return-normalized-to-provider-failure', 'PROVIDER_FAILURE',
+    static fn () => $synthEmptyAsm->executeSyntheticRoute($syntheticNet, 'synthetic-two-results', 'addr'));
+
+$synthThrowDouble = new CapabilityDouble('make-result', 'synth-throw', static function (): string {
+    throw new \RuntimeException('synthetic-double-crash');
+});
+$synthThrowAsm = QualificationAssembly::build($c1SyntheticCat, $wiringM06, [$synthThrowDouble]);
+$domainFails('area1', '1a-f6-synthetic-throw-double-normalized-to-provider-failure', 'PROVIDER_FAILURE',
+    static fn () => $synthThrowAsm->executeSyntheticRoute($syntheticNet, 'synthetic-two-results', 'addr'));
 
 // 1.5 Distinguishing control (d): Mutating caller-held arrays, PHP reference aliases, and inspection views has zero effect.
 $aliasedStepId = 'sha';
@@ -581,6 +666,19 @@ $dupNestedTargetRow['targets'] = [
 $rejects('area2', '2a-cp22-rejects-duplicate-nested-occurrence-target-path', 'duplicate-occurrence-binding',
     static fn () => PairedCatalogueSelector::fromBindingRows($shippedDefs, [$dupNestedTargetRow], ShippedCatalogues::M07_POLICIES));
 
+// F6 regression: false allowlist entry rejected; invalid policy identifier in synthetic mode rejected.
+$rejects('area2', '2a-f6-rejects-false-policy-allowlist-entry', 'UNSUPPORTED_INTENT',
+    static fn () => PairedCatalogueSelector::fromBindingRows($shippedDefs, [$v1BindingRows[0]], ['p2pkh' => false]), 'unsupported-policy');
+$badSynthPolicyRow = [
+    'network' => 'mainnet',
+    'policy' => 'p2pkh/evil',
+    'set' => 'synth_bad_pol',
+    'root' => 'public-address',
+    'targets' => [['at' => ['encode'], 'composition' => 'p2pkh-address']],
+];
+$rejects('area2', '2a-f6-rejects-invalid-policy-identifier-in-synthetic-mode', 'invalid-identifier',
+    static fn () => PairedCatalogueSelector::fromBindingRows($shippedDefs, [$badSynthPolicyRow], null, false));
+
 // 2.3 Reordered-but-equivalent ImmutableNetworkDefinition MUST SUCCEED under value-based equivalence!
 $reorderedMainnetEntries = array_reverse(ShippedCatalogues::mainnetEntries());
 foreach ($reorderedMainnetEntries as &$pair) {
@@ -654,10 +752,25 @@ foreach (['empty-string' => '', 'bool-true' => true, 'int-42' => 42, 'null' => n
     $rejects('area2', "2a-select-rejects-$label-non-definition", 'MALFORMED_INPUT',
         static fn () => $weakSelect($selector2A, $badNet, 'p2pkh'), 'non-network-definition');
 }
-foreach (['empty-policy' => '', 'bool-policy' => true, 'int-policy' => 7, 'stringable-policy' => $stringablePolicy] as $label => $badPol) {
+foreach (['bool-policy' => true, 'int-policy' => 7, 'stringable-policy' => $stringablePolicy] as $label => $badPol) {
     $rejects('area2', "2a-select-rejects-$label", 'MALFORMED_INPUT',
         static fn () => $weakSelect($selector2A, $mainnet, $badPol), 'invalid-policy-type');
 }
+// F6 taxonomy alignment: empty string policy is a well-typed unsupported string -> UNSUPPORTED_INTENT.
+$rejects('area2', '2a-f6-select-empty-policy-throws-unsupported-intent', 'UNSUPPORTED_INTENT',
+    static fn () => $weakSelect($selector2A, $mainnet, ''), 'unsupported-intent');
+
+// F2 regression: Stage-1 raw validation precedence in executeVerifiedPublicRoute() (M02 O06).
+$domainFails('area2', '2a-f2-precedence-tampered-network-beats-empty-path', 'INVALID_DEFINITION',
+    static fn () => $assemblyV1->derivePublic($tamperedDefs['p2pkhVersion'], 'p2pkh', 'fixture-key', []));
+$domainFails('area2', '2a-f2-precedence-unknown-network-beats-empty-path', 'UNSUPPORTED_INTENT',
+    static fn () => $assemblyV1->derivePublic($signet, 'p2pkh', 'fixture-key', []));
+$domainFails('area2', '2a-f2-precedence-unsupported-policy-beats-empty-key', 'UNSUPPORTED_INTENT',
+    static fn () => $assemblyV1->derivePublic($mainnet, 'p2tr', '', [0]));
+$domainFails('area2', '2a-f2-precedence-empty-policy-beats-empty-key', 'UNSUPPORTED_INTENT',
+    static fn () => $assemblyV1->derivePublic($mainnet, '', '', [0]));
+$domainFails('area2', '2a-f2-precedence-non-string-policy-beats-empty-key', 'MALFORMED_INPUT',
+    static fn () => $assemblyV1->derivePublic($mainnet, 123, '', [0]));
 
 // 2.5 Candidate 2B (SplitSymbolicSelector) distinguishing counterexamples.
 $selector2B = new SplitSymbolicSelector($v1BindingRows);
@@ -862,6 +975,67 @@ $tamperedTargetsRecord = new AdmittedPlanRecord(
 );
 $rejects('area3', '3a-cp32-rejects-tampered-targets-claiming-shipped-route', 'provenance-mismatch',
     static fn () => SourceRecovery::verifyShippedRecord($tamperedTargetsRecord, 'mainnet/p2pkh'));
+
+// F1 regression: forged c4Mode=false record claiming shipped revision MUST fail verifyShippedRecord()!
+$forgedNonC4Shipped = new AdmittedPlanRecord(
+    $mainnetP2pkhRecord->plan,
+    $mainnetP2pkhRecord->provenance,
+    'mainnet',
+    'p2pkh',
+    false,
+);
+$rejects('area3', '3a-f1-rejects-forged-non-c4-record-claiming-shipped-revision', 'provenance-mismatch',
+    static fn () => SourceRecovery::verifyShippedRecord($forgedNonC4Shipped, 'mainnet/p2pkh'));
+
+// F1 regression: standalone public-address admitted with expectedPolicy='p2pkh' round-trips through capture & verify!
+$standaloneP2pkhCapture = new AuditSourceCapture();
+$standaloneP2pkhTargets = [['at' => ['encode'], 'composition' => 'p2pkh-address']];
+$standaloneP2pkhRec = SourceRecovery::admitStandalone(
+    $selectedFlows,
+    'public-address',
+    $standaloneP2pkhTargets,
+    'mainnet',
+    'standalone_p2pkh_set',
+    'p2pkh',
+    $standaloneP2pkhCapture,
+);
+$standaloneP2pkhCapReport = SourceRecovery::recoverFromCapture($standaloneP2pkhRec, $standaloneP2pkhCapture);
+$standaloneP2pkhDirectReport = SourceRecovery::verifyRecoveredSource($standaloneP2pkhRec, $selectedFlows, $standaloneP2pkhTargets);
+$check('area3', '3a-f1-standalone-public-address-with-policy-roundtrips-capture-and-verify',
+    $standaloneP2pkhRec->c4Mode === false
+    && $standaloneP2pkhRec->policy === 'p2pkh'
+    && $standaloneP2pkhCapReport->catalogueDigest === $standaloneP2pkhRec->provenance->catalogueDigest
+    && $standaloneP2pkhDirectReport->catalogueDigest === $standaloneP2pkhRec->provenance->catalogueDigest
+    && $standaloneP2pkhCapReport->replayedNodeCount === 8
+);
+
+// F1 follow-up regression: QualificationAssembly with c4PublicAddressMode: false + expectedBodyContract: 'public-address'
+// (C3 3-flow M06 subset from selected.php + m06BindingRows + wiringM06) builds cleanly and verifies via SourceRecovery!
+$c3M06Source = [$selectedFlows[0], $selectedFlows[1], $selectedFlows[2]];
+$c3M06Capture = new AuditSourceCapture();
+$c3M06Cat = QualificationCatalogue::fromInMemory(
+    'c3-non-c4-public-address-m06',
+    $c3M06Source,
+    $shippedDefs,
+    $m06BindingRows,
+    ShippedCatalogues::M06_P2PKH_POLICIES,
+    'public-address',
+    true,
+    false,
+    REQUIRED_M06_P2PKH_CONTRACTS,
+);
+$c3M06Asm = QualificationAssembly::build($c3M06Cat, $wiringM06, [], $c3M06Capture);
+$c3M06Rec = $c3M06Asm->admittedPlanRecord('mainnet/p2pkh');
+$c3M06DirectReport = SourceRecovery::verifyRecoveredSource($c3M06Rec, $c3M06Source, $m06BindingRows[0]['targets']);
+$c3M06CapReport = SourceRecovery::recoverFromCapture($c3M06Rec, $c3M06Capture);
+$check('area3', '3a-f1-non-c4-qualification-public-address-assembly-builds-and-verifies',
+    $c3M06Rec->c4Mode === false
+    && $c3M06Rec->policy === 'p2pkh'
+    && $c3M06DirectReport->catalogueDigest === $c3M06Asm->catalogueDigest
+    && $c3M06CapReport->catalogueDigest === $c3M06Asm->catalogueDigest
+    && $c3M06DirectReport->replayedNodeCount === 8
+    && $c3M06CapReport->replayedNodeCount === 8
+);
 
 // 3.3c CP-3.4 Injective PlanProvenance::compositionAt(mixed $occurrencePath) rejections.
 $p2pkhProv = $assemblyV1->provenanceForRoute('mainnet/p2pkh');
@@ -1072,6 +1246,25 @@ $check('area3', '3a-cp31-dynamic-c4-assembly-capture-and-full-replay',
     && $dynC4Report->catalogueDigest === $dynC4Assembly->catalogueDigest
     && $dynC4Report->replayedNodeCount === 7
 );
+
+// F6 regression: recording two assemblies sharing the same catalogue source (M07 6-route & Signet 9-route)
+// into one AuditSourceCapture preserves BOTH binding-row sets without overwriting earlier entries!
+$sharedCapture = new AuditSourceCapture();
+$m07QualCat = QualificationCatalogue::fromInMemory('m07-shared-capture', $v1Source, $shippedDefs, $v1BindingRows);
+$m07QualAsm = QualificationAssembly::build($m07QualCat, $wiringM07, [], $sharedCapture);
+$signetSharedAsm = QualificationAssembly::build($signetCat, $wiringM07, [], $sharedCapture);
+$allRowSets = $sharedCapture->exportAllBindingRowSetsForDigest($assemblyV1->catalogueDigest);
+$rowCounts = array_map(static fn (array $rows): int => count($rows), array_values($allRowSets));
+sort($rowCounts);
+$check('area3', '3a-f6-capture-preserves-multiple-assemblies-with-same-catalogue-digest',
+    $m07QualAsm->catalogueDigest === $signetSharedAsm->catalogueDigest
+    && count($allRowSets) === 2
+    && $rowCounts === [6, 9]
+    && SourceRecovery::recoverFromCapture($m07QualAsm->admittedPlanRecord('mainnet/p2pkh'), $sharedCapture)->replayedNodeCount === 7
+    && SourceRecovery::recoverFromCapture($signetSharedAsm->admittedPlanRecord('signet/p2wpkh'), $sharedCapture)->replayedNodeCount === 6
+);
+$rejects('area3', '3a-f6-capture-ambiguous-binding-rows-requires-rowsDigest', 'ambiguous-captured-binding-rows',
+    static fn () => $sharedCapture->exportBindingRowsForDigest($assemblyV1->catalogueDigest));
 
 // 3.6 Candidate 3B (shared detached catalogue snapshot on assembly) functional check.
 $asm3B = buildVerifiedAssemblyData(
