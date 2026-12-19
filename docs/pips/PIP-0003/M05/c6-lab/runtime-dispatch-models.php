@@ -227,20 +227,23 @@ final readonly class C6PublicAddressResult
     /** @var non-empty-list<int> */
     public array $relativePath;
 
-    /** @param non-empty-list<int> $relativePath */
     public function __construct(
-        string $address,
-        string $network,
-        string $policy,
-        #[\SensitiveParameter] array $relativePath,
+        mixed $address,
+        mixed $network,
+        mixed $policy,
+        #[\SensitiveParameter] mixed $relativePath,
     ) {
-        if ($address === '' || $network === '' || $policy === '' || $relativePath === [] || !array_is_list($relativePath)) {
-            throw new C6PrimitivesException(C6FailureReason::INTERNAL_FAILURE);
+        if (!is_string($address) || $address === ''
+            || !is_string($network) || $network === ''
+            || !is_string($policy) || $policy === ''
+            || !is_array($relativePath) || $relativePath === [] || count($relativePath) > 255 || !array_is_list($relativePath)
+        ) {
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
         }
         $detachedPath = [];
         foreach ($relativePath as $coord) {
             if (!is_int($coord) || $coord < 0 || $coord > 2147483647) {
-                throw new C6PrimitivesException(C6FailureReason::INTERNAL_FAILURE);
+                throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
             }
             $detachedPath[] = $coord;
         }
@@ -273,16 +276,25 @@ final readonly class C6AdmittedPublicRequest
     /** @var non-empty-list<int> */
     public array $relativePath;
 
-    /** @param non-empty-list<int> $relativePath */
     public function __construct(
-        string $networkId,
-        string $policy,
-        #[\SensitiveParameter] string $extendedPublicKey,
-        #[\SensitiveParameter] array $relativePath,
+        mixed $networkId,
+        mixed $policy,
+        #[\SensitiveParameter] mixed $extendedPublicKey,
+        #[\SensitiveParameter] mixed $relativePath,
     ) {
+        if (!is_string($networkId) || $networkId === ''
+            || !is_string($policy) || $policy === ''
+            || !is_string($extendedPublicKey) || $extendedPublicKey === ''
+            || !is_array($relativePath) || $relativePath === [] || count($relativePath) > 255 || !array_is_list($relativePath)
+        ) {
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+        }
         $detachedPath = [];
         foreach ($relativePath as $coord) {
-            $detachedPath[] = (int) $coord;
+            if (!is_int($coord) || $coord < 0 || $coord > 2147483647) {
+                throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+            }
+            $detachedPath[] = $coord;
         }
         $this->networkId = '' . $networkId;
         $this->policy = '' . $policy;
@@ -373,7 +385,10 @@ final readonly class C6ExtendedPublicNode
 
 interface C6OutcomePublicPointOperationsProvider extends PublicPointOperationsProvider
 {
-    public function addScalarOutcome(string $compressed, string $tweak): C6PointAdditionOutcome;
+    public function addScalarOutcome(
+        #[\SensitiveParameter] string $compressed,
+        #[\SensitiveParameter] string $tweak,
+    ): C6PointAdditionOutcome;
 }
 
 final class LabC6PublicPointOperationsProvider implements C6OutcomePublicPointOperationsProvider
@@ -390,7 +405,7 @@ final class LabC6PublicPointOperationsProvider implements C6OutcomePublicPointOp
         public readonly string $faultMessage = 'vendor-ecc-failure',
     ) {}
 
-    public function admit(string $compressed): string
+    public function admit(#[\SensitiveParameter] string $compressed): string
     {
         if ($this->faultOnAdmit) {
             throw new \RuntimeException($this->faultMessage);
@@ -401,14 +416,18 @@ final class LabC6PublicPointOperationsProvider implements C6OutcomePublicPointOp
         return $compressed;
     }
 
-    public function addScalar(string $compressed, string $tweak): string
-    {
+    public function addScalar(
+        #[\SensitiveParameter] string $compressed,
+        #[\SensitiveParameter] string $tweak,
+    ): string {
         $outcome = $this->addScalarOutcome($compressed, $tweak);
         return $outcome->isInfinity() ? '' : $outcome->compressedPublicKey();
     }
 
-    public function addScalarOutcome(string $compressed, string $tweak): C6PointAdditionOutcome
-    {
+    public function addScalarOutcome(
+        #[\SensitiveParameter] string $compressed,
+        #[\SensitiveParameter] string $tweak,
+    ): C6PointAdditionOutcome {
         ++$this->addScalarCalls;
         if ($this->faultOnAddScalar) {
             throw new \RuntimeException($this->faultMessage);
@@ -441,7 +460,7 @@ final class LabC6Sha256Provider implements Sha256Provider
         public readonly string $faultMessage = 'vendor-sha256-failure',
     ) {}
 
-    public function hash(string $bytes): string
+    public function hash(#[\SensitiveParameter] string $bytes): string
     {
         ++$this->calls;
         if ($this->failOnCall > 0 && $this->calls === $this->failOnCall) {
@@ -470,7 +489,7 @@ final class LabC6Ripemd160Provider implements Ripemd160Provider
         public readonly string $faultMessage = 'vendor-ripemd160-failure',
     ) {}
 
-    public function hash(string $bytes): string
+    public function hash(#[\SensitiveParameter] string $bytes): string
     {
         ++$this->calls;
         if ($this->failOnCall > 0 && $this->calls === $this->failOnCall) {
@@ -499,8 +518,10 @@ final class LabC6HmacSha512Provider implements HmacSha512Provider
         public readonly string $faultMessage = 'vendor-hmac512-failure',
     ) {}
 
-    public function mac(string $key, string $data): string
-    {
+    public function mac(
+        #[\SensitiveParameter] string $key,
+        #[\SensitiveParameter] string $data,
+    ): string {
         ++$this->calls;
         if ($this->failOnCall > 0 && $this->calls === $this->failOnCall) {
             throw new \RuntimeException($this->faultMessage);
@@ -526,7 +547,7 @@ final readonly class LabC6Base58CheckProvider implements Base58CheckProvider
         public array $decodePayloadMap = [],
     ) {}
 
-    public function decode(string $text): string
+    public function decode(#[\SensitiveParameter] string $text): string
     {
         if ($this->faultOnDecode) {
             throw new \RuntimeException($this->faultMessage);
@@ -856,6 +877,16 @@ final readonly class CompiledBinding
         public ?string $sourcePort = null,
         public ?string $field = null,
     ) {}
+
+    public function __serialize(): array
+    {
+        throw new \BadMethodCallException('Serialization is disabled for immutable Primitives values.');
+    }
+
+    public function __unserialize(array $data): void
+    {
+        throw new \BadMethodCallException('Serialization is disabled for immutable Primitives values.');
+    }
 }
 
 /**
@@ -877,6 +908,16 @@ final readonly class CompiledStep
         public array $parameters,
         public array $at,
     ) {}
+
+    public function __serialize(): array
+    {
+        throw new \BadMethodCallException('Serialization is disabled for immutable Primitives values.');
+    }
+
+    public function __unserialize(array $data): void
+    {
+        throw new \BadMethodCallException('Serialization is disabled for immutable Primitives values.');
+    }
 }
 
 /**
@@ -1032,13 +1073,14 @@ final readonly class ClosureRoutePipeline
                 #[\SensitiveParameter] array &$frame,
                 #[\SensitiveParameter] array $rootInputs,
                 array $rootParams,
-                ProviderWiring $wiring,
-                array $capabilityDoubles,
+                #[\SensitiveParameter] ProviderWiring $wiring,
+                #[\SensitiveParameter] array $capabilityDoubles,
                 Network $boundNetwork,
                 string $policy,
                 #[\SensitiveParameter] ?array $expectedPath,
                 ?AuditExecutionLog $log,
                 C6DefectPolicy $defectPolicy,
+                ?NetworkDefinitions $admittedDefinitions = null,
             ) use ($op, $cap, $at, $occKey, $outPort, $inputResolvers, $paramResolvers): void {
                 $resolvedInputs = [];
                 foreach ($inputResolvers as $port => $resolver) {
@@ -1061,6 +1103,7 @@ final readonly class ClosureRoutePipeline
                     $expectedPath,
                     $log,
                     $defectPolicy,
+                    $admittedDefinitions,
                 );
                 $frame[$occKey][$outPort] = $value;
             };
@@ -1194,11 +1237,12 @@ final readonly class BoundRoutePlan
         array $nodes,
         array $outputs,
         PlanProvenance $provenance,
-        string $executionMode = '1A',
+        mixed $executionMode = '1A',
         bool $zeroNodeOptIn = false,
     ): self {
-        $compiledPlan = $executionMode === '1B' ? CompiledRoutePlan::compile($nodes, $outputs) : null;
-        $closurePipeline = $executionMode === '1C' ? ClosureRoutePipeline::compile($nodes, $outputs) : null;
+        $mode = validateExecutionMode($executionMode);
+        $compiledPlan = $mode === '1B' ? CompiledRoutePlan::compile($nodes, $outputs) : null;
+        $closurePipeline = $mode === '1C' ? ClosureRoutePipeline::compile($nodes, $outputs) : null;
         return new self(
             '' . $routeKey,
             $network,
@@ -1318,7 +1362,8 @@ function validatePathCoordinate(#[\SensitiveParameter] mixed $value): int
 function admitExtendedPublicKey(
     #[\SensitiveParameter] C6AdmittedPublicRequest $request,
     Network $network,
-    ProviderWiring $wiring,
+    #[\SensitiveParameter] ProviderWiring $wiring,
+    ?NetworkDefinitions $admittedDefinitions = null,
 ): C6ExtendedPublicNode {
     /** @var Base58CheckProvider $b58 */
     $b58 = $wiring->providerFor('base58check');
@@ -1331,11 +1376,16 @@ function admitExtendedPublicKey(
         throw new C6PrimitivesException(C6FailureReason::PROVIDER_FAILURE);
     }
 
-    // Raw 78-byte BIP-32 binary payload mode (when a custom Base58Check double supplies exact 78B bytes).
+    // Raw 78-byte BIP-32 binary payload mode (strictly ANY non-"decoded:" Base58Check output).
     // Enforces exact M02 O02/O06 precedence:
-    //   Stage 2 (common metadata) -> Stage 3 (public-version eligibility)
-    //   -> Stage 4a (recognized-version point validity) -> Stage 4b (explicit intent compatibility).
-    if (strlen($decoded) === 78) {
+    //   Exact 78B length -> Stage 2 (common metadata) -> Stage 3 (public-version eligibility across
+    //   all admitted assembly networks) -> Stage 4a (recognized-version point validity + identity)
+    //   -> Stage 4b (explicit intent compatibility).
+    if (!str_starts_with($decoded, 'decoded:')) {
+        if (strlen($decoded) !== 78) {
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+        }
+
         $versionBin = substr($decoded, 0, 4);
         $depth = ord($decoded[4]);
         $parentFp = substr($decoded, 5, 4);
@@ -1349,13 +1399,26 @@ function admitExtendedPublicKey(
             throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
         }
 
-        // Stage 3 — Public-version eligibility: unknown version fails BEFORE point validity.
-        $mappedPolicy = $network->policyForVersion(bin2hex($versionBin));
-        if ($mappedPolicy === null) {
+        // Stage 3 — Public-version eligibility across ALL admitted networks in the assembly
+        // (unknown version fails BEFORE point validity; cross-network admitted versions proceed to Stage 4a).
+        $versionHex = bin2hex($versionBin);
+        $mappedPolicy = $network->policyForVersion($versionHex);
+        $versionRecognized = $mappedPolicy !== null;
+        if (!$versionRecognized) {
+            $definitions = $admittedDefinitions ?? NetworkDefinitions::shipped();
+            foreach ($definitions->all() as $admittedNet) {
+                if ($admittedNet->policyForVersion($versionHex) !== null) {
+                    $versionRecognized = true;
+                    break;
+                }
+            }
+        }
+        if (!$versionRecognized) {
             throw new C6PrimitivesException(C6FailureReason::UNSUPPORTED_VERSION);
         }
 
-        // Stage 4a — Recognized-version point validity: bad compressed prefix / ECC admission fails BEFORE intent check.
+        // Stage 4a — Recognized-version point validity & exact identity contract:
+        // bad compressed prefix / ECC admission fails BEFORE intent compatibility check.
         if ($rawPubKey[0] !== "\x02" && $rawPubKey[0] !== "\x03") {
             throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
         }
@@ -1364,19 +1427,19 @@ function admitExtendedPublicKey(
         } catch (ProvisioningException) {
             throw new C6PrimitivesException(C6FailureReason::PROVIDER_FAILURE);
         }
-        if (strlen($admittedKey) !== 33 || ($admittedKey[0] !== "\x02" && $admittedKey[0] !== "\x03")) {
+        if ($admittedKey !== $rawPubKey) {
             throw new C6PrimitivesException(C6FailureReason::PROVIDER_FAILURE);
         }
 
         // Stage 4b — Explicit intent compatibility: AFTER point validity.
-        if ($mappedPolicy !== $request->policy) {
+        if ($mappedPolicy === null || $mappedPolicy !== $request->policy) {
             throw new C6PrimitivesException(C6FailureReason::INCOMPATIBLE_INTENT);
         }
 
         return new C6ExtendedPublicNode($versionBin, $depth, $parentFp, $childNum, $chainCode, $admittedKey);
     }
 
-    // Deterministic lab double mode (standard LabBase58CheckProvider returning "decoded:<text>").
+    // Deterministic lab double mode (strictly gated on "decoded:<text>" prefix).
     $keyText = $request->extendedPublicKey;
     if (str_starts_with($keyText, 'malformed-key:') || str_starts_with($keyText, 'bad-b58:')) {
         throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
@@ -1407,7 +1470,7 @@ function admitExtendedPublicKey(
     } catch (ProvisioningException) {
         throw new C6PrimitivesException(C6FailureReason::PROVIDER_FAILURE);
     }
-    if (strlen($admittedKey) !== 33 || ($admittedKey[0] !== "\x02" && $admittedKey[0] !== "\x03")) {
+    if ($admittedKey !== $candidatePubKey) {
         throw new C6PrimitivesException(C6FailureReason::PROVIDER_FAILURE);
     }
     $chainCode = str_repeat("\x11", 32);
@@ -1423,7 +1486,7 @@ function admitExtendedPublicKey(
 function deriveCkdPublicPath(
     #[\SensitiveParameter] C6ExtendedPublicNode $parent,
     #[\SensitiveParameter] array $relativePath,
-    ProviderWiring $wiring,
+    #[\SensitiveParameter] ProviderWiring $wiring,
 ): C6ExtendedPublicNode {
     $steps = count($relativePath);
     if ($steps === 0 || $steps > 255 - $parent->depth) {
@@ -1466,17 +1529,17 @@ function deriveCkdPublicPath(
         }
 
         // Invoke public-point-operations via C6PointAdditionOutcome contract boundary.
+        // Never map an empty-string return from a legacy PublicPointOperationsProvider to confirmed infinity;
+        // construct a fresh C6PrimitivesException on catch so inner provider frames never leak on the trace.
         try {
             if ($pointOps instanceof C6OutcomePublicPointOperationsProvider) {
                 $outcome = $pointOps->addScalarOutcome($curPubKey, $il);
             } else {
                 $rawPoint = $pointOps->addScalar($curPubKey, $il);
-                $outcome = $rawPoint === ''
-                    ? C6PointAdditionOutcome::confirmedInfinity()
-                    : C6PointAdditionOutcome::finite($rawPoint);
+                $outcome = C6PointAdditionOutcome::finite($rawPoint);
             }
         } catch (C6PrimitivesException $e) {
-            throw $e;
+            throw new C6PrimitivesException($e->reason, $e->setupDetail);
         } catch (\Throwable) {
             throw new C6PrimitivesException(C6FailureReason::PROVIDER_FAILURE);
         }
@@ -1558,13 +1621,14 @@ function invokeCapabilityStep(
     array $at,
     #[\SensitiveParameter] array $inputs,
     array $parameters,
-    ProviderWiring $wiring,
-    array $capabilityDoubles,
+    #[\SensitiveParameter] ProviderWiring $wiring,
+    #[\SensitiveParameter] array $capabilityDoubles,
     Network $boundNetwork,
     string $policy,
     #[\SensitiveParameter] ?array $expectedPath,
     ?AuditExecutionLog $log,
     C6DefectPolicy $defectPolicy = C6DefectPolicy::NORMALIZE_INTERNAL_FAILURE,
+    ?NetworkDefinitions $admittedDefinitions = null,
 ): mixed {
     if ($log !== null) {
         $log->trace[] = $capability;
@@ -1586,7 +1650,7 @@ function invokeCapabilityStep(
                 'policy' => $policy,
             ]);
         } catch (C6PrimitivesException $e) {
-            throw $e;
+            throw new C6PrimitivesException($e->reason, $e->setupDetail);
         } catch (\DomainException $e) {
             throw new C6PrimitivesException(
                 failureReasonFromName($e->getMessage(), C6FailureReason::PROVIDER_FAILURE)
@@ -1615,7 +1679,7 @@ function invokeCapabilityStep(
                 if (!$req instanceof C6AdmittedPublicRequest || !$net instanceof Network) {
                     handleOwnedDefect('Invalid inputs to extended-public-key-admission', $defectPolicy);
                 }
-                $result = admitExtendedPublicKey($req, $net, $wiring);
+                $result = admitExtendedPublicKey($req, $net, $wiring, $admittedDefinitions);
                 break;
 
             case CapabilityOp::CKD_PUBLIC_PATH:
@@ -1751,11 +1815,12 @@ final class DirectNodeFrameExecutor
         BoundRoutePlan $plan,
         #[\SensitiveParameter] array $rootInputs,
         array $rootParams,
-        ProviderWiring $wiring,
-        array $capabilityDoubles = [],
+        #[\SensitiveParameter] ProviderWiring $wiring,
+        #[\SensitiveParameter] array $capabilityDoubles = [],
         #[\SensitiveParameter] ?array $expectedPath = null,
         ?AuditExecutionLog $log = null,
         C6DefectPolicy $defectPolicy = C6DefectPolicy::NORMALIZE_INTERNAL_FAILURE,
+        ?NetworkDefinitions $admittedDefinitions = null,
     ): array {
         return self::executeRawPlan(
             $plan->nodes,
@@ -1770,6 +1835,7 @@ final class DirectNodeFrameExecutor
             $expectedPath,
             $log,
             $defectPolicy,
+            $admittedDefinitions,
         );
     }
 
@@ -1790,13 +1856,14 @@ final class DirectNodeFrameExecutor
         bool $zeroNodeOptIn,
         #[\SensitiveParameter] array $rootInputs,
         array $rootParams,
-        ProviderWiring $wiring,
-        array $capabilityDoubles,
+        #[\SensitiveParameter] ProviderWiring $wiring,
+        #[\SensitiveParameter] array $capabilityDoubles,
         Network $boundNetwork,
         string $policy,
         #[\SensitiveParameter] ?array $expectedPath = null,
         ?AuditExecutionLog $log = null,
         C6DefectPolicy $defectPolicy = C6DefectPolicy::NORMALIZE_INTERNAL_FAILURE,
+        ?NetworkDefinitions $admittedDefinitions = null,
     ): array {
         if ($nodes === [] && !$zeroNodeOptIn) {
             handleOwnedDefect('Zero-node plan dispatched without opt-in', $defectPolicy);
@@ -1839,6 +1906,7 @@ final class DirectNodeFrameExecutor
                 $expectedPath,
                 $log,
                 $defectPolicy,
+                $admittedDefinitions,
             );
             $frame[implode("\0", $node->at)][$op->outputPort()] = $value;
         }
@@ -1906,11 +1974,12 @@ final class SlotCompiledExecutor
         BoundRoutePlan $plan,
         #[\SensitiveParameter] array $rootInputs,
         array $rootParams,
-        ProviderWiring $wiring,
-        array $capabilityDoubles = [],
+        #[\SensitiveParameter] ProviderWiring $wiring,
+        #[\SensitiveParameter] array $capabilityDoubles = [],
         #[\SensitiveParameter] ?array $expectedPath = null,
         ?AuditExecutionLog $log = null,
         C6DefectPolicy $defectPolicy = C6DefectPolicy::NORMALIZE_INTERNAL_FAILURE,
+        ?NetworkDefinitions $admittedDefinitions = null,
     ): array {
         $compiled = $plan->compiledPlan;
         if ($compiled === null) {
@@ -1943,6 +2012,7 @@ final class SlotCompiledExecutor
                 $expectedPath,
                 $log,
                 $defectPolicy,
+                $admittedDefinitions,
             );
         }
 
@@ -2014,11 +2084,12 @@ final class ClosurePipelineExecutor
         BoundRoutePlan $plan,
         #[\SensitiveParameter] array $rootInputs,
         array $rootParams,
-        ProviderWiring $wiring,
-        array $capabilityDoubles = [],
+        #[\SensitiveParameter] ProviderWiring $wiring,
+        #[\SensitiveParameter] array $capabilityDoubles = [],
         #[\SensitiveParameter] ?array $expectedPath = null,
         ?AuditExecutionLog $log = null,
         C6DefectPolicy $defectPolicy = C6DefectPolicy::NORMALIZE_INTERNAL_FAILURE,
+        ?NetworkDefinitions $admittedDefinitions = null,
     ): array {
         $pipeline = $plan->closurePipeline;
         if ($pipeline === null) {
@@ -2041,6 +2112,7 @@ final class ClosurePipelineExecutor
                 $expectedPath,
                 $log,
                 $defectPolicy,
+                $admittedDefinitions,
             );
         }
 
@@ -2062,11 +2134,12 @@ function dispatchBoundRoutePlan(
     BoundRoutePlan $plan,
     #[\SensitiveParameter] array $rootInputs,
     array $rootParams,
-    ProviderWiring $wiring,
-    array $capabilityDoubles = [],
+    #[\SensitiveParameter] ProviderWiring $wiring,
+    #[\SensitiveParameter] array $capabilityDoubles = [],
     #[\SensitiveParameter] ?array $expectedPath = null,
     ?AuditExecutionLog $log = null,
     C6DefectPolicy $defectPolicy = C6DefectPolicy::NORMALIZE_INTERNAL_FAILURE,
+    ?NetworkDefinitions $admittedDefinitions = null,
 ): array {
     return match ($executionMode) {
         '1A' => DirectNodeFrameExecutor::execute(
@@ -2078,6 +2151,7 @@ function dispatchBoundRoutePlan(
             $expectedPath,
             $log,
             $defectPolicy,
+            $admittedDefinitions,
         ),
         '1B' => SlotCompiledExecutor::execute(
             $plan,
@@ -2088,6 +2162,7 @@ function dispatchBoundRoutePlan(
             $expectedPath,
             $log,
             $defectPolicy,
+            $admittedDefinitions,
         ),
         '1C' => ClosurePipelineExecutor::execute(
             $plan,
@@ -2098,6 +2173,7 @@ function dispatchBoundRoutePlan(
             $expectedPath,
             $log,
             $defectPolicy,
+            $admittedDefinitions,
         ),
         default => handleOwnedDefect("Unknown execution mode '$executionMode'", $defectPolicy),
     };
@@ -2232,13 +2308,14 @@ final class CompactSlotLoweringControl
         bool $zeroNodeOptIn,
         #[\SensitiveParameter] array $rootInputs,
         array $rootParams,
-        ProviderWiring $wiring,
+        #[\SensitiveParameter] ProviderWiring $wiring,
         Network $boundNetwork,
         string $policy,
-        array $capabilityDoubles = [],
+        #[\SensitiveParameter] array $capabilityDoubles = [],
         #[\SensitiveParameter] ?array $expectedPath = null,
         ?AuditExecutionLog $log = null,
         C6DefectPolicy $defectPolicy = C6DefectPolicy::NORMALIZE_INTERNAL_FAILURE,
+        ?NetworkDefinitions $admittedDefinitions = null,
     ): array {
         $steps = $tuplePlan['steps'];
         if ($steps === [] && !$zeroNodeOptIn) {
@@ -2268,6 +2345,7 @@ final class CompactSlotLoweringControl
                 $expectedPath,
                 $log,
                 $defectPolicy,
+                $admittedDefinitions,
             );
         }
 
@@ -2896,8 +2974,8 @@ function executePublicAddressEntryV6(
     PairedCatalogueSelector $selector,
     array $boundPlans,
     string $executionMode,
-    ProviderWiring $wiring,
-    array $capabilityDoubles,
+    #[\SensitiveParameter] ProviderWiring $wiring,
+    #[\SensitiveParameter] array $capabilityDoubles,
     #[\SensitiveParameter] mixed $extendedPublicKey,
     #[\SensitiveParameter] mixed $relativePath,
     mixed $network,
@@ -2972,6 +3050,7 @@ function executePublicAddressEntryV6(
         $ownedPath,
         $log,
         $defectPolicy,
+        $selector->definitions(),
     );
 
     $result = $exports['result'] ?? null;
@@ -3407,10 +3486,13 @@ final readonly class QualificationAssemblyV6
     public function executeSyntheticRoute(
         mixed $network,
         mixed $policy,
-        string $address,
+        mixed $address,
         mixed $log = null,
     ): array {
         if ($log !== null && !$log instanceof AuditExecutionLog) {
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+        }
+        if (!is_string($address) || $address === '') {
             throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
         }
         try {

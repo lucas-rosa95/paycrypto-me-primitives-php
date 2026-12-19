@@ -12,6 +12,7 @@ use M05C5Lab\CapabilityDouble;
 use M05C5Lab\NetworkDefinitions;
 use M05C5Lab\PlanProvenance;
 use M05C5Lab\ProviderWiring;
+use M05C5Lab\PublicPointOperationsProvider;
 use M05C5Lab\QualificationCatalogue;
 use M05C5Lab\ShippedCatalogues;
 use function M05C5Lab\defaultM06ProviderEntries;
@@ -740,6 +741,27 @@ $infAsm = ShippedAssemblyV6::buildShipped($infWiring);
 $rejectsC6('area3_failures', '3.2-ordinary-well-behaved-ckd-returns-invalid-child', C6FailureReason::INVALID_CHILD,
     static fn () => $infAsm->derivePublic('xpub-inf-test', [0], $mainnet, 'p2pkh'));
 
+// NB1 regression: a broken legacy PublicPointOperationsProvider (not implementing C6OutcomePublicPointOperationsProvider)
+// returning '' from addScalar() MUST throw PROVIDER_FAILURE, NEVER INVALID_CHILD!
+$brokenLegacyPointOps = new class () implements PublicPointOperationsProvider {
+    public function admit(string $compressed): string
+    {
+        return $compressed;
+    }
+
+    public function addScalar(string $compressed, string $tweak): string
+    {
+        return '';
+    }
+};
+$brokenLegacyAsm = ShippedAssemblyV6::buildShipped(
+    ProviderWiring::forM07($c6ProviderEntriesM07([
+        'public-point-operations' => $brokenLegacyPointOps,
+    ])),
+);
+$rejectsC6('area3_failures', '3.2-nb1-legacy-empty-addScalar-returns-provider-failure-not-invalid-child', C6FailureReason::PROVIDER_FAILURE,
+    static fn () => $brokenLegacyAsm->derivePublic('xpub-legacy-empty', [0], $mainnet, 'p2pkh'));
+
 // Distinguishing case (CP-2): buggy ckd-public-path omitting isInfinity() check!
 // Under 3.2A (compressedPublicKey()) -> fails loudly with INTERNAL_FAILURE.
 // Under 3.2B (compressedPublicKeyAsInvalidChild()) -> falsely passes as INVALID_CHILD!
@@ -775,7 +797,18 @@ $immutableC6Instances = [
     'C6PublicAddressResult' => $mP2pkh,
     'C6AdmittedPublicRequest' => new C6AdmittedPublicRequest('mainnet', 'p2pkh', 'xpub-ser', [0]),
     'C6ExtendedPublicNode' => new C6ExtendedPublicNode("\x04\x88\xb2\x1e", 3, "\x00\x00\x00\x00", 0, str_repeat("\x11", 32), $validKey02),
+    'CompiledBinding' => new CompiledBinding('bytes', CompiledBinding::SOURCE_ROOT_INPUT, 'bytes'),
+    'CompiledStep' => new CompiledStep(0, CapabilityOp::SHA256, 'sha256', 'digest', [], [], ['sha']),
     'CompiledRoutePlan' => CompiledRoutePlan::compile([], []),
+    'ClosureRoutePipeline' => ClosureRoutePipeline::compile([], []),
+    'BoundRoutePlan' => BoundRoutePlan::fromVerifiedComponents(
+        'mainnet/p2pkh',
+        $mainnet,
+        'p2pkh',
+        [],
+        [],
+        $m07Asm->provenanceForRoute('mainnet/p2pkh'),
+    ),
     'AssemblyInspectionView' => $m07Dto,
     'RouteInspectionView' => $m07Asm->inspectRoute('mainnet/p2pkh'),
     'StepInspectionView' => $m07Asm->inspectRoute('mainnet/p2pkh')->steps[0],
@@ -968,10 +1001,13 @@ foreach (['p2pkh', 'p2sh-p2wpkh', 'p2wpkh'] as $policy) {
 }
 
 // 3.4b CP-5: M02 O02/O06 exact 78-byte compound-fault precedence regressions in admitExtendedPublicKey():
-// Stage 2 (depth=0 metadata) -> Stage 3 (public-version eligibility) -> Stage 4a (point validity) -> Stage 4b (intent compatibility).
+// Exact 78B length -> Stage 2 (depth=0 metadata) -> Stage 3 (public-version eligibility across ALL admitted
+// assembly networks) -> Stage 4a (point validity + identity) -> Stage 4b (intent compatibility).
 $mainnetVersions = $mainnet->versionsByPolicy();
+$testnetVersions = $testnet->versionsByPolicy();
 $xpubHex = $mainnetVersions['p2pkh'];
 $ypubHex = $mainnetVersions['p2sh-p2wpkh'];
+$tpubHex = $testnetVersions['p2pkh'];
 $unknownVerHex = 'deadbeef';
 $validPt02 = "\x02" . str_repeat("\x22", 32);
 $badPt04 = "\x04" . str_repeat("\x22", 32);
@@ -985,12 +1021,15 @@ $cp5Payloads = [
     'k-ypub-badpt04' => $make78B($ypubHex, 1, "\x01\x02\x03\x04", 0, $badPt04),
     'k-ypub-validpt' => $make78B($ypubHex, 1, "\x01\x02\x03\x04", 0, $validPt02),
     'k-xpub-valid-depth0' => $make78B($xpubHex, 0, "\x00\x00\x00\x00", 0, $validPt02),
+    'k-tpub-validpt' => $make78B($tpubHex, 1, "\x01\x02\x03\x04", 0, $validPt02),
+    'k-xpub-badpt04' => $make78B($xpubHex, 1, "\x01\x02\x03\x04", 0, $badPt04),
+    'k-len-77B' => substr($make78B($xpubHex, 1, "\x01\x02\x03\x04", 0, $validPt02), 0, 77),
+    'k-len-79B' => $make78B($xpubHex, 1, "\x01\x02\x03\x04", 0, $validPt02) . "\x00",
 ];
-$cp5Asm = ShippedAssemblyV6::buildShipped(
-    ProviderWiring::forM07($c6ProviderEntriesM07([
-        'base58check' => new LabC6Base58CheckProvider(decodePayloadMap: $cp5Payloads),
-    ])),
-);
+$cp5Wiring = ProviderWiring::forM07($c6ProviderEntriesM07([
+    'base58check' => new LabC6Base58CheckProvider(decodePayloadMap: $cp5Payloads),
+]));
+$cp5Asm = ShippedAssemblyV6::buildShipped($cp5Wiring);
 $rejectsC6('area3_failures', '3.4b-cp5-depth0-nonzero-parentFp-unknown-version-malformed-input', C6FailureReason::MALFORMED_INPUT,
     static fn () => $cp5Asm->derivePublic('k-depth0-nzfp-unkver', [0], $mainnet, 'p2pkh'));
 $rejectsC6('area3_failures', '3.4b-cp5-depth0-nonzero-childNum-unknown-version-malformed-input', C6FailureReason::MALFORMED_INPUT,
@@ -1008,6 +1047,45 @@ $check('area3_failures', '3.4b-cp5-xpub-valid-point-depth0-zero-fp-child-succeed
     && $cp5ValidRes->policy === 'p2pkh'
     && str_starts_with($cp5ValidRes->address, 'b58:00')
 );
+
+// B1 regressions: cross-network admitted versions, strict non-78B rejection, and admitPublicPoint() identity check!
+foreach (['1A', '1B', '1C'] as $cp5Mode) {
+    $cp5ModeAsm = ShippedAssemblyV6::buildShipped($cp5Wiring, $cp5Mode);
+    $rejectsC6('area3_failures', "3.4b-b1-cross-network-tpub-on-mainnet-p2pkh-incompatible-intent-$cp5Mode", C6FailureReason::INCOMPATIBLE_INTENT,
+        static fn () => $cp5ModeAsm->derivePublic('k-tpub-validpt', [0], $mainnet, 'p2pkh'));
+    $rejectsC6('area3_failures', "3.4b-b1-cross-network-xpub-bad-point-0x04-on-testnet-p2pkh-malformed-input-$cp5Mode", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $cp5ModeAsm->derivePublic('k-xpub-badpt04', [0], $testnet, 'p2pkh'));
+}
+$rejectsC6('area3_failures', '3.4b-b1-77-byte-payload-malformed-input', C6FailureReason::MALFORMED_INPUT,
+    static fn () => $cp5Asm->derivePublic('k-len-77B', [0], $mainnet, 'p2pkh'));
+$rejectsC6('area3_failures', '3.4b-b1-79-byte-payload-malformed-input', C6FailureReason::MALFORMED_INPUT,
+    static fn () => $cp5Asm->derivePublic('k-len-79B', [0], $mainnet, 'p2pkh'));
+
+$shortGarbageAsm = ShippedAssemblyV6::buildShipped(
+    ProviderWiring::forM07($c6ProviderEntriesM07([
+        'base58check' => new LabC6Base58CheckProvider(badDecodeReturn: 'short-garbage'),
+    ])),
+);
+$rejectsC6('area3_failures', '3.4b-b1-short-garbage-decode-malformed-input', C6FailureReason::MALFORMED_INPUT,
+    static fn () => $shortGarbageAsm->derivePublic('xpub-short-garbage', [0], $mainnet, 'p2pkh'));
+
+$badAdmitIdentityPoint = "\x02" . str_repeat("\x99", 32);
+$badAdmit78BAsm = ShippedAssemblyV6::buildShipped(
+    ProviderWiring::forM07($c6ProviderEntriesM07([
+        'base58check' => new LabC6Base58CheckProvider(decodePayloadMap: $cp5Payloads),
+        'public-point-operations' => new LabC6PublicPointOperationsProvider(badAdmitReturn: $badAdmitIdentityPoint),
+    ])),
+);
+$rejectsC6('area3_failures', '3.4b-b1-admit-identity-violation-78B-provider-failure', C6FailureReason::PROVIDER_FAILURE,
+    static fn () => $badAdmit78BAsm->derivePublic('k-xpub-valid-depth0', [0], $mainnet, 'p2pkh'));
+
+$badAdmitLabDoubleAsm = ShippedAssemblyV6::buildShipped(
+    ProviderWiring::forM07($c6ProviderEntriesM07([
+        'public-point-operations' => new LabC6PublicPointOperationsProvider(badAdmitReturn: $badAdmitIdentityPoint),
+    ])),
+);
+$rejectsC6('area3_failures', '3.4b-b1-admit-identity-violation-decoded-lab-double-provider-failure', C6FailureReason::PROVIDER_FAILURE,
+    static fn () => $badAdmitLabDoubleAsm->derivePublic('xpub-admit-identity-check', [0], $mainnet, 'p2pkh'));
 
 // 3.5 CP-4: #[\SensitiveParameter] Stack-Trace & Raw getTrace()[*]['args'] Sanitization under zend.exception_ignore_args=0!
 $canaryKey = 'xpub6CANARY_SECRET_KEY_VALUE_987654321';
@@ -1038,15 +1116,27 @@ $check('area3_failures', '3.5-cp4-negative-control-unredacted-leaks-prefix-and-f
     $negLeakedPrefix && $negLeakedFullRawArg && $negLeakedPathArg
 );
 
-// Deep recursive scanner over $e->getTrace()[*]['args'] (skipping \SensitiveParameterValue instances!).
-$valueContainsCanary = static function (mixed $node, array &$visited) use (&$valueContainsCanary, $canaryVendorErr): bool {
+// Deep recursive scanner over $e->getTrace()[*]['args'] inspecting BOTH get_object_vars()
+// AND (array) $node (exposing private/protected object properties in PHP) while skipping \SensitiveParameterValue!
+$extraCanaryNeedles = [];
+$valueContainsCanary = static function (mixed $node, array &$visited) use (&$valueContainsCanary, $canaryVendorErr, &$extraCanaryNeedles): bool {
     if ($node instanceof \SensitiveParameterValue) {
         return false;
     }
     if (is_string($node)) {
-        return str_contains($node, 'CANARY')
+        if (str_contains($node, 'CANARY')
+            || str_contains($node, 'SHIPPED_CANARY')
             || str_contains($node, '1337')
-            || str_contains($node, $canaryVendorErr);
+            || str_contains($node, $canaryVendorErr)
+        ) {
+            return true;
+        }
+        foreach ($extraCanaryNeedles as $needle) {
+            if ($needle !== '' && str_contains($node, $needle)) {
+                return true;
+            }
+        }
+        return false;
     }
     if (is_int($node)) {
         return $node === 1337;
@@ -1073,6 +1163,11 @@ $valueContainsCanary = static function (mixed $node, array &$visited) use (&$val
                 return true;
             }
         }
+        foreach ((array) $node as $propKey => $propVal) {
+            if ($valueContainsCanary($propKey, $visited) || $valueContainsCanary($propVal, $visited)) {
+                return true;
+            }
+        }
         return false;
     }
     return false;
@@ -1091,25 +1186,42 @@ $traceArgsAreClean = static function (array $traceFrames) use ($valueContainsCan
     return true;
 };
 
-$assertTraceClean = static function (string $label, C6FailureReason $expectedReason, callable $fn) use (
+$assertTraceClean = static function (string $label, C6FailureReason $expectedReason, callable $fn, #[\SensitiveParameter] array $needles = []) use (
     $check,
     $rejectsC6,
     $canaryVendorErr,
     $traceArgsAreClean,
-): void {
+    &$extraCanaryNeedles,
+): C6PrimitivesException {
     $e = $rejectsC6('area3_failures', "3.5-trace-clean-$label", $expectedReason, $fn);
     $trace = $e->getTraceAsString();
     $msg = $e->getMessage();
-    $clean = !str_contains($msg, 'CANARY')
+    $prevNeedles = $extraCanaryNeedles;
+    $extraCanaryNeedles = $needles;
+    $extraClean = true;
+    foreach ($needles as $needle) {
+        if ($needle !== '' && (str_contains($msg, $needle) || str_contains($trace, $needle))) {
+            $extraClean = false;
+            break;
+        }
+    }
+    $rawArgsClean = $traceArgsAreClean($e->getTrace());
+    $extraCanaryNeedles = $prevNeedles;
+    $clean = $extraClean
+        && !str_contains($msg, 'CANARY')
+        && !str_contains($msg, 'SHIPPED_CANARY')
         && !str_contains($msg, '1337')
         && !str_contains($msg, $canaryVendorErr)
         && !str_contains($trace, 'xpub6CANARY')
+        && !str_contains($trace, 'xpub6SHIPPED')
+        && !str_contains($trace, 'SHIPPED_CANARY')
         && !str_contains($trace, 'CANARY')
         && !str_contains($trace, '1337')
         && !str_contains($trace, $canaryVendorErr)
-        && $traceArgsAreClean($e->getTrace())
+        && $rawArgsClean
         && $e->getPrevious() === null;
     $check('area3_failures', "3.5-no-canary-in-trace-or-raw-args-$label", $clean);
+    return $e;
 };
 
 // Trigger faults across prelude, admission, derivation, point-outcome, and downstream provider layers with canaries!
@@ -1164,6 +1276,54 @@ foreach (['1B', '1C'] as $traceMode) {
 // Explicit CP-4 canary check for C6PointAdditionOutcome::finite()!
 $assertTraceClean('point-addition-outcome-finite-canary-bytes', C6FailureReason::PROVIDER_FAILURE,
     static fn () => C6PointAdditionOutcome::finite("\x04" . 'CANARY_KEY_BYTES_1234567890123456'));
+
+// B2 CP-4 regressions:
+// 1) ShippedAssemblyV6::derivePublic() (1A, 1B, 1C) with badAddScalarReturn -> PROVIDER_FAILURE,
+//    zero SHIPPED_CANARY / CANARY / tweak / path / inner addScalarOutcome frame in trace or raw args!
+$shippedCanaryKey = 'xpub6SHIPPED_CANARY_KEY_987654321';
+$expectedShippedPubKey = "\x02" . substr(str_pad($shippedCanaryKey, 32, "\x00"), 0, 32);
+$expectedShippedTweak = substr(
+    (new LabC6HmacSha512Provider())->mac(str_repeat("\x11", 32), $expectedShippedPubKey . pack('N', $canaryPath[0])),
+    0,
+    32,
+);
+foreach (['1A', '1B', '1C'] as $b2Mode) {
+    $badAddScalarAsm = ShippedAssemblyV6::buildShipped(
+        ProviderWiring::forM07($c6ProviderEntriesM07([
+            'public-point-operations' => new LabC6PublicPointOperationsProvider(badAddScalarReturn: "\x04bad"),
+        ])),
+        $b2Mode,
+    );
+    $b2Ex = $assertTraceClean(
+        "b2-shipped-badAddScalarReturn-$b2Mode",
+        C6FailureReason::PROVIDER_FAILURE,
+        static fn () => $badAddScalarAsm->derivePublic($shippedCanaryKey, $canaryPath, $mainnet, 'p2pkh'),
+        [$expectedShippedPubKey, $expectedShippedTweak],
+    );
+    $b2TraceFns = array_column($b2Ex->getTrace(), 'function');
+    $check('area3_failures', "3.5-b2-no-inner-addScalarOutcome-frame-$b2Mode",
+        !in_array('addScalarOutcome', $b2TraceFns, true) && !in_array('finite', $b2TraceFns, true)
+    );
+}
+
+// 2) QualificationAssemblyV6::derivePublic() (1A, 1B, 1C) with a Tier-2 CapabilityDouble throwing
+//    C6PrimitivesException(INTERNAL_FAILURE) directly -> INTERNAL_FAILURE, zero CANARY / 1337 / double frame!
+$tier2DirectThrowDouble = new CapabilityDouble('ckd-public-path', 'b2-tier2-direct-c6-throw', static function (array $ctx): never {
+    C6PointAdditionOutcome::confirmedInfinity()->compressedPublicKey();
+    throw new \LogicException('unreachable');
+});
+foreach (['1A', '1B', '1C'] as $b2Mode) {
+    $tier2Asm = QualificationAssemblyV6::build($signetCat, $wiringM07, [$tier2DirectThrowDouble], $b2Mode);
+    $b2Tier2Ex = $assertTraceClean(
+        "b2-tier2-double-direct-c6-exception-$b2Mode",
+        C6FailureReason::INTERNAL_FAILURE,
+        static fn () => $tier2Asm->derivePublic($canaryKey, $canaryPath, $mainnet, 'p2pkh'),
+    );
+    $b2Tier2Fns = array_column($b2Tier2Ex->getTrace(), 'function');
+    $check('area3_failures', "3.5-b2-no-inner-tier2-double-frame-$b2Mode",
+        !in_array('compressedPublicKey', $b2Tier2Fns, true)
+    );
+}
 
 // =========================================================================
 // BENCHMARKS — 10,000-op Runtime derivePublic() (1A vs 1B vs 1C)

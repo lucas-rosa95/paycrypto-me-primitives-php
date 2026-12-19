@@ -3,7 +3,9 @@ declare(strict_types=0);
 
 namespace M05C6Lab;
 
+use M05C3Lab\ImmutableNetworkDefinition as Network;
 use M05C5Lab\AdmittedPlanRecord;
+use M05C5Lab\AuditExecutionLog;
 use M05C5Lab\AuditSourceCapture;
 use M05C5Lab\CapabilityDouble;
 use M05C5Lab\NetworkPairedSelection;
@@ -115,4 +117,56 @@ return [
         $maxTotalExpandedNodes,
         $maxOccurrenceDepth,
     ),
+
+    // Surface 6 (NB2): Hardened secondary/helper C6 surfaces
+    'qualExecuteSyntheticRoute' => static fn (
+        QualificationAssemblyV6 $asm,
+        mixed $network,
+        mixed $policy,
+        mixed $address,
+        mixed $log = null,
+    ): array => $asm->executeSyntheticRoute($network, $policy, $address, $log),
+
+    'zeroNodeDispatch' => static fn (
+        mixed $executionMode,
+        BoundRoutePlan $plan,
+        array $rootInputs,
+        array $rootParams,
+        ProviderWiring $wiring,
+        ?AuditExecutionLog $log = null,
+    ): array => ZeroNodeDispatchGate::dispatch($executionMode, $plan, $rootInputs, $rootParams, $wiring, $log),
+
+    'boundRoutePlanFromVerified' => static fn (
+        string $routeKey,
+        Network $network,
+        string $policy,
+        array $nodes,
+        array $outputs,
+        PlanProvenance $provenance,
+        mixed $executionMode = '1A',
+        bool $zeroNodeOptIn = false,
+    ): BoundRoutePlan => BoundRoutePlan::fromVerifiedComponents(
+        $routeKey,
+        $network,
+        $policy,
+        $nodes,
+        $outputs,
+        $provenance,
+        $executionMode,
+        $zeroNodeOptIn,
+    ),
+
+    'newPublicAddressResult' => static fn (
+        mixed $address,
+        mixed $network,
+        mixed $policy,
+        mixed $relativePath,
+    ): C6PublicAddressResult => new C6PublicAddressResult($address, $network, $policy, $relativePath),
+
+    'newAdmittedPublicRequest' => static fn (
+        mixed $networkId,
+        mixed $policy,
+        mixed $extendedPublicKey,
+        mixed $relativePath,
+    ): C6AdmittedPublicRequest => new C6AdmittedPublicRequest($networkId, $policy, $extendedPublicKey, $relativePath),
 ];

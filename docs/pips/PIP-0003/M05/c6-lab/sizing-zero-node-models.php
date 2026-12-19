@@ -551,7 +551,7 @@ final class ZeroNodeDispatchGate
         Network $network,
         string $policy,
         array $outputs,
-        string $executionMode = '1A',
+        mixed $executionMode = '1A',
     ): BoundRoutePlan {
         $prov = new PlanProvenance(
             hash('sha256', 'zero-node-unopted-control'),
@@ -592,7 +592,7 @@ final class ZeroNodeDispatchGate
         array $c2Contracts,
         array $c3Catalogue,
         bool $explicitContractOptIn,
-        string $executionMode = '1A',
+        mixed $executionMode = '1A',
         ?AssemblyLimits $limits = null,
     ): BoundRoutePlan {
         $mode = validateExecutionMode($executionMode);
@@ -659,15 +659,16 @@ final class ZeroNodeDispatchGate
      * @return array<string, mixed>
      */
     public static function dispatch(
-        string $executionMode,
+        mixed $executionMode,
         BoundRoutePlan $plan,
         #[\SensitiveParameter] array $rootInputs,
         array $rootParams,
-        ProviderWiring $wiring,
+        #[\SensitiveParameter] ProviderWiring $wiring,
         ?AuditExecutionLog $log = null,
     ): array {
+        $mode = validateExecutionMode($executionMode);
         return dispatchBoundRoutePlan(
-            $executionMode,
+            $mode,
             $plan,
             $rootInputs,
             $rootParams,

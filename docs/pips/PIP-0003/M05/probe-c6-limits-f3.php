@@ -713,6 +713,96 @@ $rejectsC6('area5_f3_weak_callers', '5.5-assemblyLimits-weak-maxTotal-less-than-
     static fn () => $weak['assemblyLimitsFromValues'](5, 5, 10, 9, 3),
     'invalid-assembly-limit');
 
+// Surface 6 (NB2): Hardened secondary/helper C6 surfaces under declare(strict_types=0) weak callers!
+$synthCatF3 = QualificationCatalogue::withSyntheticIndependentFlowProfile();
+$synthAsmF3 = QualificationAssemblyV6::build($synthCatF3, $wiringM06);
+$check('area5_f3_weak_callers', '5.6-nb2-executeSyntheticRoute-valid-weak-caller-succeeds',
+    $weak['qualExecuteSyntheticRoute']($synthAsmF3, $syntheticNet, 'synthetic-two-results', 'ADDR-OK')['outputs']['first'] === 'make-result(ADDR-OK)'
+);
+foreach ([
+    'int' => 12345,
+    'stringable' => $makeStringable('ADDR-OK'),
+    'bool' => true,
+    'float' => 12.5,
+    'null' => null,
+    'empty' => '',
+] as $lbl => $badAddr) {
+    $rejectsC6('area5_f3_weak_callers', "5.6-nb2-executeSyntheticRoute-address-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['qualExecuteSyntheticRoute']($synthAsmF3, $syntheticNet, 'synthetic-two-results', $badAddr));
+}
+
+$optInPlanF3 = ZeroNodeDispatchGate::buildOptInZeroNodePlan(
+    $suite['flows'],
+    'left',
+    [],
+    $syntheticNet,
+    'zero-direct-left',
+    $suite['c2Contracts'],
+    $suite['c3Catalogue'],
+    true,
+    '1A',
+);
+$check('area5_f3_weak_callers', '5.6-nb2-zeroNodeDispatch-valid-weak-caller-succeeds',
+    $weak['zeroNodeDispatch']('1A', $optInPlanF3, ['left' => 'ADDR-L'], [], $wiringM06) === ['address' => 'ADDR-L']
+);
+foreach (['stringable' => $strMode, 'bool' => true, 'int' => 1, 'float' => 1.0, 'null' => null] as $lbl => $badMode) {
+    $rejectsC6('area5_f3_weak_callers', "5.6-nb2-zeroNodeDispatch-mode-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['zeroNodeDispatch']($badMode, $optInPlanF3, ['left' => 'ADDR-L'], [], $wiringM06));
+}
+$rejectsC6('area5_f3_weak_callers', '5.6-nb2-zeroNodeDispatch-unknown-mode', C6FailureReason::INVALID_DEFINITION,
+    static fn () => $weak['zeroNodeDispatch']('INVALID_MODE', $optInPlanF3, ['left' => 'ADDR-L'], [], $wiringM06),
+    'invalid-execution-mode');
+
+$sampleProvF3 = $shippedM07->provenanceForRoute('mainnet/p2pkh');
+$check('area5_f3_weak_callers', '5.6-nb2-boundRoutePlanFromVerified-valid-weak-caller-succeeds',
+    $weak['boundRoutePlanFromVerified']('mainnet/p2pkh', $mainnet, 'p2pkh', [], [], $sampleProvF3, '1A', false) instanceof BoundRoutePlan
+);
+foreach (['stringable' => $strMode, 'bool' => true, 'int' => 1, 'float' => 1.0, 'null' => null] as $lbl => $badMode) {
+    $rejectsC6('area5_f3_weak_callers', "5.6-nb2-boundRoutePlanFromVerified-mode-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['boundRoutePlanFromVerified']('mainnet/p2pkh', $mainnet, 'p2pkh', [], [], $sampleProvF3, $badMode, false));
+}
+$rejectsC6('area5_f3_weak_callers', '5.6-nb2-boundRoutePlanFromVerified-invalid-mode', C6FailureReason::INVALID_DEFINITION,
+    static fn () => $weak['boundRoutePlanFromVerified']('mainnet/p2pkh', $mainnet, 'p2pkh', [], [], $sampleProvF3, 'INVALID_MODE', false),
+    'invalid-execution-mode');
+
+$check('area5_f3_weak_callers', '5.6-nb2-value-object-constructors-valid-weak-callers-succeed',
+    $weak['newPublicAddressResult']('b58:00aa', 'mainnet', 'p2pkh', [0, 7]) instanceof C6PublicAddressResult
+    && $weak['newAdmittedPublicRequest']('mainnet', 'p2pkh', 'xpub-valid', [0, 7]) instanceof C6AdmittedPublicRequest
+);
+$badWeakStrs = ['int' => 123, 'stringable' => $makeStringable('mainnet'), 'bool' => true, 'float' => 2.0, 'null' => null, 'empty' => ''];
+foreach ($badWeakStrs as $lbl => $badVal) {
+    $rejectsC6('area5_f3_weak_callers', "5.6-nb2-result-address-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['newPublicAddressResult']($badVal, 'mainnet', 'p2pkh', [0]));
+    $rejectsC6('area5_f3_weak_callers', "5.6-nb2-result-network-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['newPublicAddressResult']('b58:00aa', $badVal, 'p2pkh', [0]));
+    $rejectsC6('area5_f3_weak_callers', "5.6-nb2-result-policy-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['newPublicAddressResult']('b58:00aa', 'mainnet', $badVal, [0]));
+    $rejectsC6('area5_f3_weak_callers', "5.6-nb2-request-networkId-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['newAdmittedPublicRequest']($badVal, 'p2pkh', 'xpub-ok', [0]));
+    $rejectsC6('area5_f3_weak_callers', "5.6-nb2-request-policy-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['newAdmittedPublicRequest']('mainnet', $badVal, 'xpub-ok', [0]));
+    $rejectsC6('area5_f3_weak_callers', "5.6-nb2-request-extendedPublicKey-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['newAdmittedPublicRequest']('mainnet', 'p2pkh', $badVal, [0]));
+}
+foreach ([
+    'num-str-elem' => ['7'],
+    'bool-elem' => [true],
+    'float-elem' => [2.0],
+    'stringable-elem' => [$makeStringable('7')],
+    'null-elem' => [null],
+    'negative-elem' => [-1],
+    'hardened-elem' => [2147483648],
+    'empty-list' => [],
+    'assoc-list' => [1 => 0],
+    'non-array-int' => 123,
+    'non-array-string' => '7',
+] as $lbl => $badPath) {
+    $rejectsC6('area5_f3_weak_callers', "5.6-nb2-result-path-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['newPublicAddressResult']('b58:00aa', 'mainnet', 'p2pkh', $badPath));
+    $rejectsC6('area5_f3_weak_callers', "5.6-nb2-request-path-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['newAdmittedPublicRequest']('mainnet', 'p2pkh', 'xpub-ok', $badPath));
+}
+
 // =========================================================================
 // ISOLATED enforceExpansionLimits() OVERHEAD ON M07 (500 Ops)
 // =========================================================================
