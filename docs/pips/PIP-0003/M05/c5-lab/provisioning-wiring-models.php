@@ -374,12 +374,28 @@ final readonly class ProviderWiring
 
     /**
      * Verifies this ProviderWiring matches an assembly's exact required contract set 1-to-1.
+     * Validates every key and interface/class name before instanceof so PHP engine \Error can never escape (N3).
      *
      * @param array<string, class-string> $expectedContracts
      */
     public function assertExactContracts(array $expectedContracts): void
     {
+        if ($expectedContracts === []) {
+            throw new ProvisioningException('INVALID_DEFINITION', 'invalid-required-contract', 'Required contracts map must not be empty');
+        }
         foreach ($expectedContracts as $contract => $expectedInterface) {
+            if (!is_string($contract)
+                || $contract === ''
+                || !is_string($expectedInterface)
+                || $expectedInterface === ''
+                || (!interface_exists($expectedInterface) && !class_exists($expectedInterface))
+            ) {
+                throw new ProvisioningException(
+                    'INVALID_DEFINITION',
+                    'invalid-required-contract',
+                    'Required contracts must map non-empty string names to existing interface/class names'
+                );
+            }
             if (!isset($this->providers[$contract])) {
                 throw new ProvisioningException('INVALID_DEFINITION', 'missing-contract', "Missing required contract '$contract'");
             }

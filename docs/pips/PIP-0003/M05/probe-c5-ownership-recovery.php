@@ -422,6 +422,29 @@ $throwingDoubleAsm = QualificationAssembly::build($signetCat, $wiringM07, [$thro
 $domainFails('area1', '1a-f3-tier2-runtime-exception-normalized-to-provider-failure', 'PROVIDER_FAILURE',
     static fn () => $throwingDoubleAsm->derivePublic($mainnet, 'p2pkh', 'fixture-key', [0, 7]));
 
+// N5 regression: Tier-2 DomainException allowlist — documented FailureReason propagates, undocumented secret normalizes to PROVIDER_FAILURE!
+$docDomainDouble = new CapabilityDouble(
+    'ckd-public-path',
+    'documented-invalid-child-double',
+    static function (): string {
+        throw new \DomainException('INVALID_CHILD');
+    }
+);
+$docDomainAsm = QualificationAssembly::build($signetCat, $wiringM07, [$docDomainDouble]);
+$domainFails('area1', '1a-n5-documented-domain-exception-propagates', 'INVALID_CHILD',
+    static fn () => $docDomainAsm->derivePublic($mainnet, 'p2pkh', 'fixture-key', [0, 7]));
+
+$secretDomainDouble = new CapabilityDouble(
+    'base58check-encode',
+    'undocumented-secret-domain-double',
+    static function (): string {
+        throw new \DomainException('undocumented-vendor-secret');
+    }
+);
+$secretDomainAsm = QualificationAssembly::build($signetCat, $wiringM07, [$secretDomainDouble]);
+$domainFails('area1', '1a-n5-undocumented-domain-exception-normalized-to-provider-failure', 'PROVIDER_FAILURE',
+    static fn () => $secretDomainAsm->derivePublic($mainnet, 'p2pkh', 'fixture-key', [0, 7]));
+
 // F5 regression: setup-time delegated-capability coverage check in QualificationAssembly::build()!
 $p2wpkhOnlyRows = [[
     'network' => 'mainnet',
@@ -493,6 +516,58 @@ $synthThrowDouble = new CapabilityDouble('make-result', 'synth-throw', static fu
 $synthThrowAsm = QualificationAssembly::build($c1SyntheticCat, $wiringM06, [$synthThrowDouble]);
 $domainFails('area1', '1a-f6-synthetic-throw-double-normalized-to-provider-failure', 'PROVIDER_FAILURE',
     static fn () => $synthThrowAsm->executeSyntheticRoute($syntheticNet, 'synthetic-two-results', 'addr'));
+
+// N5 + N6 regressions on executeSyntheticRoute(): undocumented DomainException normalizes to PROVIDER_FAILURE,
+// and selection failures use the same \DomainException channel as derivePublic()!
+$synthSecretDomainDouble = new CapabilityDouble('make-result', 'synth-secret-domain', static function (): string {
+    throw new \DomainException('undocumented-vendor-secret');
+});
+$synthSecretDomainAsm = QualificationAssembly::build($c1SyntheticCat, $wiringM06, [$synthSecretDomainDouble]);
+$domainFails('area1', '1a-n5-synthetic-undocumented-domain-exception-normalized-to-provider-failure', 'PROVIDER_FAILURE',
+    static fn () => $synthSecretDomainAsm->executeSyntheticRoute($syntheticNet, 'synthetic-two-results', 'addr'));
+
+$domainFails('area1', '1a-n6-synthetic-unknown-policy-throws-domain-exception-unsupported-intent', 'UNSUPPORTED_INTENT',
+    static fn () => $c1SyntheticAssembly->executeSyntheticRoute($syntheticNet, 'unknown-synthetic-policy', 'addr'));
+
+// N3 + N4 regressions: validate & detach $allowedPolicies and $requiredContracts in QualificationCatalogue::fromInMemory()
+// and guard ProviderWiring::assertExactContracts() against non-string/non-existent interface names (zero \Error escape).
+$rejects('area1', '1a-n3-qualCat-rejects-int-required-contract-interface', 'INVALID_DEFINITION',
+    static fn () => QualificationCatalogue::fromInMemory('bad-req-int', $v1Source, $shippedDefs, $v1BindingRows, null, 'public-address', true, true, ['sha256' => 123]),
+    'invalid-required-contract');
+$rejects('area1', '1a-n3-qualCat-rejects-nonexistent-required-contract-interface', 'INVALID_DEFINITION',
+    static fn () => QualificationCatalogue::fromInMemory('bad-req-missing', $v1Source, $shippedDefs, $v1BindingRows, null, 'public-address', true, true, ['sha256' => 'NonExistent\\Iface']),
+    'invalid-required-contract');
+$rejects('area1', '1a-n3-wiring-assertExactContracts-rejects-int-interface', 'INVALID_DEFINITION',
+    static fn () => $wiringM07->assertExactContracts(['sha256' => 123]),
+    'invalid-required-contract');
+$rejects('area1', '1a-n3-wiring-assertExactContracts-rejects-nonexistent-interface', 'INVALID_DEFINITION',
+    static fn () => $wiringM07->assertExactContracts(['sha256' => 'NonExistent\\Iface']),
+    'invalid-required-contract');
+$rejects('area1', '1a-n3-qualCat-rejects-non-bool-allowed-policy', 'INVALID_DEFINITION',
+    static fn () => QualificationCatalogue::fromInMemory('bad-pol-int', $v1Source, $shippedDefs, $v1BindingRows, ['p2pkh' => 1]),
+    'invalid-policy-allowlist');
+
+$aliasedPolFlag = true;
+$aliasedPolMap = ['p2pkh' => &$aliasedPolFlag];
+$aliasedReqIface = Sha256Provider::class;
+$aliasedReqMap = ['sha256' => &$aliasedReqIface];
+$n4DetachedCat = QualificationCatalogue::fromInMemory(
+    'n4-alias-detach',
+    $v1Source,
+    $shippedDefs,
+    [$v1BindingRows[0]],
+    $aliasedPolMap,
+    'public-address',
+    true,
+    true,
+    $aliasedReqMap,
+);
+$aliasedPolFlag = false;
+$aliasedReqIface = 'Mutated';
+$check('area1', '1a-n4-qualCat-detaches-allowedPolicies-and-requiredContracts-aliases',
+    $n4DetachedCat->allowedPolicies['p2pkh'] === true
+    && $n4DetachedCat->requiredContracts['sha256'] === Sha256Provider::class
+);
 
 // 1.5 Distinguishing control (d): Mutating caller-held arrays, PHP reference aliases, and inspection views has zero effect.
 $aliasedStepId = 'sha';
@@ -640,12 +715,12 @@ $rejects('area2', '2a-cp21-rejects-empty-binding-rows', 'INVALID_DEFINITION',
 
 $missingFieldRow = $v1BindingRows[0];
 unset($missingFieldRow['targets']);
-$rejects('area2', '2a-cp21-rejects-missing-field-in-binding-row', 'missing-map-field',
-    static fn () => PairedCatalogueSelector::fromBindingRows($shippedDefs, [$missingFieldRow], ShippedCatalogues::M07_POLICIES));
+$rejects('area2', '2a-cp21-rejects-missing-field-in-binding-row', 'INVALID_DEFINITION',
+    static fn () => PairedCatalogueSelector::fromBindingRows($shippedDefs, [$missingFieldRow], ShippedCatalogues::M07_POLICIES), 'missing-map-field');
 
 $extraFieldRow = $v1BindingRows[0] + ['extraField' => 'bad'];
-$rejects('area2', '2a-cp21-rejects-extra-field-in-binding-row', 'unknown-map-field',
-    static fn () => PairedCatalogueSelector::fromBindingRows($shippedDefs, [$extraFieldRow], ShippedCatalogues::M07_POLICIES));
+$rejects('area2', '2a-cp21-rejects-extra-field-in-binding-row', 'INVALID_DEFINITION',
+    static fn () => PairedCatalogueSelector::fromBindingRows($shippedDefs, [$extraFieldRow], ShippedCatalogues::M07_POLICIES), 'unknown-map-field');
 
 $rejects('area2', '2a-cp21-rejects-duplicate-network-policy-route', 'INVALID_DEFINITION',
     static fn () => PairedCatalogueSelector::fromBindingRows($shippedDefs, [$v1BindingRows[0], $v1BindingRows[0]], ShippedCatalogues::M07_POLICIES), 'duplicate-intent-binding');
@@ -655,20 +730,22 @@ $dupTargetRow['targets'] = [
     ['at' => ['encode'], 'composition' => 'p2pkh-address'],
     ['at' => ['encode'], 'composition' => 'p2pkh-address'],
 ];
-$rejects('area2', '2a-cp22-rejects-duplicate-occurrence-target-path', 'duplicate-occurrence-binding',
-    static fn () => PairedCatalogueSelector::fromBindingRows($shippedDefs, [$dupTargetRow], ShippedCatalogues::M07_POLICIES));
+$rejects('area2', '2a-cp22-rejects-duplicate-occurrence-target-path', 'INVALID_DEFINITION',
+    static fn () => PairedCatalogueSelector::fromBindingRows($shippedDefs, [$dupTargetRow], ShippedCatalogues::M07_POLICIES), 'duplicate-occurrence-binding');
 
 $dupNestedTargetRow = $v1BindingRows[0];
 $dupNestedTargetRow['targets'] = [
     ['at' => ['left', 'end'], 'composition' => 'p2pkh-address'],
     ['at' => ['left', 'end'], 'composition' => 'nested-witness-address'],
 ];
-$rejects('area2', '2a-cp22-rejects-duplicate-nested-occurrence-target-path', 'duplicate-occurrence-binding',
-    static fn () => PairedCatalogueSelector::fromBindingRows($shippedDefs, [$dupNestedTargetRow], ShippedCatalogues::M07_POLICIES));
+$rejects('area2', '2a-cp22-rejects-duplicate-nested-occurrence-target-path', 'INVALID_DEFINITION',
+    static fn () => PairedCatalogueSelector::fromBindingRows($shippedDefs, [$dupNestedTargetRow], ShippedCatalogues::M07_POLICIES), 'duplicate-occurrence-binding');
 
-// F6 regression: false allowlist entry rejected; invalid policy identifier in synthetic mode rejected.
-$rejects('area2', '2a-f6-rejects-false-policy-allowlist-entry', 'UNSUPPORTED_INTENT',
+// F6 + N1 + N3 regressions: unified ProvisioningException('INVALID_DEFINITION', ...) for setup policy/allowlist/identifier defects.
+$rejects('area2', '2a-f6-rejects-false-policy-allowlist-entry', 'INVALID_DEFINITION',
     static fn () => PairedCatalogueSelector::fromBindingRows($shippedDefs, [$v1BindingRows[0]], ['p2pkh' => false]), 'unsupported-policy');
+$rejects('area2', '2a-n3-selector-rejects-non-bool-policy-allowlist-value', 'INVALID_DEFINITION',
+    static fn () => PairedCatalogueSelector::fromBindingRows($shippedDefs, [$v1BindingRows[0]], ['p2pkh' => 1]), 'invalid-policy-allowlist');
 $badSynthPolicyRow = [
     'network' => 'mainnet',
     'policy' => 'p2pkh/evil',
@@ -676,8 +753,21 @@ $badSynthPolicyRow = [
     'root' => 'public-address',
     'targets' => [['at' => ['encode'], 'composition' => 'p2pkh-address']],
 ];
-$rejects('area2', '2a-f6-rejects-invalid-policy-identifier-in-synthetic-mode', 'invalid-identifier',
-    static fn () => PairedCatalogueSelector::fromBindingRows($shippedDefs, [$badSynthPolicyRow], null, false));
+$rejects('area2', '2a-f6-rejects-invalid-policy-identifier-in-synthetic-mode', 'INVALID_DEFINITION',
+    static fn () => PairedCatalogueSelector::fromBindingRows($shippedDefs, [$badSynthPolicyRow], null, false), 'invalid-identifier');
+
+// N1 regression: unknown route keys on selectByRouteKey(), provenanceForRoute(), admittedPlanRecord()
+// throw unified ProvisioningException('UNSUPPORTED_INTENT', 'missing-route') (never OwnershipRejected).
+$rejects('area2', '2a-n1-selectByRouteKey-missing-route-throws-unsupported-intent', 'UNSUPPORTED_INTENT',
+    static fn () => $selector2A->selectByRouteKey('signet/p2pkh'), 'missing-route');
+$rejects('area2', '2a-n1-shipped-provenanceForRoute-missing-route-throws-unsupported-intent', 'UNSUPPORTED_INTENT',
+    static fn () => $assemblyV1->provenanceForRoute('signet/p2pkh'), 'missing-route');
+$rejects('area2', '2a-n1-shipped-admittedPlanRecord-missing-route-throws-unsupported-intent', 'UNSUPPORTED_INTENT',
+    static fn () => $assemblyV1->admittedPlanRecord('signet/p2pkh'), 'missing-route');
+$rejects('area2', '2a-n1-qual-provenanceForRoute-missing-route-throws-unsupported-intent', 'UNSUPPORTED_INTENT',
+    static fn () => $signetAssembly->provenanceForRoute('regtest/p2pkh'), 'missing-route');
+$rejects('area2', '2a-n1-qual-admittedPlanRecord-missing-route-throws-unsupported-intent', 'UNSUPPORTED_INTENT',
+    static fn () => $signetAssembly->admittedPlanRecord('regtest/p2pkh'), 'missing-route');
 
 // 2.3 Reordered-but-equivalent ImmutableNetworkDefinition MUST SUCCEED under value-based equivalence!
 $reorderedMainnetEntries = array_reverse(ShippedCatalogues::mainnetEntries());

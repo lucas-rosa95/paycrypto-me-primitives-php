@@ -411,9 +411,11 @@ $weak = eval(<<<'PHP'
     return [
         'proveWeakInt' => static fn (mixed $v): int => $weakIntCallee($v),
         'proveWeakStr' => static fn (mixed $v): string => $weakStrCallee($v),
-        // Surface 1: PairedCatalogueSelector::fromBindingRows() + select() + selectByRouteKey() (F4)
+        // Surface 1: PairedCatalogueSelector::fromBindingRows() + select() + selectByRouteKey() (F4 + N2)
         'selectorFromRows' => static fn (NetworkDefinitions $d, mixed $rows): PairedCatalogueSelector =>
             PairedCatalogueSelector::fromBindingRows($d, $rows, ShippedCatalogues::M07_POLICIES),
+        'selectorFromRowsFlag' => static fn (NetworkDefinitions $d, mixed $rows, mixed $reqVer): PairedCatalogueSelector =>
+            PairedCatalogueSelector::fromBindingRows($d, $rows, ShippedCatalogues::M07_POLICIES, $reqVer),
         'selectorSelect' => static fn (PairedCatalogueSelector $s, mixed $n, mixed $p): NetworkPairedSelection =>
             $s->select($n, $p),
         'selectorByRouteKey' => static fn (PairedCatalogueSelector $s, mixed $key): NetworkPairedSelection =>
@@ -477,13 +479,13 @@ $check('area5_f3_weak_callers', '5.1-weak-caller-valid-selection-succeeds',
 
 $badRootRows = $v1BindingRows;
 $badRootRows[0]['root'] = $strPublicAddr;
-$rejectsAny('area5_f3_weak_callers', '5.1-f3-choice-row-stringable-root', 'non-text-field',
-    static fn () => $weak['selectorFromRows']($shippedDefs, $badRootRows));
+$rejectsProv('area5_f3_weak_callers', '5.1-f3-choice-row-stringable-root', 'INVALID_DEFINITION',
+    static fn () => $weak['selectorFromRows']($shippedDefs, $badRootRows), 'non-text-field');
 
 $badSetRows = $v1BindingRows;
 $badSetRows[0]['set'] = $strReview;
-$rejectsAny('area5_f3_weak_callers', '5.1-f3-choice-row-stringable-set', 'non-text-field',
-    static fn () => $weak['selectorFromRows']($shippedDefs, $badSetRows));
+$rejectsProv('area5_f3_weak_callers', '5.1-f3-choice-row-stringable-set', 'INVALID_DEFINITION',
+    static fn () => $weak['selectorFromRows']($shippedDefs, $badSetRows), 'non-text-field');
 
 $badPolicyRows = $v1BindingRows;
 $badPolicyRows[0]['policy'] = $strP2pkh;
@@ -497,8 +499,21 @@ $rejectsProv('area5_f3_weak_callers', '5.1-f3-choice-row-bool-network', 'INVALID
 
 $badTargetSegRows = $v1BindingRows;
 $badTargetSegRows[0]['targets'] = [['at' => [$strEncode], 'composition' => 'p2pkh-address']];
-$rejectsAny('area5_f3_weak_callers', '5.1-f3-choice-row-stringable-target-at', 'non-text-field',
-    static fn () => $weak['selectorFromRows']($shippedDefs, $badTargetSegRows));
+$rejectsProv('area5_f3_weak_callers', '5.1-f3-choice-row-stringable-target-at', 'INVALID_DEFINITION',
+    static fn () => $weak['selectorFromRows']($shippedDefs, $badTargetSegRows), 'non-text-field');
+
+// N2: PairedCatalogueSelector::fromBindingRows() $requireNetworkPolicyVersion weak-caller F3 replay!
+foreach ([
+    'int-0' => 0,
+    'str-0' => '0',
+    'empty-str' => '',
+    'int-1' => 1,
+    'str-1' => '1',
+    'null' => null,
+] as $label => $badBoolFlag) {
+    $rejectsProv('area5_f3_weak_callers', "5.1-n2-fromBindingRows-requireNetworkPolicyVersion-$label", 'MALFORMED_INPUT',
+        static fn () => $weak['selectorFromRowsFlag']($shippedDefs, $v1BindingRows, $badBoolFlag), 'invalid-boolean-flag');
+}
 
 foreach ([
     'stringable' => $strMainnet,

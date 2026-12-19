@@ -85,6 +85,24 @@ const DELEGATED_CAPABILITY_CONTRACTS = [
     'segwit-v0-keyhash-encode' => ['segwit-v0-keyhash-encoder'],
 ];
 
+/**
+ * Documented domain FailureReason codes allowed to propagate through Tier-2 CapabilityDouble
+ * handlers (N5). Any undocumented \DomainException message or other \Throwable is normalized
+ * to \DomainException('PROVIDER_FAILURE') so raw vendor/double messages never leak.
+ */
+const DOCUMENTED_DOMAIN_FAILURE_REASONS = [
+    'MALFORMED_INPUT' => true,
+    'PATH_BOUNDS' => true,
+    'UNSUPPORTED_INTENT' => true,
+    'UNSUPPORTED_VERSION' => true,
+    'INCOMPATIBLE_INTENT' => true,
+    'INVALID_CHILD' => true,
+    'INVALID_DEFINITION' => true,
+    'PROVIDER_FAILURE' => true,
+    'ENVIRONMENT_FAILURE' => true,
+    'INTERNAL_FAILURE' => true,
+];
+
 final class OwnershipRejected extends \RuntimeException
 {
     public function __construct(public readonly string $reason, ?string $message = null)
@@ -1152,16 +1170,31 @@ final readonly class PairedCatalogueSelector
 
     /**
      * Admits an ordered PHP list of binding rows (NEVER an associative map — CP-2.1).
+     * All setup-time schema/target/policy defects emit ProvisioningException('INVALID_DEFINITION', <detail>) (N1).
      *
-     * @param ?array<string, true> $allowedPolicies Optional profile policy allowlist (null = any non-empty identifier)
-     * @param bool $requireNetworkPolicyVersion True for Bitcoin public-address routes; false for synthetic C1 fitness flows
+     * @param ?array<string, bool> $allowedPolicies Optional profile policy allowlist (null = any non-empty identifier)
+     * @param mixed $requireNetworkPolicyVersion Strict bool (F3 safe per N2): true for Bitcoin public-address routes; false for synthetic C1 fitness flows
      */
     public static function fromBindingRows(
         NetworkDefinitions $definitions,
         mixed $rows,
         ?array $allowedPolicies = null,
-        bool $requireNetworkPolicyVersion = true,
+        mixed $requireNetworkPolicyVersion = true,
     ): self {
+        if (!is_bool($requireNetworkPolicyVersion)) {
+            throw new ProvisioningException('MALFORMED_INPUT', 'invalid-boolean-flag', 'requireNetworkPolicyVersion must be a boolean');
+        }
+        if ($allowedPolicies !== null) {
+            foreach ($allowedPolicies as $polKey => $polVal) {
+                if (!is_string($polKey) || $polKey === '' || !is_bool($polVal)) {
+                    throw new ProvisioningException(
+                        'INVALID_DEFINITION',
+                        'invalid-policy-allowlist',
+                        'Allowed policies must map non-empty string policy identifiers to strict booleans'
+                    );
+                }
+            }
+        }
         if (!is_array($rows) || !array_is_list($rows) || $rows === []) {
             throw new ProvisioningException('INVALID_DEFINITION', 'entries-not-list', 'Binding rows must be a non-empty PHP list');
         }
@@ -1171,7 +1204,11 @@ final readonly class PairedCatalogueSelector
             if (!is_array($row)) {
                 throw new ProvisioningException('INVALID_DEFINITION', 'malformed-binding-row', 'Each binding row must be a field map');
             }
-            mapFields($row, ['network', 'policy', 'set', 'root', 'targets']);
+            try {
+                mapFields($row, ['network', 'policy', 'set', 'root', 'targets']);
+            } catch (\M05C2Lab\Rejected $e) {
+                throw new ProvisioningException('INVALID_DEFINITION', $e->reason, $e->getMessage());
+            }
 
             $rawNetwork = $row['network'];
             if (!is_string($rawNetwork) || $rawNetwork === '') {
@@ -1189,18 +1226,26 @@ final readonly class PairedCatalogueSelector
             }
             if ($allowedPolicies !== null) {
                 if (($allowedPolicies[$rawPolicy] ?? false) !== true) {
-                    throw new ProvisioningException('UNSUPPORTED_INTENT', 'unsupported-policy', "Unsupported policy '$rawPolicy'");
+                    throw new ProvisioningException('INVALID_DEFINITION', 'unsupported-policy', "Unsupported policy '$rawPolicy'");
                 }
             } elseif (!$requireNetworkPolicyVersion) {
-                identifier($rawPolicy);
+                try {
+                    identifier($rawPolicy);
+                } catch (\M05C2Lab\Rejected $e) {
+                    throw new ProvisioningException('INVALID_DEFINITION', $e->reason, $e->getMessage());
+                }
             }
             if ($requireNetworkPolicyVersion && !isset($net->versionsByPolicy()[$rawPolicy])) {
-                throw new ProvisioningException('UNSUPPORTED_INTENT', 'network-policy-unsupported', "Network '{$net->identifier}' does not support policy '$rawPolicy'");
+                throw new ProvisioningException('INVALID_DEFINITION', 'network-policy-unsupported', "Network '{$net->identifier}' does not support policy '$rawPolicy'");
             }
 
-            $set = '' . identifier($row['set']);
-            $root = '' . identifier($row['root']);
-            $targets = detachTargets($row['targets']);
+            try {
+                $set = '' . identifier($row['set']);
+                $root = '' . identifier($row['root']);
+                $targets = detachTargets($row['targets']);
+            } catch (\M05C2Lab\Rejected|OwnershipRejected $e) {
+                throw new ProvisioningException('INVALID_DEFINITION', $e->reason, $e->getMessage());
+            }
 
             $netId = '' . $net->identifier;
             $pol = '' . $rawPolicy;
@@ -1247,7 +1292,7 @@ final readonly class PairedCatalogueSelector
             throw new ProvisioningException('MALFORMED_INPUT', 'invalid-route-key', 'Route key must be a non-empty string');
         }
         return $this->selectionsByRouteKey[$routeKey]
-            ?? throw new OwnershipRejected('missing-route', "Unknown route '$routeKey'");
+            ?? throw new ProvisioningException('UNSUPPORTED_INTENT', 'missing-route', "Unknown route '$routeKey'");
     }
 
     /** @return array<string, NetworkPairedSelection> */
@@ -2134,9 +2179,9 @@ function buildAdmittedPlanRecord(array $verifiedData, mixed $routeKey): Admitted
         throw new ProvisioningException('MALFORMED_INPUT', 'invalid-route-key', 'Route key must be a non-empty string');
     }
     $route = $verifiedData['routes'][$routeKey]
-        ?? throw new OwnershipRejected('missing-route', "Unknown route '$routeKey'");
+        ?? throw new ProvisioningException('UNSUPPORTED_INTENT', 'missing-route', "Unknown route '$routeKey'");
     $prov = $verifiedData['provenance'][$routeKey]
-        ?? throw new OwnershipRejected('missing-route', "Unknown route '$routeKey'");
+        ?? throw new ProvisioningException('UNSUPPORTED_INTENT', 'missing-route', "Unknown route '$routeKey'");
     if (!$prov instanceof PlanProvenance) {
         throw new OwnershipRejected('provenance-unavailable', 'Assembly was built without PlanProvenance');
     }
@@ -2258,7 +2303,10 @@ function executeVerifiedPublicRoute(
                     'state' => $state,
                 ]);
             } catch (\DomainException $e) {
-                throw $e;
+                if (isset(DOCUMENTED_DOMAIN_FAILURE_REASONS[$e->getMessage()])) {
+                    throw $e;
+                }
+                throw new \DomainException('PROVIDER_FAILURE');
             } catch (\Throwable) {
                 throw new \DomainException('PROVIDER_FAILURE');
             }
@@ -2469,7 +2517,7 @@ final readonly class ShippedAssembly
             throw new ProvisioningException('MALFORMED_INPUT', 'invalid-route-key', 'Route key must be a non-empty string');
         }
         return $this->verifiedData['provenance'][$routeKey]
-            ?? throw new OwnershipRejected('missing-route', "Unknown route '$routeKey'");
+            ?? throw new ProvisioningException('UNSUPPORTED_INTENT', 'missing-route', "Unknown route '$routeKey'");
     }
 
     public function admittedPlanRecord(mixed $routeKey): AdmittedPlanRecord
@@ -2821,19 +2869,63 @@ final readonly class QualificationCatalogue
         if (!is_bool($c4PublicAddressMode)) {
             throw new ProvisioningException('MALFORMED_INPUT', 'invalid-boolean-flag', 'c4PublicAddressMode must be a boolean');
         }
-        $policies = $allowedPolicies ?? ShippedCatalogues::M07_POLICIES;
-        $contracts = $requiredContracts ?? REQUIRED_M07_CONTRACTS;
+
+        // N3 + N4: Validate and detach $allowedPolicies (no caller reference aliases, strict bool values).
+        $detachedPolicies = [];
+        if ($allowedPolicies === null) {
+            $detachedPolicies = ShippedCatalogues::M07_POLICIES;
+        } else {
+            foreach ($allowedPolicies as $polKey => $polVal) {
+                if (!is_string($polKey) || $polKey === '' || !is_bool($polVal)) {
+                    throw new ProvisioningException(
+                        'INVALID_DEFINITION',
+                        'invalid-policy-allowlist',
+                        'Allowed policies must map non-empty string policy identifiers to strict booleans'
+                    );
+                }
+                $detachedPolicies['' . $polKey] = $polVal ? true : false;
+            }
+        }
+
+        // N3 + N4: Validate and detach $requiredContracts (no caller reference aliases, valid existing interface/class).
+        $detachedContracts = [];
+        if ($requiredContracts === null) {
+            $detachedContracts = REQUIRED_M07_CONTRACTS;
+        } else {
+            if ($requiredContracts === []) {
+                throw new ProvisioningException(
+                    'INVALID_DEFINITION',
+                    'invalid-required-contract',
+                    'Required contracts map must not be empty'
+                );
+            }
+            foreach ($requiredContracts as $contractName => $iface) {
+                if (!is_string($contractName)
+                    || $contractName === ''
+                    || !is_string($iface)
+                    || $iface === ''
+                    || (!interface_exists($iface) && !class_exists($iface))
+                ) {
+                    throw new ProvisioningException(
+                        'INVALID_DEFINITION',
+                        'invalid-required-contract',
+                        'Required contracts must map non-empty string names to existing interface/class names'
+                    );
+                }
+                $detachedContracts['' . $contractName] = '' . $iface;
+            }
+        }
 
         return new self(
             $validLabel,
             $detachedSource,
             $definitions,
             $detachedRows,
-            $policies,
+            $detachedPolicies,
             $validContract,
             $requireNetworkPolicyVersion,
             $c4PublicAddressMode,
-            $contracts,
+            $detachedContracts,
         );
     }
 
@@ -2960,7 +3052,7 @@ final readonly class QualificationAssembly
             throw new ProvisioningException('MALFORMED_INPUT', 'invalid-route-key', 'Route key must be a non-empty string');
         }
         return $this->verifiedData['provenance'][$routeKey]
-            ?? throw new OwnershipRejected('missing-route', "Unknown route '$routeKey'");
+            ?? throw new ProvisioningException('UNSUPPORTED_INTENT', 'missing-route', "Unknown route '$routeKey'");
     }
 
     public function admittedPlanRecord(mixed $routeKey): AdmittedPlanRecord
@@ -3016,9 +3108,13 @@ final readonly class QualificationAssembly
     ): array {
         /** @var PairedCatalogueSelector $selector */
         $selector = $this->verifiedData['selector'];
-        $sel = $selector->select($network, $policy);
+        try {
+            $sel = $selector->select($network, $policy);
+        } catch (ProvisioningException $e) {
+            throw new \DomainException($e->reason);
+        }
         $plan = $this->verifiedData['routes'][$sel->routeKey]['plan']
-            ?? throw new OwnershipRejected('missing-route', "Unknown route '{$sel->routeKey}'");
+            ?? throw new \DomainException('UNSUPPORTED_INTENT');
 
         if ($log !== null) {
             $log->boundNetworks[] = $sel->network->identifier;
@@ -3044,7 +3140,10 @@ final readonly class QualificationAssembly
                         'at' => $node->at,
                     ]);
                 } catch (\DomainException $e) {
-                    throw $e;
+                    if (isset(DOCUMENTED_DOMAIN_FAILURE_REASONS[$e->getMessage()])) {
+                        throw $e;
+                    }
+                    throw new \DomainException('PROVIDER_FAILURE');
                 } catch (\Throwable) {
                     throw new \DomainException('PROVIDER_FAILURE');
                 }
