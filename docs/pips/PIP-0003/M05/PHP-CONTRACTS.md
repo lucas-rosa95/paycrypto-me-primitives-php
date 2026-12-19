@@ -1,20 +1,23 @@
 # M05 — Composition decisions and PHP contract proposals
 
-> **Status & Ownership:** Merged stages — **C1** ([Issue #41](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/41) / [PR #44](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/44) at [`ee542e9`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/ee542e905b1b83f662356091bb2b4e59254186f5)), **C2** ([Issue #45](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45) / [PR #46](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/46) at [`fe02905`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/fe029050e746069e8f3f27a2899a294f8a5ae080), approved `cf8d9ad`), **C3** ([Issue #52](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/52) / [PR #54](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/54) at [`8c78af7`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/8c78af71bed9e1098cdd8aa1b0e98c466319df9e), reviewed `e769858`/`4f9fc71`/`1f0879c`, `195/195` on PHP 8.3.36/8.4.27), and **C4** ([Issue #55](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/55) / [PR #56](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/56) at [`d771d9d`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/d771d9d0abf2aeefdfe232ff173ded14d903e80e), agreed **2026-12-14**, approved `970ee39`, `355/355` on PHP 8.3.36/8.4.27). **Next open stage: C5 (ownership & extension).**
+> **Status & Ownership:** Merged stages — **C1** ([Issue #41](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/41) / [PR #44](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/44) at [`ee542e9`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/ee542e905b1b83f662356091bb2b4e59254186f5)), **C2** ([Issue #45](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45) / [PR #46](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/46) at [`fe02905`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/fe029050e746069e8f3f27a2899a294f8a5ae080), approved `cf8d9ad`), **C3** ([Issue #52](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/52) / [PR #54](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/54) at [`8c78af7`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/8c78af71bed9e1098cdd8aa1b0e98c466319df9e), reviewed `e769858`/`4f9fc71`/`1f0879c`, `195/195` on PHP 8.3.36/8.4.27), and **C4** ([Issue #55](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/55) / [PR #56](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/56) at [`d771d9d`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/d771d9d0abf2aeefdfe232ff173ded14d903e80e), agreed **2026-12-14**, approved `970ee39`, `355/355` on PHP 8.3.36/8.4.27).
 >
-> This document owns composition agreements, concrete PHP contract proposals, and downstream acceptance obligations. [M05/README.md](README.md) owns provider/runtime comparison and reproduction; [EXECUTION-PLAN.md](../EXECUTION-PLAN.md) owns milestone status and roadmap. [M02 O01–O06](../M02/M02-PROTOCOL.md), [PIP00010](../../PIP00010/PIP00010.md), and [Canonical v1.8](../../../canonicals/primitives/paycrypto-primitives-canonical-architecture-reference-v1.8.md) remain authoritative. No cryptographic algorithm or standardized codec is implemented here; M05 freeze and production qualification remain downstream gates.
+> **Scope & Active Stage:** Approved [**PIP00061**](../../PIP00061/PIP00061.md) ([Issue #61](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/61), [`fb7b461`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/fb7b46101c48f2a1b945ffad3e927fa8a9fb055e), merged via [PR #63](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/63) at [`e0e8b34`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/e0e8b345d1ebf4964315708dd3582246114197df), **2026-12-18**) formally supersedes [PIP00010](../../PIP00010/PIP00010.md), restoring the single stateless generic public-address boundary and returning account cataloging plus `[0, index]` receiving policy to Core. **C5** ([Issue #58](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/58), agreed **2026-12-18**, `408/408` on PHP 8.3.36/8.4.27) is in review in live [PR #59](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/59). **Next open stage: C6 (setup & runtime).**
+>
+> This document owns composition agreements, concrete PHP contract proposals, and downstream acceptance obligations. [M05/README.md](README.md) owns provider/runtime comparison and reproduction; [EXECUTION-PLAN.md](../EXECUTION-PLAN.md) owns milestone status and roadmap. [M02 O01–O06](../M02/M02-PROTOCOL.md) (with O03/receiving superseded by [PIP00061](../../PIP00061/PIP00061.md)), [PIP00061](../../PIP00061/PIP00061.md), and [Canonical v1.8](../../../canonicals/primitives/paycrypto-primitives-canonical-architecture-reference-v1.8.md) remain authoritative. No cryptographic algorithm or standardized codec is implemented here; M05 freeze and production qualification remain downstream gates.
 
 ## Reading and decision status
 
 | Section | Authority & current status |
 |---|---|
 | [Agreed composition direction](#agreed-composition-direction) | **Agreed (C1, merged).** Independent complete policy flows, direct local bindings, resource scope, single responsibility, ordered semantic connections, failure abort, and audit criteria. |
-| [Choice table](#preliminary-choices-for-joint-discussion) | Master status of **C1–C6** (C1–C4 merged; C5–C6 and public PHP API open). |
+| [Choice table](#preliminary-choices-for-joint-discussion) | Master status of **C1–C6** (C1–C4 merged; C5 in review in PR #59; C6 and public PHP API open). |
 | [Agreed C2 authoring, admission, and ownership](#c2-joint-checkpoint--associative-authoring) | **Agreed (C2, merged).** Associative in-memory authoring, 6 required list fields, occurrence paths, diagnostics, integrated admission, readonly resolved references/nodes, and bound plan ownership. |
 | [Agreed C3 semantic compatibility](#c3-joint-checkpoint--semantic-compatibility) | **Agreed & merged (C3, Issue #52 / PR #54 at `8c78af7`).** Bounded $O(N)$ lineage checker + reached-subcomposition verification, whole `ImmutableNetworkDefinition` + field-role enforcement, `PointAdditionOutcome`, and `steps >= 1` reopening gates (`remaining-depth` amended in C4). |
-| [Agreed C4 composition granularity](#c4-joint-checkpoint--composition-granularity) | **Agreed & merged (C4, 2026-12-14, Issue #55 / PR #56 at `d771d9d`).** `1A / 2C / 3A / 4A / 5B` capability boundaries, `@network` co-reference on `admit`, 5-step `public-address` (`46` nodes), 4-step `receiving`, Entry/Assembly inspectable descriptors, formal boundary matrix, and M06/C5/C6 notes. |
+| [Agreed C4 composition granularity](#c4-joint-checkpoint--composition-granularity) | **Agreed & merged (C4, 2026-12-14, Issue #55 / PR #56 at `d771d9d`).** `1A / 2C / 3A / 4A / 5B` capability boundaries, `@network` co-reference on `admit`, 5-step `public-address` (`46` nodes), 4-step `receiving` (superseded by `PIP00061`), Entry/Assembly inspectable descriptors, formal boundary matrix, and M06/C5/C6 notes. |
+| [Agreed C5 ownership & extension](#c5-joint-checkpoint--ownership--extension) | **Agreed (C5, 2026-12-18, Issue #58, live in PR #59).** Closed shipped catalogue (`1A`), atomic paired selection (`2A`), hardened source recovery (`3A`), post-`PIP00061` unified `NetworkDefinitions` (`4A`), parameterized `ProviderWiring` (`5A`), `O1–O5`, and complete 6-surface `F3` replay (`408/408`). |
 | [C2 review cases](#remaining-joint-work) & [review record](#independent-review-and-follow-up) | Final C2 verification trail (`ea73d28` → `cf8d9ad` → `fe02905`) and carry-forwards to C3/C5/C6. |
-| [Complete composition & intent bindings](#preliminary-complete-composition-and-intent-bindings--c3c4) & [PHP sketches](#entry-points-and-results) | **C4-aligned flow tables; public PHP API unfrozen.** Entry points, provisioning, failures, and lower capabilities remain open for M05 freeze. |
+| [Complete composition & intent bindings](#preliminary-complete-composition-and-intent-bindings--c3c4) & [PHP sketches](#entry-points-and-results) | **C4/C5-aligned post-`PIP00061` flow tables; public PHP API unfrozen.** Entry points, provisioning, failures, and lower capabilities remain open for M05 freeze. |
 | [Fitness evidence](#exploratory-reuse-fitness-challenges--outside-pip-0003-delivery) & [visual index](#visual-counter-proofs-for-joint-review) | Bounded symbolic wiring checks and contract analysis; do not qualify future Taproot/CashAddr admission, providers, or execution. |
 | [Downstream acceptance](#contract-review-and-downstream-acceptance) | M06/M07 implementation and M08/M09 qualification obligations, not passed production tests. |
 
@@ -52,7 +55,7 @@ Schemas establish structure; semantic validation establishes compatible connecti
 
 ![Composition lifecycle: validated assembly, raw request admission, one selected flow and a complete result or owned failure](diagrams/composition-lifecycle.png)
 
-*(Lifecycle obligations only — does not select a compiler, interpreter, PHP layout, or prelude packaging. Structural validation runs no crypto/codec work; optional receiving-source provisioning may run eager key admission at setup.)*
+*(Lifecycle obligations only — does not select a compiler, interpreter, PHP layout, or prelude packaging. Structural validation runs no crypto/codec work; optional receiving-source provisioning was superseded by [PIP00061](../../PIP00061/PIP00061.md).)*
 
 ### Audit and reproducibility
 
@@ -80,7 +83,7 @@ For the three initial policies, the shared public flow orders: request/definitio
 | `p2sh-p2wpkh` | Same key-hash semantics | 22-byte witness redeem script `0x00 0x14` + key hash → HASH160 → admitted P2SH version byte + 20-byte script hash (21 bytes). | Base58Check of 21-byte payload. |
 | `p2wpkh` | Same key-hash semantics | Bind derived key hash directly as witness-v0 20-byte program + admitted HRP (no pass-through `program` step). | Qualified SegWit-v0 key-hash encoder. |
 
-Receiving adds ordered `(account, index)` admission and exact `(network, policy, account)` source selection, then invokes the same generic operation with `[0, index]` and adds logical `(account, 0, index)` coordinates without bypassing generic admission.
+*(Superseded by [PIP00061](../../PIP00061/PIP00061.md) at `fb7b461` / `e0e8b34`: receiving previously added ordered `(account, index)` admission and exact `(network, policy, account)` source selection delegating to generic `[0, index]` with logical `(account, 0, index)` coordinates; account cataloging and `[0, index]` receiving policy now belong to Core.)*
 
 ![Current Bitcoin policies share exact derivation and key HASH160, then use only their directly selected terminal](diagrams/bitcoin-current-policy-flow.png)
 
@@ -114,19 +117,15 @@ Agreed 2026-10-28: admitted intents select complete independent flows without a 
 | Choice | Status & agreed/proposed direction | Still open |
 |---|---|---|
 | **C1** — Execution model | **Agreed & merged ([PR #44](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/44) at `ee542e9`).** Independent flows, direct local binding, ordered semantic connections, cycle rejection, deterministic outcomes, abort, auditability. | Reopen only on concrete contradiction. |
-| **C2** — Authoring & immutable plan | **Agreed & merged ([PR #46](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/46) at `fe02905`; approved `cf8d9ad`).** Contract-defined signatures, explicit associative in-memory authoring, 6 required list fields, occurrence-path lists, integrated admission, readonly resolved references/nodes, bound operation ownership, assembly-owned receiving workflow. | Outer PHP type and concrete public API. |
-| **C3** — Semantic compatibility | **Agreed & merged ([PR #54](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/54) at [`8c78af7`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/8c78af71bed9e1098cdd8aa1b0e98c466319df9e); live-runtime `APPROVE` at `e769858` + `61/61` live rechecks after `4f9fc71`/`1f0879c`, static cross-model `APPROVE` at `1f0879c`, [Issue #52](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/52)).** Bounded $O(N)$ `BoundedLineageChecker` + `verifyCatalogueFlow()`/`verifyCatalogueRoutes()`, whole `ImmutableNetworkDefinition` + C3 field-role enforcement + single-scalar leaf projection, `PointAdditionOutcome` value object for infinity, and `steps >= 1` with 3 reopening gates. | C5 network-definition pairing; C6 `compressedPublicKey()`-on-infinity & zero-node dispatch semantics. |
-| **C4** — Composition granularity | **Agreed & merged ([PR #56](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/56) at [`d771d9d`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/d771d9d0abf2aeefdfe232ff173ded14d903e80e); dual-model `APPROVE` at `970ee39`, [Issue #55](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/55)).** `1A` single ordered admission + `@network` co-reference (`A1`); `2C` mandatory pre-HMAC depth guard inside `ckd-public-path` via `$request.relativePath` (`A2`, controlled C3 amendment, `52 -> 46` nodes); `3A` bounded-iteration `ckd-public-path` (internal `deriveChild`, Taproot output-key separate); `4A` 4-step `receiving` (no node shortcut); `5B` Entry/Assembly inspectable entry descriptors verified by unified `BoundedLineageChecker` (`A3`); raw binary internal contracts (`A4`); M06 single-parse `addScalar` note (`B`); rejected `depth>=254` provisioning & prelude-skip anti-optimizations (`C`). | C5 network-definition provisioning & source recovery; C6 single-source-of-truth dispatch/inspection & `INTERNAL_FAILURE`; M06 Q03/Q05/Q12 production tests. |
-| **C5** — Ownership & extension *(next)* | Proposed closed internal catalogue, explicit provider assembly, consumer network/account provisioning (no arbitrary public loader). | Declaration supply/versioning, [source recovery for auditors](#c5-open-question--recovery-of-the-admitted-declaration), catalogue selection & network-definition pairing, and `F3` weak-caller replay. |
-| **C6** — Setup & runtime | Ordered selected-route execution and abort agreed; eager resolution + synchronous invocation frame proposed. | Production assembly/dispatch/inspection mechanism, [bound dispatch & `F3` checks](#assembled-plan-dispatch-checks--c6), [assembly sizing & resource limits](#assembly-sizing-follow-up--c6), zero-node delivery if ever admitted, and unexpected owned-code failure classification (`INTERNAL_FAILURE` candidate). |
+| **C2** — Authoring & immutable plan | **Agreed & merged ([PR #46](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/46) at `fe02905`; approved `cf8d9ad`).** Contract-defined signatures, explicit associative in-memory authoring, 6 required list fields, occurrence-path lists, integrated admission, readonly resolved references/nodes, bound operation ownership, assembly-owned receiving workflow *(receiving workflow superseded by [PIP00061](../../PIP00061/PIP00061.md) at `fb7b461` / `e0e8b34`)*. | Outer PHP type and concrete public API. |
+| **C3** — Semantic compatibility | **Agreed & merged ([PR #54](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/54) at [`8c78af7`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/8c78af71bed9e1098cdd8aa1b0e98c466319df9e); live-runtime `APPROVE` at `e769858` + `61/61` live rechecks after `4f9fc71`/`1f0879c`, static cross-model `APPROVE` at `1f0879c`, [Issue #52](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/52)).** Bounded $O(N)$ `BoundedLineageChecker` + `verifyCatalogueFlow()`/`verifyCatalogueRoutes()`, whole `ImmutableNetworkDefinition` + C3 field-role enforcement + single-scalar leaf projection, `PointAdditionOutcome` value object for infinity, and `steps >= 1` with 3 reopening gates. | C6 `compressedPublicKey()`-on-infinity & zero-node dispatch semantics (network-definition pairing settled in C5). |
+| **C4** — Composition granularity | **Agreed & merged ([PR #56](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/56) at [`d771d9d`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/d771d9d0abf2aeefdfe232ff173ded14d903e80e); dual-model `APPROVE` at `970ee39`, [Issue #55](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/55)).** `1A` single ordered admission + `@network` co-reference (`A1`); `2C` mandatory pre-HMAC depth guard inside `ckd-public-path` via `$request.relativePath` (`A2`, controlled C3 amendment, `52 -> 46` nodes); `3A` bounded-iteration `ckd-public-path` (internal `deriveChild`, Taproot output-key separate); `4A` 4-step `receiving` (no node shortcut); `5B` Entry/Assembly inspectable entry descriptors verified by unified `BoundedLineageChecker` (`A3`); raw binary internal contracts (`A4`); M06 single-parse `addScalar` note (`B`); rejected `depth>=254` provisioning & prelude-skip anti-optimizations (`C`). *(`4A` receiving, `derive-receiving-address`, and `AccountPublicKeySource` superseded by [PIP00061](../../PIP00061/PIP00061.md) at `fb7b461` / `e0e8b34`.)* | C6 single-source-of-truth dispatch/inspection & `INTERNAL_FAILURE`; M06 Q03/Q05/Q12 production tests. |
+| **C5** — Ownership & extension | **Agreed (2026-12-18, [Issue #58](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/58), live in [PR #59](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/59); `408/408` + 45-script regression on PHP 8.3.36/8.4.27).** `1A` refined closed shipped catalogue + non-public `QualificationAssembly` (two-tier doubles); `2A` refined slim 2D `PairedCatalogueSelector`; `3A` hardened `PlanProvenance` + exact streaming SHA-256 + `SourceRecovery` + post-admission `AuditSourceCapture`; `4A` post-`PIP00061` unified `NetworkDefinitions` (`shipped()` vs. `QualificationNetworkDefinitions::fromEntries()`); `5A` hardened parameterized `ProviderWiring` (5 M06 / 6 M07 contracts) + 6-surface `F3` replay; `O1–O5`, `N1–N2`, `AO1–AO5`. | Independent review & merge of PR #59; C6 assembly/dispatch integration and M06 production wiring. |
+| **C6** — Setup & runtime *(next)* | Ordered selected-route execution and abort agreed; eager resolution + synchronous invocation frame proposed. | Production assembly/dispatch/inspection mechanism, [bound dispatch & `F3` checks](#assembled-plan-dispatch-checks--c6), [assembly sizing & resource limits](#assembly-sizing-follow-up--c6), zero-node delivery if ever admitted, and unexpected owned-code failure classification (`INTERNAL_FAILURE` candidate). |
 
 Exact PHP signatures, failure hierarchy/messages, provisioning, and provider/runtime selection also await joint review before M05 freeze.
 
-#### C5 open question — recovery of the admitted declaration
-
-- **Selection & network pairing (joint C2 decision, 2026-12-09):** the C2 choice-row fixture uses `network` only as a symbolic marker (may be empty). C5 must design how catalogue lookup returns the validated `NetworkDefinition` together with occurrence choices (checking spelling alone cannot catch a `mainnet`/`testnet` swap) and verify failure when the definition is missing or swapped ([M02 O02/O05](../M02/M02-PROTOCOL.md)).
-- **Weak-caller replay (`F3`):** repeat the [`F3` control](#independent-review-and-follow-up) on C5's externally callable selection entry (supply a `Stringable` root/set and boolean network marker) and verify raw types reach admission without coercion.
-- **Auditor source recovery:** changing a referenced composition from `finish` to `finish-copy` leaves the expanded view identical ([probe-source-retention.php](probe-source-retention.php)), and admitted plans keep no full source copy. C5 must decide how an auditor obtains and verifies the corresponding declaration (including dynamically built inputs) to replay structural admission; C6 owns step-to-implementation inspection.
+*(C5 open questions — catalogue selection/network pairing, `F3` weak-caller replay, and auditor source recovery — were resolved on 2026-12-18 under [Issue #58](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/58), live in [PR #59](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/59): see [C5 joint checkpoint — ownership & extension](#c5-joint-checkpoint--ownership--extension).)*
 
 ---
 
@@ -148,7 +147,7 @@ All agreements below passed final independent review at `cf8d9ad` and merged via
   - Field projection (single level, advertised immutable field only): `['from' => ['step' => 'derive', 'output' => 'node'], 'field' => 'publicKey']` (or `from` = input/parameter ref). No literals, casts, callbacks, or nested projections.
   - Example (`ripe.inputs` in `hash160`): `[['bytes' => ['step' => 'sha', 'output' => 'digest']]]`.
 - **Occurrence choices & selectable record (2026-11-26, 2026-12-02):** the caller passes one whole binding record carrying the declaration identity (`set`, validated via project identifier convention) and its choice list (`targets`). Each choice has exactly `at` (nonempty ordered PHP list of local step IDs from the selected root, e.g., `['right', 'end']`) and `composition`. Repeated `at` paths within one binding set fail even when pointing to the same composition.
-- **Receiving workflow ownership:** authored steps keep only three categories (`capability`, `composition`, `intent`); assembly owns the fixed receiving workflow as inspectable data (see [receiving table](#preliminary-complete-composition-and-intent-bindings--c3c4)).
+- **Receiving workflow ownership *(historical C2 decision; receiving surface superseded by [PIP00061](../../PIP00061/PIP00061.md))*:** authored steps keep only three categories (`capability`, `composition`, `intent`); see the [PIP00061 supersession note](#preliminary-complete-composition-and-intent-bindings--c3c4).
 
 #### Collection presence in the selected authoring form
 
@@ -210,7 +209,7 @@ All lab controls below ran offline in Podman on **PHP 8.3.36 and 8.4.27** (`-d o
 | Resolved origins, projections, root refs & nodes | [probe-resolved-output.php](probe-resolved-output.php), [probe-output-construction.php](probe-output-construction.php), [output-construction-cost.php](authoring-lab/output-construction-cost.php), [probe-resolved-projection.php](probe-resolved-projection.php) ([initial `433608ca`](https://github.com/lucas-rosa95/paycrypto-me-primitives-php/blob/433608ca8d7b0ffecd74066b9f4f66c8d6a5f1d9/docs/pips/PIP-0003/M05/probe-resolved-projection.php)), [probe-root-input.php](probe-root-input.php) ([prev `a1d9b299`](https://github.com/lucas-rosa95/paycrypto-me-primitives-php/blob/a1d9b29932f6cc4186072bd6f32765f4c9cf4908/docs/pips/PIP-0003/M05/probe-authoring.php)), [probe-root-parameter.php](probe-root-parameter.php), [probe-capability-node.php](probe-capability-node.php), [probe-node-consumption.php](probe-node-consumption.php) | All 56 ports across 8 reference plans are consumed (8/8 root inputs used). Readonly records reject local consumer mutations immediately; timings overlap with tuples across full admission. `--exports` (64 ignored exports): 274,600 B producer vs. 291,880 B retained-use (single table, down from 312,864 B). `--wide` (1 of 128 ports, 1 binding): first-use saved 9,944 B and cut resolution 42.16/42.65→16.88/16.90 µs (full 52.80/65.24→30.74/35.86 µs; 128/128 used added +25,088 B rebuild / +5,688 B indexed). `--projections`: P2PKH peak -272 B (-136 B others). `--root-inputs`: peak -160 B (70,408→70,248 B P2PKH; 57,840→57,680 B HASH160); single catalogue lookup cut P2PKH 261.13→239.63 µs (8.3) & 270.07→251.52 µs (8.4). `--nodes`: direct readonly node saved 270,072 B at 1,024 nodes (1,675,192 vs. 1,945,264 B; P2PKH 68,528 vs. 70,112 B; 64-ignored 240,384 vs. 274,440 B; 1,024 isolated nodes 135,224 vs. 405,560 B, 221/234 vs. 134/142 µs). |
 | Six-route assembly baseline & review threshold | [address-assembly-cost.php](authoring-lab/address-assembly-cost.php) (Xeon E5-2680 v4; 2 routes = 16 nodes / depth 2; 6 routes = 52 nodes / depth 3) | **Baseline p95 / peak / retained (Record):** 2 routes (2 reads) 363–463 µs / 53,992 B / 16,200 B; (1 read) 268–338 µs / 53,608 B / 16,200 B. 6 routes (6 reads) 1,355–1,528 µs / 98,248 B / 51,304 B (Array: 1,342–1,518 µs / 111,448 B / 65,032 B); (1 read) 654–736 µs / 97,864 B / 51,304 B (Array: 645–729 µs / 111,064 B / 65,032 B). **Joint lab threshold:** investigate reproducible 6-route p95 `> 2 ms` or incremental peak `> 128 KiB` (`131,072 B`); `--budget-fitness` (+24 KiB string = +28,672 B peak) pushed Array to 139,736–140,120 B while Record stayed at 126,536–126,920 B. One non-reproducing 2.165 ms excursion occurred on per-route Array 8.3 (retests: 1.380/1.355 ms). |
 
-**Reproduce the full 43-script C2+C3+C4 suite** from `docs/pips/PIP-0003/M05` in read-only, network-isolated PHP 8.3.36 and 8.4.27 containers (runs 35 composition probes, `php-boundary-probe.php`, 7 cost drivers, plus 8 extra modes sequentially):
+**Reproduce the full 45-script C2+C3+C4+C5 suite** from `docs/pips/PIP-0003/M05` in read-only, network-isolated PHP 8.3.36 and 8.4.27 containers (runs 37 composition probes, `php-boundary-probe.php`, 7 cost drivers, plus 8 extra modes sequentially):
 
 ```sh
 set -eu
@@ -245,7 +244,7 @@ The [independent verdict](https://github.com/paycrypto-me/paycrypto-me-primitive
 |---|---|
 | **F1** — projection fields | Selected projection reader uses exact-field checks: missing `field` names the missing key; extra `typo` / `frmo` name the unknown key ([probe-admission-sweep.php](probe-admission-sweep.php) under `pair`). |
 | **F2** — repeated composition names | Sweep moves null `inputs`/`parameters`/`outputs` or duplicate sibling step IDs between two `hash160` entries; reports one-based catalogue entry via current reader index without a second pass. |
-| **F3** — weak PHP callers | [probe-choice-boundary.php](probe-choice-boundary.php) rejects `Stringable`/boolean before coercion; secondary string-typed helpers can coerce. **Carry forward:** replay at [C5 selection](#c5-open-question--recovery-of-the-admitted-declaration) and [C6 construction](#assembled-plan-dispatch-checks--c6). |
+| **F3** — weak PHP callers | [probe-choice-boundary.php](probe-choice-boundary.php) rejects `Stringable`/boolean before coercion; secondary string-typed helpers can coerce. **Completed at C5** across all 6 externally callable surfaces ([probe-c5-provisioning-f3.php](probe-c5-provisioning-f3.php)); **carry forward** final replay to [C6 construction](#assembled-plan-dispatch-checks--c6). |
 | **F4** — list shape | Shared resolver checks target-list shape even on direct internal calls (`target-list-required` for string-keyed map; separate reasons for associative path vs. empty list). |
 | **F5** — review metadata | Issue #45, PR #46, and M05 assessment date provider evidence separately from C2 review. |
 
@@ -306,10 +305,10 @@ Joint decisions reached on **2026-12-14** under [Issue #55](https://github.com/p
 1. **`extended-public-key-admission` (`1A` + `A1`):** keep extended-key admission as one complete ordered capability over contracted `Base58Check` and `PublicPointOperations` (proven replaceable in [M04/admission-composition-probe.php](../M04/admission-composition-probe.php)). Reject naive 5-step decomposition (`1B-Naive`, permits M02 O02/O06 compound-fault precedence inversions) and staged-type decomposition (`1B-Staged`, adds 4 single-consumer intermediate types and complicates path-free `AccountPublicKeySource::fromEntries()` provisioning). **Enhancement `A1`:** bind `@network` explicitly on `admit` (`parameters: [['network' => ['parameter' => 'network']]]`) and enforce shared `networkOrigin` from `admit` through terminal `encode` in `BoundedLineageChecker`. Retain Q03/Q12 mixed-invalid runtime tests to verify internal stage order.
 2. **`remaining-depth` (`2C` + `A2`, controlled C3 amendment):** fold remaining-depth enforcement into `ckd-public-path` as its mandatory pre-HMAC/ECC guard (`count(path) <= 255 - parent.depth`). Reject `2B` (inside admission breaks path-free provisioning) and reverse the initial `2A` separate-step proposal: `remaining-depth` produced no new value (pass-through returning unchanged `$path`), duplicated the guard already mandatory inside standalone `CkdPublicDerivation::derive()`, and forced `checkedNodeOrigin`/`unmatched-depth-node` state in C3 for a bug class impossible under `2C`. **Enhancement `A2`:** project `$request.relativePath` (`admitted-relative-path`) with `parent.requestOrigin === path.requestOrigin` co-reference, cutting `public-address` from 6 to 5 steps (`52 -> 46` expanded nodes across 6 routes). Historical C2/C3 probes stay untouched and passing.
 3. **`ckd-public-path` & Taproot fitness (`3A`):** keep exact-path derivation as one bounded-iteration capability over contracted `HMAC-SHA512`, `Hash160`, and `PublicPointOperations`. Reject `3B` (5 steps/edge exploding to `1,275` steps at length `255`) and `3C` (single-edge `ckd-public-child` + loop, which breaks C1/C2's acyclic DAG or requires `255` length-specialized plans). Retain M02 O01's exact-index single-edge operation (`deriveChild`) as an internal PHP method inside `CkdPublicDerivation`. Hypothetical Taproot output-key construction remains a separate capability (fitness-only; no P2TR admission or O02 change).
-4. **`receiving` workflow (`4A`, PIP00010):** retain 4 steps (`select` → `request` [`receiving-public-request`] → `generic` [bound `derive-public-address`] → `result`). `receiving-public-request` is **not** a pass-through/rename: it constructs the normative PIP00010 path `[0, index]` (fixing branch `0`, blocking caller-supplied branches), analogous to `witness-v0-keyhash-script`. Reject `4B` (`select-and-prepare`, merges index-independent source lookup with pure `[0, index]` protocol construction and hides `selected-account-key` lineage for `1,776 B` retained heap) and reject the prevalidated-node shortcut (breaks direct generic parity under injected provider faults and fails setup).
+4. **`receiving` workflow (`4A`, PIP00010 — *superseded by [PIP00061](../../PIP00061/PIP00061.md)*):** retain 4 steps (`select` → `request` [`receiving-public-request`] → `generic` [bound `derive-public-address`] → `result`). `receiving-public-request` is **not** a pass-through/rename: it constructs the normative PIP00010 path `[0, index]` (fixing branch `0`, blocking caller-supplied branches), analogous to `witness-v0-keyhash-script`. Reject `4B` (`select-and-prepare`, merges index-independent source lookup with pure `[0, index]` protocol construction and hides `selected-account-key` lineage for `1,776 B` retained heap) and reject the prevalidated-node shortcut (breaks direct generic parity under injected provider faults and fails setup).
 5. **Raw-prelude vs. admitted-body packaging (`5B` + `A3`):** keep C2 route catalogues rooted at `(admitted-public-request, @network)` with C2's three step categories (`capability`, `composition`, `intent`). Entry/Assembly owns two inspectable structured entry descriptors verified in one unified `BoundedLineageChecker` setup pass:
    - `derive-public-address`: `raw-public-request-admission` → explicit intent router `(networkId, policy) -> (ImmutableNetworkDefinition, verified public-address route + @network)` (aligned with [composition-lifecycle.mmd](diagrams/composition-lifecycle.mmd); rejects missing/swapped routes, omitted `@network` binding, and prelude bypasses).
-   - `derive-receiving-address`: `raw-receiving-request-admission` → 4-step receiving workflow calling bound entry `derive-public-address` (rejects direct admitted `public-address` calls, prelude bypasses, foreign origins, and entry cycles).
+   - `derive-receiving-address` *(superseded by [PIP00061](../../PIP00061/PIP00061.md))*: `raw-receiving-request-admission` → 4-step receiving workflow calling bound entry `derive-public-address` (rejects direct admitted `public-address` calls, prelude bypasses, foreign origins, and entry cycles).
    - Reject `5A` (modeling `public-address-entry` as a normal C2 `'composition' => 'public-address'` either creates a routing paradox with O06 or hides dynamic 6-route dispatch and drops `@network`) and reject `5C` (adding a 4th C2 step category for two fixed public entries).
 6. **Additional agreed contracts & rejected anti-optimizations (`A4`, `B`, `C`):**
    - **`A4` (raw binary internal contracts):** `ExtendedPublicNode` and `CkdPublicDerivation` pass exact binary strings (`4B` version, `4B` parent fingerprint, `32B` chain code, `33B` compressed key); hex conversion stays confined inside adapters requiring hex.
@@ -358,7 +357,68 @@ done
 | `c4-alt-2c-4b-5b` (3-step receiving) | `46` | `1,267.28` / `1,405.73` | `1,265.76` / `1,388.92` | `106,576` / `73,368` | None |
 | `c4-alt-2a-4a-5b` (separate `depth`) | `52` | `1,324.78` / `1,470.19` | `1,338.45` / `1,460.00` | `111,792` / `79,368` | None |
 
-**C4 carry-forwards & limits:** Lab doubles verify orchestration, lineage, weak-caller guards, and failure propagation without claiming production cryptographic/provider qualification. **C5** owns catalogue declaration supply/versioning, auditor source recovery, validated `ImmutableNetworkDefinition` pairing, and `F3` replay; **C6** ensures `5B` entry descriptors remain the single source of truth for inspection and dispatch and settles `INTERNAL_FAILURE`; **M06/M07** verify internal admission order (Q03/Q12), pre-HMAC depth abort (Q04/Q05), single-parse `addScalar` (`B`), and real-adapter swaps.
+**C4 carry-forwards & limits:** Lab doubles verify orchestration, lineage, weak-caller guards, and failure propagation without claiming production cryptographic/provider qualification. **C5** settled catalogue declaration supply/versioning, auditor source recovery, validated `ImmutableNetworkDefinition` pairing, and `F3` replay below (live in [PR #59](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/59)); **C6** ensures `5B` entry descriptors remain the single source of truth for inspection and dispatch and settles `INTERNAL_FAILURE`; **M06/M07** verify internal admission order (Q03/Q12), pre-HMAC depth abort (Q04/Q05), single-parse `addScalar` (`B`), and real-adapter swaps.
+
+---
+
+<a id="c5-open-question--recovery-of-the-admitted-declaration"></a>
+
+## C5 joint checkpoint — ownership & extension
+
+Joint decisions reached on **2026-12-18** under [Issue #58](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/58), reconciled with approved [PIP00061](../../PIP00061/PIP00061.md) ([Issue #61](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/61), [`fb7b461`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/fb7b46101c48f2a1b945ffad3e927fa8a9fb055e), merged via [PR #63](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/63) at [`e0e8b34`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/e0e8b345d1ebf4964315708dd3582246114197df)), and submitted for independent review in live [PR #59](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/59) *(in review; not yet merged)*. Lab modules: [c5-lab/ownership-recovery-models.php](c5-lab/ownership-recovery-models.php) and [c5-lab/provisioning-wiring-models.php](c5-lab/provisioning-wiring-models.php).
+
+### Agreed C5 decisions (`1A / 2A / 3A / 4A-post-PIP00061 / 5A`)
+
+1. **Closed shipped catalogue & qualification boundary (`1A` refined):** ship one closed reviewed revision per release via `ShippedAssembly::buildShipped()` (M07: `bitcoin-m07-v1`, 6 routes, `46` nodes, 6 contracts) and `ShippedAssembly::buildM06P2pkh()` (M06: `bitcoin-m06-p2pkh-v1`, 3 flows, 2 routes, 5 contracts) with zero public `fromVerified(array)` bypass or `$revisionId` selector (`CP-1`). Non-public `@internal QualificationAssembly` runs the same unified verifier for Signet, C1 independent-flow fitness, and two-tier doubles (Tier 1 `ProviderWiring` vs. Tier 2 `CapabilityDouble` on contracted capabilities only). Rejects `1B` (`MutablePublicRegistry`), `1C` (`HardcodedClosedAssembly`), and `1D` (`PublicConsumerCatalogueAssembly`).
+2. **Atomic paired catalogue selection (`2A` refined):** `PairedCatalogueSelector::fromBindingRows()` admits an ordered PHP list of binding rows (never an associative map) against unified immutable `NetworkDefinitions`, rejecting duplicate routes and duplicate occurrence paths (`CP-2.1`/`CP-2.2`). Pre-materializes a 2D table (`$selectionsByNetwork[$networkId][$policy]`) with one runtime entry `select(mixed $network, mixed $policy)` returning `NetworkPairedSelection` in $O(1)$ with zero heap allocation (`O2`). Rejects `2B` (split symbolic selection), `2C` (prefix-inferred `xpub`/`ypub`/`zpub` routing), and `2D` (per-row embedded definitions permitting cross-policy divergence).
+3. **Hardened auditor source recovery (`3A` hardened) & [Issue #53](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/53) boundary:** admitted plans retain compact deduplicated `PlanProvenance` (`revisionId`, `catalogueDigest`, `bindingSetId`, `root`, `targetsDigest`, and injective length-prefixed `occurrenceCompositionMap` `CP-3.4`, distinguishing `finish` vs. `finish-copy`). `SourceRecovery::recoverShipped()` independently loads shipped declarations, verifies `revisionId`/`catalogueDigest`/`bindingSetId`/`targets`, and replays full C2/C3/C4 admission (`CP-3.2`). Opt-in `AuditSourceCapture` records dynamic `(source, targets)` strictly post-admission (`CP-3.1`). Rejects `3B` (retained shared snapshot, `+36,944 B`) and `3C` (digest-only). **Non-overlapping boundary:** C5 `3A` covers in-memory C2 source recovery; Issue #53 separately owns software supply-chain provenance.
+4. **Unified network provisioning (`4A` post-`PIP00061`):** one unified `NetworkDefinitions` registry exposes only closed `NetworkDefinitions::shipped()` publicly (admitting M02 `mainnet`/`testnet`; zero caller catalogue or `testMode` flag). Non-public `@internal QualificationNetworkDefinitions::fromEntries()` shares the exact same pair-list parser for Signet, equivalent reorderings, and negative controls. Per approved [PIP00061](../../PIP00061/PIP00061.md) (`fb7b461`, PR #63 at `e0e8b34`), `AccountPublicKeySource` and all receiving-only capabilities/descriptors are removed from Primitives and returned to Core.
+5. **Explicit provider wiring (`5A` hardened) & complete 6-surface `F3` replay:** `ProviderWiring` binds one qualified provider per required contract via pair-lists parameterized by profile (`REQUIRED_M06_P2PKH_CONTRACTS` = 5 omitting `segwit-v0-keyhash-encoder`; `REQUIRED_M07_CONTRACTS` = 6), runs `LabEnvironmentCheck` (`ENVIRONMENT_FAILURE`), enforces raw `mixed` ingress on `fromEntries()`/`providerFor()` (`CP-5.1`), normalizes faults to `PROVIDER_FAILURE`, and aborts immediately (rejects `5B` fallback chains and `5C` embedded providers). Replays [`F3`](#independent-review-and-follow-up) (`strict_types=0`) across all 6 externally callable surfaces: `PairedCatalogueSelector`, `ImmutableNetworkDefinition::fromEntries()`, `NetworkDefinitions`/`QualificationNetworkDefinitions`, `ProviderWiring`, `QualificationCatalogue::fromInMemory()`, and `PlanProvenance::compositionAt()`.
+
+### Adopted optimizations (`O1–O5`), M06 notes (`N1–N2`) & rejected anti-optimizations (`AO1–AO5`)
+
+| ID | Scope | Agreed rule & observed effect |
+|---|---|---|
+| **`O1`** | Setup pipeline | Release per-route `SemanticReport` inside the route loop (retaining only 3 scalars for `5B`, unset after `5B`), reuse `$sel->targets` directly, verify public `derive-public-address` `5B` entry only. |
+| **`O2`** (`M1`/`M3`) | Runtime selection | Slim pre-materialized 2D `PairedCatalogueSelector` (removing `selectById()`/`selectWithSymbolicRow()`) + fast-path `===` check in `NetworkDefinitions::resolveEquivalent()` (`171.0–172.7 ns/op`, `0 B` heap). |
+| **`O3`** | Recovery digest | Zero-allocation exact-order streaming SHA-256 (`exactCatalogueDigestFromIndexedFlows()`) over indexed C2 flows (zero temp arrays, zero `sort()`, rejects all reorderings). |
+| **`O4`** | Provenance memory | Deduplicate immutable `PlanProvenance` across routes sharing `(set, root, targetsDigest)` (e.g., `mainnet/p2pkh === testnet/p2pkh`). |
+| **`O5`** (`CP-5.2`) | M06 profile | Clean M06 P2PKH-only subset (`bitcoin-m06-p2pkh-v1`: 3 flows, 2 routes, 5 contracts omitting `segwit-v0-keyhash-encoder`) while retaining the full 6-version O02 admission map. |
+
+- **M06 production notes (`N1`/`M2` and `N2`/`M4`, without modifying frozen C3 probes):** `N1`/`M2` precomputes a compact canonical value signature (`~45 B`) in production `ImmutableNetworkDefinition` so reconstructed-definition `semanticallyEquals()` drops `469 -> 216 ns/op`; `N2`/`M4` indexes `policyForVersion()` by tagged raw 4-byte key `'v:' . $raw4Bytes => $policy` (`178 -> 51 ns/op`, aligned with C4 `A4` raw binary and avoiding `bin2hex()`).
+- **Rejected anti-optimizations (`AO1–AO5`):** (`AO1`) replacing `semanticallyEquals()` with identifier-only or `===`-only checks; (`AO2`) skipping C2/C3/C4 admission on shipped catalogues or using global mutable assembly singletons; (`AO3`) hashing via `json_encode()`/`serialize()` (`JsonSerializeDigestPitfallControl`) or dropping `occurrenceCompositionMap` (`3C`); (`AO4`) exposing Signet or custom catalogues via a public `testMode: true` flag; (`AO5`) retaining a shared AST snapshot on production assemblies (`3B`, `+36.9 KiB` retained).
+
+### C5 laboratory evidence (PHP 8.3.36 & 8.4.27)
+
+Both C5 probes (**`408/408` checks**, `0` `E_ALL` diagnostics) and the full **45-script C2+C3+C4+C5 regression + 8 extra modes** passed offline in Podman (`--network=none`, `:ro`) on PHP 8.3.36 and 8.4.27 (`-d opcache.enable_cli=0`). Digests: `bitcoin-m07-v1` (46 nodes) `77ca8084a5c806333f2b88e4a2d34d3b5215a165dd33bdbb1ea933c1d66b621d`; `bitcoin-m06-p2pkh-v1` (3 flows, 5 contracts) `4bedb05145a8fe28d067c81632409a76fac2a370a35275f7400b0430fbee6eeb`.
+
+```sh
+set -eu
+for p in probe-c5-ownership-recovery.php probe-c5-provisioning-f3.php; do
+  php -d error_reporting=E_ALL -d display_errors=stderr -d opcache.enable_cli=0 "$p"
+done
+```
+
+| Probe | Checks / runtime | Verified behavior & limits |
+|---|---:|---|
+| [probe-c5-ownership-recovery.php](probe-c5-ownership-recovery.php) | 193 / 193 | `area1: 79`, `area2: 56`, `area3: 54`, `benchmark: 4`. Verifies `1A` closed shipped M07 (`46` nodes) & clean M06 (`3` flows, `5` contracts, 6-version O02 map), zero public `fromVerified()` bypass, `@internal QualificationAssembly` (Signet, two-tier doubles with full state wiring & allowlisted `FailureReason` containment, setup-time delegated-capability coverage, validated/reference-detached policy & contract maps, unified synthetic `\DomainException` channel, C1 fitness), `1B/1C/1D` counterexamples; `2A` slim 2D `PairedCatalogueSelector` (unified `ProvisioningException` setup/route-key taxonomy, M02 O06 Stage-1 precedence, `policy === ''` as `UNSUPPORTED_INTENT`) & `2B/2C/2D` controls; `3A` exact-order streaming SHA-256 (`O3`), deduplicated `PlanProvenance` (`O4`), injective `compositionAt()` (`CP-3.4`), shipped & non-C4 recovery (`CP-3.2`), post-admission multi-set `AuditSourceCapture` (`CP-3.1`), `3B/3C/AO3` controls, and 200-sample setup budget. |
+| [probe-c5-provisioning-f3.php](probe-c5-provisioning-f3.php) | 215 / 215 | `area4_1_network_defs: 43`, `area5_1_provider_wiring: 32`, `area5_f3_weak_callers: 136`, `benchmark: 4`. Verifies unified `NetworkDefinitions::shipped()` vs. `QualificationNetworkDefinitions::fromEntries()` and post-`PIP00061` cleanup; parameterized `ProviderWiring` (`forM06P2pkh()` 5 contracts vs. `forM07()` 6 contracts), validated `assertExactContracts()`, `providerFor()` `CP-5.1` guard, `LabEnvironmentCheck`, immediate abort (`5B/5C` controls); real `strict_types=0` `F3` replay across all 6 surfaces (including all secondary route-key, flag, and contract parameters); full end-to-end 200-sample setup budget and 10,000-op `O2` `select()` microbenchmark. |
+
+**C5 200-sample setup budget (`-d opcache.enable_cli=0`, strict `< 2 ms` / `< 128 KiB`):**
+
+| Configuration | PHP 8.3.36 median / p95 (µs) | PHP 8.4.27 median / p95 (µs) | Incremental peak / retained (B) | Notes / margin |
+|---|---:|---:|---:|---|
+| `c4-public-only-baseline` | `1,259.52` / `1,541.69` | `1,194.73` / `1,321.01` | `106,576` / `64,064` | C4 public-only baseline |
+| `c5-3a-agreed` | `1,468.10` / `1,777.85` | `1,379.93` / `1,501.46` | `116,912` / `72,176` | `~13.8 KiB` below `128 KiB` |
+| `c5-3b-shared-snapshot` | `1,491.42` / `1,793.55` | `1,404.51` / `1,519.99` | `116,912` / `109,120` | `+36,944 B` retained over `3A` |
+| `c5-3c-digest-only` | `1,397.12` / `1,670.89` | `1,321.42` / `1,434.27` | `114,304` / `70,048` | No `finish`/`finish-copy` map |
+| `c5-m06-p2pkh-clean` | `601.41` / `674.14` | `562.77` / `629.19` | `64,008` / `29,016` | M06 3-flow / 2-route clean subset |
+| **`c5-full-m07-agreed`** | **`1,490.14` / `1,659.33`** | **`1,417.68` / `1,520.96`** | **`124,664` / `74,240`** | **6 routes + `5B` + `NetworkDefinitions` + `2A` + `3A` + 6-contract `ProviderWiring` (`~6.3 KiB` below `128 KiB`)** |
+| **`c5-full-m06-p2pkh-agreed`** | **`617.08` / `667.84`** | **`597.52` / `648.49`** | **`67,936` / `30,904`** | **2 routes, 3 flows, 5-contract `ProviderWiring`** |
+
+**Runtime `select()` microbenchmark (`runtime_select_10k_o2`, 10,000 ops):** fast-path `===` **`172.7 ns/op` (8.3) / `171.0 ns/op` (8.4)** (`0 B` heap delta); reconstructed `semanticallyEquals()` **`469.7 ns/op` (8.3) / `416.1 ns/op` (8.4)** (`0 B` heap delta).
+
+**C5 carry-forwards:** **C6** owns bound plan dispatch, single-source-of-truth inspection over `5B` `derive-public-address` + `PairedCatalogueSelector` + `PlanProvenance`, `F3` replay on final construction routes, real-provider assembly sizing, and `INTERNAL_FAILURE` classification (including missing-entry guards when invoking public execution on non-C4 qualification profiles). **M06** implements `bitcoin-m06-p2pkh-v1` (3 flows, 2 routes, 5 contracts) with real adapters, M02 O02/O06 order checks, production `NetworkDefinitions::shipped()` / `ProviderWiring` wiring, and structural `@internal` enforcement (separate namespace/package or `autoload-dev` isolation so production autoloading does not expose qualification helpers such as `QualificationAssembly`, `QualificationNetworkDefinitions`, or `fromEntriesInternal()`).
 
 ---
 
@@ -394,16 +454,7 @@ Port-level expansion of C4-aligned flows (**not** frozen PHP APIs). Notation: `$
 
 At request admission, supplied `NetworkDefinition` must be semantically equivalent to the binding's definition (identifier equality alone never admits mismatched parameters).
 
-**Fixed receiving workflow (assembly-owned data, all 6 tuples):** preceded by raw `(network, account, index, policy)` prelude; delegates to the bound generic entry with `[0, index]` and no caller branch:
-
-| Step / target | Named connections | Output & required meaning |
-|---|---|---|
-| `select` / capability `account-key-selection` | `request = $request` (+ assembly-bound immutable source) | `key`: exact tuple's original serialized key, or `MISSING_ACCOUNT_MAPPING`. |
-| `request` / capability `receiving-public-request` | `request = $request`, `key = select.key` | `generic`: raw generic args `(key, [0, index], network, policy)`; no decode/derivation. |
-| `generic` / bound public entry `derive-public-address` | `request = request.generic` | `result`: full generic operation including raw admission prelude (no admitted-node shortcut). |
-| `result` / capability `receiving-address-result` | `request = $request`, `generic = generic.result` | `result`: address + logical `(account, 0, index)` after checking context/path agreement; export `result.result`. |
-
-*Evidence ([probe-receiving-operation.php](probe-receiving-operation.php)):* passed on PHP 8.3.36/8.4.27 (account 2, index 7; rejected key aborts before result; reverse edge fails setup; single source of truth for inspection, cycle checks, and invocation). Reopen C2's three-category choice if C6's assembly hides this call or needs a second wiring record.
+**Receiving workflow superseded by `PIP00061`:** approved [PIP00061](../../PIP00061/PIP00061.md) (`fb7b461`, PR #63 at `e0e8b34`) removed the fixed 4-step receiving workflow (`account-key-selection`, `receiving-public-request`, `receiving-address-result`) and `derive-receiving-address` descriptor from Primitives, leaving only the 5-step `public-address` admitted body and `derive-public-address` `5B` entry descriptor as active scope. Historical C2 evidence remains unmodified in [probe-receiving-operation.php](probe-receiving-operation.php) (passed on PHP 8.3.36/8.4.27).
 
 ---
 
@@ -415,7 +466,7 @@ Verified in [probe-semantic-lineage.php](probe-semantic-lineage.php) (61/61 cont
 
 #### Network context stability — verified in C3
 
-Verified in [probe-network-stability.php](probe-network-stability.php) (43/43 controls on PHP 8.3.36/8.4.27): `ImmutableNetworkDefinition` resists supplier-reference, reader, array, property, and `unserialize()` mutations and avoids PHP int-key coercion on all-decimal hex versions. Provisioning surface and catalogue lookup remain with C5.
+Verified in [probe-network-stability.php](probe-network-stability.php) (43/43 controls on PHP 8.3.36/8.4.27): `ImmutableNetworkDefinition` resists supplier-reference, reader, array, property, and `unserialize()` mutations and avoids PHP int-key coercion on all-decimal hex versions. Unified `NetworkDefinitions` and atomic paired selection were settled in [C5](#c5-joint-checkpoint--ownership--extension) (live in PR #59).
 
 #### Assembled plan dispatch checks — C6
 
@@ -431,7 +482,7 @@ Once real assembly exists, benchmark advertised catalogues/plans (with actual de
 
 1. **Source shape & references:** validate records, duplicates, catalogue refs, intent bindings, cycles, ports, and forward refs across every shipped intent binding (no crypto/codec work).
 2. **Operation semantics:** verify prelude, full-node/depth lineage, terminal protocol meaning, parameter roles, and result context; reject unused steps, extra branches, and label-only claims.
-3. **Explicit assembly:** bind one provider per lower contract + check runtime environment; bind receiving source eagerly if present; return immutable usable operation only if all gates pass.
+3. **Explicit assembly:** bind one provider per lower contract + check runtime environment; return immutable usable operation only if all gates pass.
 4. **Synchronous invocation:** preserve raw args → run prelude → select resolved binding → run steps in a fresh private frame publishing outputs only after boundary checks → return immutable result or unwind immediately on throw (never replacing owned reasons or falling back).
 
 **Bounded semantic lineage rules** (owned catalogue metadata, not caller-writable labels or a general theorem prover):
@@ -459,7 +510,7 @@ Proposed downstream tests (**not yet executed in production**):
 | Bind P2WPKH program to unrelated 20-byte digest / wrong HRP, or add pass-through `program` step | Setup semantic/role or extra-step rejection. |
 | Duplicate intent row, incompatible terminal, recursive subcomposition, unused extra-policy step, or reordered key admission | Setup rejection before provider work (plus mixed-invalid runtime tests for internal adapter order). |
 | Independent synthetic policy root reusing compatible resources | Validates and runs without key-hash root, fake hash, or impersonation; incompatible root/input fails setup (no public P2TR admission). |
-| Fault at key admission, depth, any CKDpub edge, hash, encoder, or receiving lookup/generic call | Exact owned reason; zero later stages, unselected policies, alternate providers/keys, or result construction. |
+| Fault at key admission, depth, any CKDpub edge, hash, or encoder | Exact owned reason; zero later stages, unselected policies, alternate providers/keys, or result construction. |
 | Plausible wrong digest/address from provider | Caught by independently anchored qualification vectors (static schema/shape checks cannot catch it). |
 | Reordered equivalent definitions + post-admission caller array mutation | Equivalent results; retained caller references cannot mutate admitted plan. |
 
@@ -565,16 +616,6 @@ final class DerivePublicAddress
         mixed $policy,
     ): PublicAddressResult;
 }
-
-final class DeriveReceivingAddress
-{
-    public function derive(
-        #[\SensitiveParameter] mixed $account,
-        #[\SensitiveParameter] mixed $index,
-        mixed $network,
-        mixed $policy,
-    ): ReceivingAddressResult;
-}
 ```
 
 - **Return/failure rule:** returns a complete immutable result or throws `Failure\PrimitivesException` (never error objects, `false`, `null`, or partial outputs). All args required; PHP call-syntax errors occur before method entry.
@@ -584,13 +625,11 @@ final class DeriveReceivingAddress
 |---|---|
 | `extendedPublicKey` | Exact PHP string, 1–160 bytes (pre-decode resource bound; decoded envelope still exact 78 bytes + valid checksum). No trimming or inference. |
 | `relativePath` | PHP list of 1–255 actual `int`s, each `0..2147483647` (copied into owned list; `count <= 255 - importedDepth` checked post-admission). |
-| `account`, `index` | Separate actual PHP `int`s in `0..2147483647` (including `0`); `account` selects a provisioned mapping (never hardened derivation); `index` attempted once. |
 | `network` | Immutable `NetworkDefinition` from validated loader (`mainnet`, `testnet` initially; data only). |
 | `policy` | Exact string `p2pkh`, `p2sh-p2wpkh`, or `p2wpkh` (wrong type = malformed input; other string = unsupported intent). |
 
-- **`PublicAddressResult`:** final immutable readonly `string $address`, `string $network` (context ID, not chain-provenance claim), `string $policy`, `array $relativePath` (`non-empty-list<int>`).
-- **`ReceivingAddressResult`:** final immutable readonly `string $address`, `string $network`, `string $policy`, `int $account`, `int $branch` (always `0`), `int $index` (address matches direct generic `[0, index]` call).
-- Neither result retains keys, chain codes, providers, diagnostics, allocator state, or an implicit string/JSON serialization contract.
+- **`PublicAddressResult`:** final immutable readonly `string $address`, `string $network` (context ID, not chain-provenance claim), `string $policy`, `array $relativePath` (`non-empty-list<int>`). Retains no keys, chain codes, providers, diagnostics, allocator state, or implicit string/JSON serialization contract.
+- **Receiving entry superseded (`PIP00061`):** approved [PIP00061](../../PIP00061/PIP00061.md) removed `DeriveReceivingAddress`, `ReceivingAddressResult`, and receiving `(account, index)` parameters from Primitives, returning account cataloging and `[0, index]` receiving policy to Core.
 
 ---
 
@@ -599,7 +638,8 @@ final class DeriveReceivingAddress
 In-memory pair-list provisioning proposal (keeps duplicate fields visible before normalization; performs no file/network/DB/container I/O):
 
 ```php
-// NetworkDefinitions::fromEntries(mixed $entries): NetworkDefinitions — mainnet row sketch
+// Internal pair-list format used by NetworkDefinitions::shipped() (closed M02 mainnet/testnet)
+// and non-public QualificationNetworkDefinitions::fromEntries(mixed $entries) — mainnet row sketch
 [
     ['identifier', 'mainnet'],
     ['p2pkhVersion', '00'],
@@ -613,10 +653,8 @@ In-memory pair-list provisioning proposal (keeps duplicate fields visible before
 ]
 ```
 
-- **Network definitions:** exact lowercase hex widths (2/8 chars → 1/4 binary bytes after shape checks); all 5 fields required once; reject unknown/duplicate/mismatched fields; reordered equivalent fields remain equivalent. Initial public loader admits only M02's mainnet/testnet catalogue (no caller-supplied catalogue or `testMode` flag; lower qualification tests Signet via a test-only catalogue). Unique-version mapping reflects O02's initial profiles, not a universal cardinality rule (Taproot would need an explicit future contract). `NetworkDefinitions::get(mixed $identifier)` returns the immutable view (wrong type = malformed, absent = unsupported intent).
-- **Account key source (`AccountPublicKeySource::fromEntries(mixed $entries, NetworkDefinitions $definitions, ExtendedPublicKeyAdmission $admission)`):** pair-list rows with `network`, `policy`, `account` (`int` field value, never array key), and `extendedPublicKey`:
-  - **Eager & atomic:** validates all row shapes, duplicate fields, and duplicate `(network, policy, account)` tuples before calling providers, then validates every key through generic `ExtendedPublicKeyAdmission` (empty list yields valid empty source). Bad rows throw `INVALID_ACCOUNT_SOURCE`; provider/environment faults keep their own category.
-  - **Lookup (`keyFor(mixed $network, mixed $policy, mixed $account): string`):** verifies semantic `NetworkDefinition` equivalence (conflict → `INVALID_DEFINITION`), returns the exact retained original serialized key (never `null`, fallback, or prevalidated-node shortcut; missing tuple → `MISSING_ACCOUNT_MAPPING`). Remaining depth for `[0, index]` is checked by generic derivation at request time.
+- **Network definitions (agreed C5 `4A`):** exact lowercase hex widths (2/8 chars → 1/4 binary bytes); all 5 fields required once; reject unknown/duplicate/mismatched fields; reordered equivalent fields remain equivalent. Public `NetworkDefinitions::shipped()` admits only M02's mainnet/testnet catalogue (no caller-supplied catalogue or `testMode` flag); non-public `QualificationNetworkDefinitions::fromEntries()` shares the exact pair-list parser for Signet and negative controls. `NetworkDefinitions::get(mixed $identifier)` and `resolveEquivalent(mixed $network)` enforce raw-type checks and semantic equivalence.
+- **Account key source superseded (`PIP00061`):** approved [PIP00061](../../PIP00061/PIP00061.md) removed `AccountPublicKeySource` and eager account-key provisioning from Primitives; Core owns merchant account cataloging and supplies account-scoped extended public keys to Primitives' stateless operation.
 - **Immutability:** rebuild nested scalar arrays to detach caller references (`readonly` alone does not detach array aliases); forbid public bypass constructors and unserialize reconstruction; forbid callbacks/providers/mutable refs. Hostile reflection/runtime modification is outside API integrity guarantees.
 
 ---
@@ -627,29 +665,26 @@ Proposed single final `Failure\PrimitivesException extends \RuntimeException` wi
 
 | `FailureReason` | Meaning |
 |---|---|
-| `MALFORMED_INPUT` / `malformed_input` | Wrong raw PHP type or malformed serialized key envelope, metadata, or recognized-version point (excludes path/account/index). |
+| `MALFORMED_INPUT` / `malformed_input` | Wrong raw PHP type or malformed serialized key envelope, metadata, or recognized-version point (excludes path bounds). |
 | `UNSUPPORTED_INTENT` / `unsupported_intent` | Well-typed network/profile or policy outside admitted set. |
 | `UNSUPPORTED_VERSION` / `unsupported_version` | Valid 78-byte envelope + metadata carrying unknown, private, or multisig version (before point check). |
 | `INCOMPATIBLE_INTENT` / `incompatible_intent` | Admitted public key conflicts with explicit validated `(network, policy)`. |
-| `PATH_BOUNDS` / `path_bounds` | Empty/non-list path, non-int or out-of-range path/account/index, 255-entry guard, or insufficient remaining BIP32 depth. |
+| `PATH_BOUNDS` / `path_bounds` | Empty/non-list path, non-int or out-of-range path element, 255-entry guard, or insufficient remaining BIP32 depth. |
 | `INVALID_CHILD` / `invalid_child` | Exact-edge HMAC left $\ge n$ or delegated tweak confirms infinity. |
 | `INVALID_DEFINITION` / `invalid_definition` | Parameter/composition/binding schema, duplicates, catalogue, semantic invariant failure, or conflicting definition at lookup. |
-| `INVALID_ACCOUNT_SOURCE` / `invalid_account_source` | Malformed, duplicate, unsupported, or incompatible provisioned mapping rows. |
-| `MISSING_ACCOUNT_MAPPING` / `missing_account_mapping` | No provisioned key for exact `(network, policy, account)`. |
 | `ENVIRONMENT_FAILURE` / `environment_failure` | Missing PHP facility, algorithm, 64-bit width, or selected provider dependency. |
 | `PROVIDER_FAILURE` / `provider_failure` | Unexpected vendor throw, wrong output type/width/shape, or broken contract. |
 
-*(Research strings `malformed_key`, `unsupported_policy`, `invalid_witness` are not public ABIs.)*
+*(Approved [PIP00061](../../PIP00061/PIP00061.md) removed `INVALID_ACCOUNT_SOURCE` / `invalid_account_source` and `MISSING_ACCOUNT_MAPPING` / `missing_account_mapping` from the active failure taxonomy; research strings `malformed_key`, `unsupported_policy`, `invalid_witness` are not public ABIs.)*
 
-**Ordered runtime validation (first failing stage wins):**
+**Ordered runtime validation (first failing stage wins; receiving lookup removed per `PIP00061`):**
 
-1. Validate `network`/definition → `relativePath` (or `account`, then `index`) → `policy` type/allowlist → key text type/160-byte bound (no codec/ECC; 255-entry guard precedes element iteration).
-2. Receiving only: exact `(network, policy, account)` lookup → invoke generic with `[0, index]`.
-3. Checked Base58Check decode → exact 78 bytes & common metadata (root requires zero fingerprint and zero child number).
-4. Public-version eligibility (unknown version + bad point → `UNSUPPORTED_VERSION`).
-5. Recognized-version point shape + finite curve validity (bad point + incompatible intent → `MALFORMED_INPUT`), then explicit intent compatibility (precedes depth).
-6. Remaining depth check → exact-path CKDpub preserving complete node.
-7. Terminal composition & delegated encoder → return immutable result.
+1. Validate `network`/definition → `relativePath` → `policy` type/allowlist → key text type/160-byte bound (no codec/ECC; 255-entry guard precedes element iteration).
+2. Checked Base58Check decode → exact 78 bytes & common metadata (root requires zero fingerprint and zero child number).
+3. Public-version eligibility (unknown version + bad point → `UNSUPPORTED_VERSION`).
+4. Recognized-version point shape + finite curve validity (bad point + incompatible intent → `MALFORMED_INPUT`), then explicit intent compatibility (precedes depth).
+5. Remaining depth check → exact-path CKDpub preserving complete node.
+6. Terminal composition & delegated encoder → return immutable result.
 
 <details>
 <summary>View detailed ordered admission and exact-path derivation</summary>
@@ -691,8 +726,8 @@ php -d error_reporting=E_ALL -d display_errors=stderr \
 **Downstream M06/M07 acceptance checklist (assign before M05 freeze; M08/M09 challenge all applicable CPs):**
 
 - **Raw ingress (strict + weak callers):** numeric strings, booleans, floats, sparse paths, 255-entry guard, int extrema, owned copies, and mixed-invalid within-shape precedence.
-- **Definitions & eager provisioning:** duplicate fields/tuples before normalization, reordered equivalent inputs, aliased caller arrays, unknown fields, mismatched profiles, constructor/unserialize bypasses.
-- **Public failure containment:** exception class/reason/message/no-previous-chain through both entry points and source construction, setup/runtime faults, and `zend.exception_ignore_args=0` traces.
+- **Definitions & provisioning:** duplicate fields/entries before normalization, reordered equivalent inputs, aliased caller arrays, unknown fields, mismatched profiles, constructor/unserialize bypasses, and exact-contract `ProviderWiring`.
+- **Public failure containment:** exception class/reason/message/no-previous-chain through the public entry point, definition/wiring setup, and runtime faults, plus `zend.exception_ignore_args=0` traces.
 - **Composition setup (M06):** reject cycles, unknown capabilities, duplicate bindings, missing ports, same-width semantic swaps, reordered admission, wrong parameter roles, and failure-path overrides; confirm mainnet/testnet reuse parameterized declarations.
-- **Failure abort (M06/M07):** inject fault at every stage and verify zero subsequent calls, unselected policies, alternate providers, or partial results; confirm infinity aborts while zero tweak succeeds; verify receiving lookup failure precedes generic call and generic failure precedes receiving result construction.
-- **Anchors & parity:** preserve normative complete-node/address vectors, two real adapter swaps, independent verification against plausible wrong outputs, and full receiving vs. direct generic `[0, index]` parity (success + failure) across accounts, policies, and networks.
+- **Failure abort (M06/M07):** inject fault at every stage and verify zero subsequent calls, unselected policies, alternate providers, or partial results; confirm infinity aborts while zero tweak succeeds.
+- **Anchors & adapter swaps:** preserve normative complete-node/address vectors across all 6 `(network, policy)` pairs, two real adapter swaps, and independent verification against plausible wrong outputs *(receiving parity items removed per `PIP00061`)*.

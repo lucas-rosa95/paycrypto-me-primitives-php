@@ -112,7 +112,7 @@ Apply this profile wherever Primitives owns a textual domain identifier (declara
 The first concrete capability grounding the architecture is:
 
 ```text
-XPUB → public child derivation → public key → address construction → public receiving address
+XPUB → public child derivation → public key → address construction → public address
 ```
 
 Bitcoin provides the initial evidence base (BIP32 public derivation and common address constructions) without making the architecture Bitcoin-shaped. Shared behavior lives in reusable capabilities; protocol-specific behavior forks only where semantics diverge, keeping future protocol support proportional to what is genuinely new.
@@ -186,7 +186,7 @@ Primitives serves four audiences without becoming an exhaustive coin catalog: pa
 
 ## Project status
 
-The architecture is being established deliberately before production implementation. Contracts, edge cases, and dependency selections remain open until backed by specification evidence, compatibility tests, or focused spikes (currently in **PIP-0003 M05**, with C1–C4 merged and C5 next; see the [Execution Plan](./docs/pips/PIP-0003/EXECUTION-PLAN.md)).
+The architecture is being established deliberately before production implementation. Contracts, edge cases, and dependency selections remain open until backed by specification evidence, compatibility tests, or focused spikes (currently in **PIP-0003 M05**, with C1–C4 merged, C5 in review ([PR #59](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/59)), and C6 next; see the [Execution Plan](./docs/pips/PIP-0003/EXECUTION-PLAN.md)).
 
 - **Authoritative internals:** [canonical architecture v1.8](./docs/canonicals/primitives/paycrypto-primitives-canonical-architecture-reference-v1.8.md).
 - **PIP locations:** active PIPs live under `docs/pips/`; closed PIP workspaces are archived locally under the ignored project-root `archives/pips/` (with Git history as durable shared recovery) per [PIP Specification v1.0](./docs/specifications/paycrypto-pip-specification-v1.0.md#91-archival-eligibility-and-timing).
