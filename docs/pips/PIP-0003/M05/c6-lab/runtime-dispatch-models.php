@@ -302,8 +302,11 @@ final readonly class C6AdmittedPublicRequest
         $this->relativePath = $detachedPath;
     }
 
-    public function field(string $name): mixed
+    public function field(mixed $name): mixed
     {
+        if (!is_string($name)) {
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+        }
         if ($name === 'relativePath') {
             return [...$this->relativePath];
         }
@@ -335,21 +338,22 @@ final readonly class C6ExtendedPublicNode
     public string $publicKey;
 
     public function __construct(
-        string $version,
-        int $depth,
-        string $parentFingerprint,
-        int $childNumber,
-        #[\SensitiveParameter] string $chainCode,
-        #[\SensitiveParameter] string $publicKey,
+        mixed $version,
+        mixed $depth,
+        mixed $parentFingerprint,
+        mixed $childNumber,
+        #[\SensitiveParameter] mixed $chainCode,
+        #[\SensitiveParameter] mixed $publicKey,
     ) {
-        if (strlen($version) !== 4
-            || $depth < 0 || $depth > 255
-            || strlen($parentFingerprint) !== 4
-            || strlen($chainCode) !== 32
-            || strlen($publicKey) !== 33
+        if (!is_string($version) || strlen($version) !== 4
+            || !is_int($depth) || $depth < 0 || $depth > 255
+            || !is_string($parentFingerprint) || strlen($parentFingerprint) !== 4
+            || !is_int($childNumber) || $childNumber < 0 || $childNumber > 4294967295
+            || !is_string($chainCode) || strlen($chainCode) !== 32
+            || !is_string($publicKey) || strlen($publicKey) !== 33
             || ($publicKey[0] !== "\x02" && $publicKey[0] !== "\x03")
         ) {
-            throw new C6PrimitivesException(C6FailureReason::INTERNAL_FAILURE);
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
         }
         $this->version = '' . $version;
         $this->depth = $depth;
@@ -359,8 +363,11 @@ final readonly class C6ExtendedPublicNode
         $this->publicKey = '' . $publicKey;
     }
 
-    public function field(string $name): mixed
+    public function field(mixed $name): mixed
     {
+        if (!is_string($name)) {
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+        }
         if ($name === 'publicKey') {
             return $this->publicKey;
         }
@@ -679,14 +686,31 @@ const CAPABILITY_OWNERSHIP_METADATA = [
     ],
 ];
 
-/** Extracts an immutable scalar provider label string — NEVER exposes a live provider object. */
+/** Extracts an immutable scalar provider label string — NEVER exposes a live provider object or private/protected state. */
 function providerLabel(object $provider): string
 {
     $class = get_class($provider);
-    if (property_exists($provider, 'label') && is_string($provider->label) && $provider->label !== '') {
-        return $class . '#' . $provider->label;
+    $publicProps = get_object_vars($provider);
+    if (isset($publicProps['label']) && is_string($publicProps['label']) && $publicProps['label'] !== '') {
+        return $class . '#' . $publicProps['label'];
     }
     return $class;
+}
+
+/**
+ * Deeply detaches an array by rebuilding every nested array by value,
+ * stripping any PHP `&` reference slots from caller-supplied arrays.
+ *
+ * @param array<int|string, mixed> $input
+ * @return array<int|string, mixed>
+ */
+function detachArrayDeep(array $input): array
+{
+    $out = [];
+    foreach ($input as $k => $v) {
+        $out[$k] = is_array($v) ? detachArrayDeep($v) : $v;
+    }
+    return $out;
 }
 
 /** @return array<string, mixed> Deep-detached scalar description of a C2 resolved origin record. */
@@ -711,29 +735,106 @@ function detachOriginForInspection(mixed $origin): array
     throw new C6PrimitivesException(C6FailureReason::INTERNAL_FAILURE);
 }
 
-/** Candidate 2A: Detached readonly step inspection DTO. */
+/** Candidate 2A: Detached readonly step inspection DTO (F3-safe + deep `&`-alias detached). */
 final readonly class StepInspectionView
 {
-    /**
-     * @param list<string> $occurrencePath
-     * @param list<string> $providerContracts
-     * @param array<string, string> $providerLabels
-     * @param array<string, array<string, mixed>> $inputs
-     * @param array<string, array<string, mixed>> $parameters
-     */
+    public int $index;
+    /** @var list<string> */
+    public array $occurrencePath;
+    public string $capability;
+    public string $ownership;
+    public ?string $providerContract;
+    public ?string $providerLabel;
+    /** @var list<string> */
+    public array $providerContracts;
+    /** @var array<string, string> */
+    public array $providerLabels;
+    public ?string $tier2DoubleLabel;
+    /** @var array<string, array<string, mixed>> */
+    public array $inputs;
+    /** @var array<string, array<string, mixed>> */
+    public array $parameters;
+
     public function __construct(
-        public int $index,
-        public array $occurrencePath,
-        public string $capability,
-        public string $ownership,
-        public ?string $providerContract,
-        public ?string $providerLabel,
-        public array $providerContracts,
-        public array $providerLabels,
-        public ?string $tier2DoubleLabel,
-        public array $inputs,
-        public array $parameters,
-    ) {}
+        mixed $index,
+        mixed $occurrencePath,
+        mixed $capability,
+        mixed $ownership,
+        mixed $providerContract,
+        mixed $providerLabel,
+        mixed $providerContracts,
+        mixed $providerLabels,
+        mixed $tier2DoubleLabel,
+        mixed $inputs,
+        mixed $parameters,
+    ) {
+        if (!is_int($index) || $index < 0
+            || !is_array($occurrencePath) || !array_is_list($occurrencePath)
+            || !is_string($capability) || $capability === ''
+            || ($ownership !== 'owned' && $ownership !== 'delegated')
+            || ($providerContract !== null && (!is_string($providerContract) || $providerContract === ''))
+            || ($providerLabel !== null && (!is_string($providerLabel) || $providerLabel === ''))
+            || !is_array($providerContracts) || !array_is_list($providerContracts)
+            || !is_array($providerLabels)
+            || ($tier2DoubleLabel !== null && (!is_string($tier2DoubleLabel) || $tier2DoubleLabel === ''))
+            || !is_array($inputs)
+            || !is_array($parameters)
+        ) {
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+        }
+
+        $detachedPath = [];
+        foreach ($occurrencePath as $seg) {
+            if (!is_string($seg) || $seg === '') {
+                throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+            }
+            $detachedPath[] = $seg;
+        }
+
+        $detachedContracts = [];
+        foreach ($providerContracts as $c) {
+            if (!is_string($c) || $c === '') {
+                throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+            }
+            $detachedContracts[] = $c;
+        }
+
+        $detachedLabels = [];
+        foreach ($providerLabels as $k => $v) {
+            if (!is_string($k) || $k === '' || !is_string($v) || $v === '') {
+                throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+            }
+            $detachedLabels[$k] = $v;
+        }
+
+        $detachedInputs = [];
+        foreach ($inputs as $k => $v) {
+            if (!is_string($k) || $k === '' || !is_array($v)) {
+                throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+            }
+            $detachedInputs[$k] = detachArrayDeep($v);
+        }
+
+        $detachedParams = [];
+        foreach ($parameters as $k => $v) {
+            if (!is_string($k) || $k === '' || !is_array($v)) {
+                throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+            }
+            $detachedParams[$k] = detachArrayDeep($v);
+        }
+
+        $this->index = $index;
+        $this->occurrencePath = $detachedPath;
+        $this->capability = $capability;
+        $this->ownership = $ownership;
+        $this->providerContract = $providerContract;
+        $this->providerLabel = $providerLabel;
+        $this->providerContracts = $detachedContracts;
+        $this->providerLabels = $detachedLabels;
+        $this->tier2DoubleLabel = $tier2DoubleLabel;
+        $this->inputs = $detachedInputs;
+        $this->parameters = $detachedParams;
+    }
 
     public function __serialize(): array
     {
@@ -746,25 +847,80 @@ final readonly class StepInspectionView
     }
 }
 
-/** Candidate 2A: Detached readonly route inspection DTO. */
+/** Candidate 2A: Detached readonly route inspection DTO (F3-safe + deep `&`-alias detached). */
 final readonly class RouteInspectionView
 {
-    /**
-     * @param array<string, string> $occurrenceCompositionMap
-     * @param list<StepInspectionView> $steps
-     * @param array<string, array<string, mixed>> $exports
-     */
+    public string $routeKey;
+    public string $networkId;
+    public string $policy;
+    public string $root;
+    public string $bindingSetId;
+    public string $targetsDigest;
+    /** @var array<string, string> */
+    public array $occurrenceCompositionMap;
+    /** @var list<StepInspectionView> */
+    public array $steps;
+    /** @var array<string, array<string, mixed>> */
+    public array $exports;
+
     public function __construct(
-        public string $routeKey,
-        public string $networkId,
-        public string $policy,
-        public string $root,
-        public string $bindingSetId,
-        public string $targetsDigest,
-        public array $occurrenceCompositionMap,
-        public array $steps,
-        public array $exports,
-    ) {}
+        mixed $routeKey,
+        mixed $networkId,
+        mixed $policy,
+        mixed $root,
+        mixed $bindingSetId,
+        mixed $targetsDigest,
+        mixed $occurrenceCompositionMap,
+        mixed $steps,
+        mixed $exports,
+    ) {
+        if (!is_string($routeKey) || $routeKey === ''
+            || !is_string($networkId) || $networkId === ''
+            || !is_string($policy) || $policy === ''
+            || !is_string($root) || $root === ''
+            || !is_string($bindingSetId) || $bindingSetId === ''
+            || !is_string($targetsDigest) || $targetsDigest === ''
+            || !is_array($occurrenceCompositionMap)
+            || !is_array($steps) || !array_is_list($steps)
+            || !is_array($exports)
+        ) {
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+        }
+
+        $detachedOccMap = [];
+        foreach ($occurrenceCompositionMap as $k => $v) {
+            if (!is_string($k) || $k === '' || !is_string($v) || $v === '') {
+                throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+            }
+            $detachedOccMap[$k] = $v;
+        }
+
+        $detachedSteps = [];
+        foreach ($steps as $step) {
+            if (!$step instanceof StepInspectionView) {
+                throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+            }
+            $detachedSteps[] = $step;
+        }
+
+        $detachedExports = [];
+        foreach ($exports as $k => $v) {
+            if (!is_string($k) || $k === '' || !is_array($v)) {
+                throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+            }
+            $detachedExports[$k] = detachArrayDeep($v);
+        }
+
+        $this->routeKey = $routeKey;
+        $this->networkId = $networkId;
+        $this->policy = $policy;
+        $this->root = $root;
+        $this->bindingSetId = $bindingSetId;
+        $this->targetsDigest = $targetsDigest;
+        $this->occurrenceCompositionMap = $detachedOccMap;
+        $this->steps = $detachedSteps;
+        $this->exports = $detachedExports;
+    }
 
     public function __serialize(): array
     {
@@ -777,26 +933,89 @@ final readonly class RouteInspectionView
     }
 }
 
-/** Candidate 2A: Detached readonly assembly inspection DTO. */
+/** Candidate 2A: Detached readonly assembly inspection DTO (F3-safe + deep `&`-alias detached). */
 final readonly class AssemblyInspectionView
 {
-    /**
-     * @param list<string> $supportedRoutes
-     * @param array<string, string> $providerBindings
-     * @param array<string, string> $capabilityDoubles
-     * @param array<string, RouteInspectionView> $routes
-     */
+    public ?string $revisionId;
+    public string $boundaryKind;
+    public string $executionMode;
+    public string $catalogueDigest;
+    public ?string $preludeCapability;
+    /** @var list<string> */
+    public array $supportedRoutes;
+    /** @var array<string, string> */
+    public array $providerBindings;
+    /** @var array<string, string> */
+    public array $capabilityDoubles;
+    /** @var array<string, RouteInspectionView> */
+    public array $routes;
+
     public function __construct(
-        public ?string $revisionId,
-        public string $boundaryKind,
-        public string $executionMode,
-        public string $catalogueDigest,
-        public ?string $preludeCapability,
-        public array $supportedRoutes,
-        public array $providerBindings,
-        public array $capabilityDoubles,
-        public array $routes,
-    ) {}
+        mixed $revisionId,
+        mixed $boundaryKind,
+        mixed $executionMode,
+        mixed $catalogueDigest,
+        mixed $preludeCapability,
+        mixed $supportedRoutes,
+        mixed $providerBindings,
+        mixed $capabilityDoubles,
+        mixed $routes,
+    ) {
+        if (($revisionId !== null && (!is_string($revisionId) || $revisionId === ''))
+            || !is_string($boundaryKind) || $boundaryKind === ''
+            || !is_string($executionMode) || $executionMode === ''
+            || !is_string($catalogueDigest) || $catalogueDigest === ''
+            || ($preludeCapability !== null && (!is_string($preludeCapability) || $preludeCapability === ''))
+            || !is_array($supportedRoutes) || !array_is_list($supportedRoutes)
+            || !is_array($providerBindings)
+            || !is_array($capabilityDoubles)
+            || !is_array($routes)
+        ) {
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+        }
+
+        $detachedSupported = [];
+        foreach ($supportedRoutes as $rk) {
+            if (!is_string($rk) || $rk === '') {
+                throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+            }
+            $detachedSupported[] = $rk;
+        }
+
+        $detachedBindings = [];
+        foreach ($providerBindings as $k => $v) {
+            if (!is_string($k) || $k === '' || !is_string($v) || $v === '') {
+                throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+            }
+            $detachedBindings[$k] = $v;
+        }
+
+        $detachedDoubles = [];
+        foreach ($capabilityDoubles as $k => $v) {
+            if (!is_string($k) || $k === '' || !is_string($v) || $v === '') {
+                throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+            }
+            $detachedDoubles[$k] = $v;
+        }
+
+        $detachedRoutes = [];
+        foreach ($routes as $k => $v) {
+            if (!is_string($k) || $k === '' || !$v instanceof RouteInspectionView) {
+                throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+            }
+            $detachedRoutes[$k] = $v;
+        }
+
+        $this->revisionId = $revisionId;
+        $this->boundaryKind = $boundaryKind;
+        $this->executionMode = $executionMode;
+        $this->catalogueDigest = $catalogueDigest;
+        $this->preludeCapability = $preludeCapability;
+        $this->supportedRoutes = $detachedSupported;
+        $this->providerBindings = $detachedBindings;
+        $this->capabilityDoubles = $detachedDoubles;
+        $this->routes = $detachedRoutes;
+    }
 
     public function __serialize(): array
     {
@@ -828,8 +1047,11 @@ enum CapabilityOp: int
     case MAKE_RESULT = 11;
     case SECOND_RESULT_FIXTURE = 12;
 
-    public static function fromCapability(string $capability): self
+    public static function fromCapability(mixed $capability): self
     {
+        if (!is_string($capability)) {
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+        }
         return match ($capability) {
             'extended-public-key-admission' => self::EXTENDED_PUBLIC_KEY_ADMISSION,
             'ckd-public-path' => self::CKD_PUBLIC_PATH,
@@ -1203,8 +1425,9 @@ final readonly class ClosureRoutePipeline
 }
 
 /**
- * Dedicated internal bound route plan constructed strictly from verified C2/C3/C4/C5 components.
- * Private constructor prevents callers from forging or editing plan nodes/exports.
+ * Dedicated internal bound route plan constructed strictly from verified C2/C3/C4/C5 pipelines.
+ * Private constructor AND proof-enforcing static factories make it impossible for callers to forge
+ * arbitrary nodes/exports or mint zeroNodeOptIn = true without passing both opt-in AND C3 verification.
  */
 final readonly class BoundRoutePlan
 {
@@ -1225,32 +1448,450 @@ final readonly class BoundRoutePlan
     ) {}
 
     /**
-     * @internal Constructed strictly by verified assembly builders and ZeroNodeDispatchGate.
+     * Verified C6 setup pipeline:
+     *   1. C2 catalogue read (single-read $indexOnce = true or per-route comparative $indexOnce = false)
+     *   2. Explicit AssemblyLimits enforcement BEFORE unbounded expansion allocation
+     *   3. Streaming exact-order SHA-256 catalogue digest
+     *   4. PairedCatalogueSelector + per-route C2/C3/C4 verification + deduplicated PlanProvenance
+     *   5. Private BoundRoutePlan construction (always zeroNodeOptIn = false)
+     *   6. 5B derive-public-address descriptor verification (for C4 public-address mode)
      *
-     * @param list<ProbeCapabilityNode> $nodes
-     * @param array<string, mixed> $outputs
+     * @param list<array<string, mixed>> $source
+     * @param list<array{network: string, policy: string, set: string, root: string, targets: list<array{at: list<string>, composition: string}>}> $bindingRows
+     * @param ?array<string, true> $allowedPolicies
+     * @return array{
+     *     catalogueDigest: string,
+     *     selector: PairedCatalogueSelector,
+     *     boundPlans: array<string, BoundRoutePlan>,
+     *     preludeCapability: ?string,
+     *     c4Mode: bool,
+     *     executionMode: string
+     * }
      */
-    public static function fromVerifiedComponents(
-        string $routeKey,
-        Network $network,
-        string $policy,
-        array $nodes,
-        array $outputs,
-        PlanProvenance $provenance,
-        mixed $executionMode = '1A',
-        bool $zeroNodeOptIn = false,
-    ): self {
+    public static function buildVerifiedAssemblyData(
+        array $source,
+        NetworkDefinitions $definitions,
+        array $bindingRows,
+        ?array $allowedPolicies,
+        mixed $expectedBodyContract,
+        mixed $requireNetworkPolicyVersion,
+        mixed $c4PublicAddressMode,
+        mixed $executionMode,
+        mixed $revisionId,
+        ?AssemblyLimits $limits,
+        mixed $indexOnce = true,
+        ?AuditSourceCapture $capture = null,
+    ): array {
         $mode = validateExecutionMode($executionMode);
-        $compiledPlan = $mode === '1B' ? CompiledRoutePlan::compile($nodes, $outputs) : null;
-        $closurePipeline = $mode === '1C' ? ClosureRoutePipeline::compile($nodes, $outputs) : null;
+        if (!is_string($expectedBodyContract) || $expectedBodyContract === ''
+            || !is_bool($requireNetworkPolicyVersion)
+            || !is_bool($c4PublicAddressMode)
+            || !is_bool($indexOnce)
+            || ($revisionId !== null && (!is_string($revisionId) || $revisionId === ''))
+        ) {
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+        }
+
+        $effectiveLimits = $limits ?? AssemblyLimits::defaultLimits();
+        if (!array_is_list($source) || $source === []) {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'flows-not-list');
+        }
+        if (count($source) > $effectiveLimits->maxFlows) {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'resource-limit-exceeded');
+        }
+
+        // 1. Validate & index catalogue once (or per-route in comparative $indexOnce = false benchmark mode).
+        $flows = [];
+        try {
+            foreach ($source as $i => $row) {
+                $parsed = selectedFlow($row, $i);
+                if (count($parsed['steps']) > $effectiveLimits->maxStepsPerFlow) {
+                    throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'resource-limit-exceeded');
+                }
+                indexFlow($flows, $parsed);
+            }
+            $catalogueDigest = exactCatalogueDigestFromIndexedFlows($flows);
+            $selector = PairedCatalogueSelector::fromBindingRows(
+                $definitions,
+                $bindingRows,
+                $allowedPolicies,
+                $requireNetworkPolicyVersion,
+            );
+        } catch (C6PrimitivesException $e) {
+            throw $e;
+        } catch (ProvisioningException $e) {
+            throw new C6PrimitivesException(
+                failureReasonFromName($e->reason, C6FailureReason::INVALID_DEFINITION),
+                $e->detail ?? $e->reason,
+            );
+        } catch (Rejected|SemanticRejected|OwnershipRejected $e) {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, $e->reason);
+        }
+
+        $selections = $selector->allSelections();
+        $strictCatalogue = $c4PublicAddressMode
+            ? c4RouteCatalogue(withSeparateDepth: false, requireAdmitNetwork: true)
+            : semanticCatalogue();
+        $verifiedSubs = [];
+        $boundPlans = [];
+        $routePlansFor5B = [];
+        $routeCheckMeta = [];
+        $provenanceCache = [];
+        $totalExpandedBudget = 0;
+
+        foreach ($selections as $key => $sel) {
+            try {
+                if ($indexOnce) {
+                    $routeFlows = $flows;
+                } else {
+                    // Comparative per-route catalogue reading (Area 4 benchmark control).
+                    $routeFlows = [];
+                    foreach ($source as $i => $row) {
+                        $parsed = selectedFlow($row, $i);
+                        if (count($parsed['steps']) > $effectiveLimits->maxStepsPerFlow) {
+                            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'resource-limit-exceeded');
+                        }
+                        indexFlow($routeFlows, $parsed);
+                    }
+                }
+
+                // Enforce explicit expansion limits BEFORE unbounded resolvePlan() allocation!
+                enforceExpansionLimits(
+                    $routeFlows,
+                    $sel->root,
+                    $sel->targets,
+                    $effectiveLimits,
+                    $totalExpandedBudget,
+                );
+
+                $resolvedPlan = resolvePlan(
+                    $routeFlows,
+                    $sel->root,
+                    $sel->targets,
+                    $sel->network->identifier,
+                    null,
+                    $sel->set,
+                    ProbeOriginBuild::WithNodeRecords,
+                );
+                verifyReachedSubcompositionsForRoot(
+                    $routeFlows,
+                    $sel->root,
+                    $sel->targets,
+                    $sel->network->identifier,
+                    $sel->policy,
+                    $strictCatalogue,
+                    $verifiedSubs,
+                );
+
+                if ($c4PublicAddressMode) {
+                    $finalPlan = bindAdmitNetworkParameter(
+                        $resolvedPlan,
+                        null,
+                        projectRelativePath: true,
+                        bindAdmitNetwork: true,
+                    );
+                } else {
+                    $finalPlan = $resolvedPlan;
+                }
+
+                $report = BoundedLineageChecker::verify(
+                    $finalPlan,
+                    $routeFlows[$sel->root]['contract'],
+                    $sel->policy,
+                    $strictCatalogue,
+                );
+                if ($report->contract !== $expectedBodyContract) {
+                    throw new SemanticRejected('wrong-body');
+                }
+
+                if ($c4PublicAddressMode) {
+                    $resultExport = $report->exports['result'] ?? null;
+                    $routeCheckMeta[$key] = [
+                        'contract' => $report->contract,
+                        'terminalPolicy' => $resultExport?->terminalPolicy,
+                        'networkContext' => $resultExport?->networkOrigin?->context,
+                    ];
+                    unset($resultExport);
+                }
+                unset($report);
+
+                $targetsDigest = canonicalTargetsDigest($sel->targets);
+                $provKey = $sel->set . "\0" . $sel->root . "\0" . $targetsDigest;
+                if (!isset($provenanceCache[$provKey])) {
+                    $provenanceCache[$provKey] = new PlanProvenance(
+                        $catalogueDigest,
+                        $sel->set,
+                        $sel->root,
+                        $targetsDigest,
+                        collectOccurrenceCompositionMap($routeFlows, $sel->root, $sel->targets),
+                        $revisionId,
+                    );
+                }
+                $provenance = $provenanceCache[$provKey];
+
+                $compiledPlan = $mode === '1B' ? CompiledRoutePlan::compile($finalPlan['nodes'], $finalPlan['outputs']) : null;
+                $closurePipeline = $mode === '1C' ? ClosureRoutePipeline::compile($finalPlan['nodes'], $finalPlan['outputs']) : null;
+                $boundPlans[$key] = new self(
+                    '' . $key,
+                    $sel->network,
+                    '' . $sel->policy,
+                    $finalPlan['nodes'],
+                    $finalPlan['outputs'],
+                    $provenance,
+                    false,
+                    $compiledPlan,
+                    $closurePipeline,
+                );
+                if ($c4PublicAddressMode) {
+                    $routePlansFor5B[$key] = ['plan' => $finalPlan];
+                }
+                unset($resolvedPlan, $finalPlan, $routeFlows);
+            } catch (C6PrimitivesException $e) {
+                throw $e;
+            } catch (Rejected|SemanticRejected|OwnershipRejected $e) {
+                throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, $e->reason);
+            } catch (ProvisioningException $e) {
+                throw new C6PrimitivesException(
+                    failureReasonFromName($e->reason, C6FailureReason::INVALID_DEFINITION),
+                    $e->detail ?? $e->reason,
+                );
+            }
+        }
+
+        unset($flows, $routeFlows, $verifiedSubs, $strictCatalogue, $provenanceCache, $sel, $key);
+
+        $preludeCapability = null;
+        if ($c4PublicAddressMode) {
+            try {
+                $publicDesc = $selector->toPublicEntryDescriptor();
+                $verifiedEntry = verifyPublicEntryDescriptorForSelections(
+                    $publicDesc,
+                    $selections,
+                    $routePlansFor5B,
+                    $routeCheckMeta,
+                );
+                $preludeCapability = (string) $verifiedEntry['prelude']['target'];
+                unset($publicDesc, $verifiedEntry);
+            } catch (Rejected|SemanticRejected|OwnershipRejected $e) {
+                throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, $e->reason);
+            }
+        }
+        unset($routePlansFor5B, $routeCheckMeta, $selections);
+
+        if ($capture !== null) {
+            $capture->recordAssembly($catalogueDigest, $source, $bindingRows);
+        }
+
+        return [
+            'catalogueDigest' => $catalogueDigest,
+            'selector' => $selector,
+            'boundPlans' => $boundPlans,
+            'preludeCapability' => $preludeCapability,
+            'c4Mode' => $c4PublicAddressMode,
+            'executionMode' => $mode,
+        ];
+    }
+
+    /**
+     * Sealed zero-node opt-in builder: requires BOTH explicit per-contract opt-in AND C3 export-origin proof
+     * BEFORE minting zeroNodeOptIn = true. Rejects weak-caller scalar coercions (MALFORMED_INPUT).
+     *
+     * @param array<string, array<string, mixed>> $normalizedFlows
+     * @param list<array{at: list<string>, composition: string}> $targets
+     * @param array<string, array<string, mixed>> $c2Contracts
+     * @param array<string, mixed> $c3Catalogue
+     */
+    public static function fromVerifiedZeroNodeOptIn(
+        array $normalizedFlows,
+        mixed $root,
+        array $targets,
+        Network $network,
+        mixed $policy,
+        array $c2Contracts,
+        array $c3Catalogue,
+        mixed $explicitContractOptIn,
+        mixed $executionMode = '1A',
+        ?AssemblyLimits $limits = null,
+    ): self {
+        if (!is_string($root) || $root === ''
+            || !is_string($policy) || $policy === ''
+            || !is_bool($explicitContractOptIn)
+        ) {
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+        }
+        $mode = validateExecutionMode($executionMode);
+        if (!$explicitContractOptIn) {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'zero-node-opt-in-required');
+        }
+        if (!isset($normalizedFlows[$root])
+            || !is_array($normalizedFlows[$root])
+            || !isset($normalizedFlows[$root]['contract'])
+            || !is_string($normalizedFlows[$root]['contract'])
+        ) {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'unknown-root');
+        }
+        $contract = $normalizedFlows[$root]['contract'];
+        if (($c2Contracts[$contract]['testEmptySteps'] ?? false) !== true
+            || ($c3Catalogue['contracts'][$contract]['allowZeroStepExport'] ?? false) !== true
+        ) {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'zero-node-contract-not-opted-in');
+        }
+
+        $effectiveLimits = $limits ?? AssemblyLimits::defaultLimits();
+        $budget = 0;
+        $plan = expandFlowWithLimits(
+            $normalizedFlows,
+            $root,
+            $targets,
+            $network->identifier,
+            $effectiveLimits,
+            $budget,
+            $c2Contracts,
+            'zero-node-opt-in',
+        );
+
+        // Mandatory C3 export-origin proof BEFORE granting zeroNodeOptIn = true on BoundRoutePlan!
+        try {
+            BoundedLineageChecker::verify($plan, $contract, null, $c3Catalogue);
+        } catch (SemanticRejected $e) {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, $e->reason);
+        }
+
+        $prov = new PlanProvenance(
+            hash('sha256', 'zero-node-opt-in:' . $root . ':' . $contract),
+            'zero_node_opt_in',
+            $root,
+            canonicalTargetsDigest($targets),
+            [],
+            null,
+        );
+        $compiledPlan = $mode === '1B' ? CompiledRoutePlan::compile($plan['nodes'], $plan['outputs']) : null;
+        $closurePipeline = $mode === '1C' ? ClosureRoutePipeline::compile($plan['nodes'], $plan['outputs']) : null;
         return new self(
-            '' . $routeKey,
+            $network->identifier . '/' . $policy,
             $network,
             '' . $policy,
-            $nodes,
-            $outputs,
-            $provenance,
-            $zeroNodeOptIn,
+            $plan['nodes'],
+            $plan['outputs'],
+            $prov,
+            $plan['nodes'] === [],
+            $compiledPlan,
+            $closurePipeline,
+        );
+    }
+
+    /**
+     * Negative-control zero-node builder: ALWAYS hardcodes $nodes = [] and $zeroNodeOptIn = false
+     * (deep-detaching caller-supplied $outputs) so it can NEVER dispatch — only proves fail-closed INTERNAL_FAILURE.
+     */
+    public static function unoptedZeroNodeControl(
+        Network $network,
+        mixed $policy,
+        mixed $outputs,
+        mixed $executionMode = '1A',
+    ): self {
+        if (!is_string($policy) || $policy === '' || !is_array($outputs)) {
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+        }
+        $mode = validateExecutionMode($executionMode);
+        $detachedOutputs = detachArrayDeep($outputs);
+        $prov = new PlanProvenance(
+            hash('sha256', 'zero-node-unopted-control'),
+            'zero_node_control',
+            'zero-control',
+            canonicalTargetsDigest([]),
+            [],
+            null,
+        );
+        $compiledPlan = $mode === '1B' ? CompiledRoutePlan::compile([], $detachedOutputs) : null;
+        $closurePipeline = $mode === '1C' ? ClosureRoutePipeline::compile([], $detachedOutputs) : null;
+        return new self(
+            $network->identifier . '/' . $policy,
+            $network,
+            '' . $policy,
+            [],
+            $detachedOutputs,
+            $prov,
+            false,
+            $compiledPlan,
+            $closurePipeline,
+        );
+    }
+
+    /**
+     * @internal Verified non-empty custom-contract route builder (e.g., 1,024-node C3-verified stress fixture).
+     * Runs AssemblyLimits + C2 resolvePlan + C3 BoundedLineageChecker::verify() and ALWAYS sets zeroNodeOptIn = false.
+     *
+     * @param array<int|string, array<string, mixed>> $normalizedFlows
+     * @param list<array{at: list<string>, composition: string}> $targets
+     * @param array<string, array<string, mixed>> $c2Contracts
+     * @param array<string, mixed> $c3Catalogue
+     */
+    public static function fromVerifiedCustomRoute(
+        array $normalizedFlows,
+        mixed $root,
+        array $targets,
+        Network $network,
+        mixed $policy,
+        array $c2Contracts,
+        array $c3Catalogue,
+        mixed $executionMode = '1A',
+        ?AssemblyLimits $limits = null,
+    ): self {
+        if (!is_string($root) || $root === '' || !is_string($policy) || $policy === '') {
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+        }
+        $mode = validateExecutionMode($executionMode);
+        $rootContract = null;
+        foreach ($normalizedFlows as $flow) {
+            if (is_array($flow) && ($flow['id'] ?? null) === $root && isset($flow['contract']) && is_string($flow['contract'])) {
+                $rootContract = $flow['contract'];
+                break;
+            }
+        }
+        if ($rootContract === null) {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'unknown-root');
+        }
+
+        $effectiveLimits = $limits ?? AssemblyLimits::defaultLimits();
+        $budget = 0;
+        $plan = expandFlowWithLimits(
+            $normalizedFlows,
+            $root,
+            $targets,
+            $network->identifier,
+            $effectiveLimits,
+            $budget,
+            $c2Contracts,
+            'verified-custom-route',
+        );
+        if ($plan['nodes'] === []) {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'zero-step-not-permitted');
+        }
+        try {
+            BoundedLineageChecker::verify($plan, $rootContract, null, $c3Catalogue);
+        } catch (SemanticRejected $e) {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, $e->reason);
+        }
+
+        $prov = new PlanProvenance(
+            hash('sha256', 'verified-custom-route:' . $root . ':' . $rootContract),
+            'verified_custom_route',
+            $root,
+            canonicalTargetsDigest($targets),
+            [],
+            null,
+        );
+        $compiledPlan = $mode === '1B' ? CompiledRoutePlan::compile($plan['nodes'], $plan['outputs']) : null;
+        $closurePipeline = $mode === '1C' ? ClosureRoutePipeline::compile($plan['nodes'], $plan['outputs']) : null;
+        return new self(
+            $network->identifier . '/' . $policy,
+            $network,
+            '' . $policy,
+            $plan['nodes'],
+            $plan['outputs'],
+            $prov,
+            false,
             $compiledPlan,
             $closurePipeline,
         );
@@ -1295,7 +1936,7 @@ final readonly class UncheckedRouteArrayPlan
         array $rootParams,
         ProviderWiring $wiring,
         Network $network,
-        string $policy,
+        mixed $policy,
         #[\SensitiveParameter] ?array $expectedPath = null,
         ?AuditExecutionLog $log = null,
         C6DefectPolicy $defectPolicy = C6DefectPolicy::NORMALIZE_INTERNAL_FAILURE,
@@ -1477,8 +2118,13 @@ function admitExtendedPublicKey(
     return new C6ExtendedPublicNode($versionBin, $depth, "\x00\x00\x00\x00", 0, $chainCode, $admittedKey);
 }
 
+// Exact secp256k1 group order n (32-byte unsigned big-endian, matching C3 probe-infinity-outcome.php:83).
+const C6_SECP256K1_N_BIN = "\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xfe\xba\xae\xdc\xe6\xaf\x48\xa0\x3b\xbf\xd2\x5e\x8c\xd0\x36\x41\x41";
+
 /**
  * Owned BIP-32 public CKD path derivation (C4 2C: mandatory pre-HMAC remaining-depth guard).
+ * Enforces exact BIP-32 parse256(I_L) < n BEFORE point addition and computes the final-hop
+ * immediate parent fingerprint ONLY AFTER point addition is confirmed finite.
  * Composes contracted hmac-sha512, sha256, ripemd160, and public-point-operations providers.
  *
  * @param non-empty-list<int> $relativePath
@@ -1517,18 +2163,12 @@ function deriveCkdPublicPath(
         $il = substr($hmacOut, 0, 32);
         $ir = substr($hmacOut, 32, 32);
 
-        // Compute immediate parent fingerprint on the final hop (uses contracted sha256 + ripemd160).
-        if ($idx === $steps - 1) {
-            try {
-                $fpSha = $wiring->hashSha256($curPubKey);
-                $fpRipe = $wiring->hashRipemd160($fpSha);
-            } catch (ProvisioningException) {
-                throw new C6PrimitivesException(C6FailureReason::PROVIDER_FAILURE);
-            }
-            $parentFp = substr($fpRipe, 0, 4);
+        // BIP-32 parse256(I_L) >= n pre-ECC guard BEFORE any point operation or parent-fingerprint hash.
+        if (strcmp($il, C6_SECP256K1_N_BIN) >= 0) {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_CHILD);
         }
 
-        // Invoke public-point-operations via C6PointAdditionOutcome contract boundary.
+        // Invoke public-point-operations via C6PointAdditionOutcome contract boundary BEFORE parent fingerprint.
         // Never map an empty-string return from a legacy PublicPointOperationsProvider to confirmed infinity;
         // construct a fresh C6PrimitivesException on catch so inner provider frames never leak on the trace.
         try {
@@ -1548,7 +2188,20 @@ function deriveCkdPublicPath(
         if ($outcome->isInfinity()) {
             throw new C6PrimitivesException(C6FailureReason::INVALID_CHILD);
         }
-        $curPubKey = $outcome->compressedPublicKey();
+        $nextPubKey = $outcome->compressedPublicKey();
+
+        // Compute immediate parent fingerprint on the final hop ONLY AFTER child point is confirmed finite.
+        if ($idx === $steps - 1) {
+            try {
+                $fpSha = $wiring->hashSha256($curPubKey);
+                $fpRipe = $wiring->hashRipemd160($fpSha);
+            } catch (ProvisioningException) {
+                throw new C6PrimitivesException(C6FailureReason::PROVIDER_FAILURE);
+            }
+            $parentFp = substr($fpRipe, 0, 4);
+        }
+
+        $curPubKey = $nextPubKey;
         $curChainCode = $ir;
         ++$curDepth;
         $lastChild = $coord;
@@ -1853,18 +2506,21 @@ final class DirectNodeFrameExecutor
     public static function executeRawPlan(
         array $nodes,
         array $outputs,
-        bool $zeroNodeOptIn,
+        mixed $zeroNodeOptIn,
         #[\SensitiveParameter] array $rootInputs,
         array $rootParams,
         #[\SensitiveParameter] ProviderWiring $wiring,
         #[\SensitiveParameter] array $capabilityDoubles,
         Network $boundNetwork,
-        string $policy,
+        mixed $policy,
         #[\SensitiveParameter] ?array $expectedPath = null,
         ?AuditExecutionLog $log = null,
         C6DefectPolicy $defectPolicy = C6DefectPolicy::NORMALIZE_INTERNAL_FAILURE,
         ?NetworkDefinitions $admittedDefinitions = null,
     ): array {
+        if (!is_bool($zeroNodeOptIn) || !is_string($policy) || $policy === '') {
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+        }
         if ($nodes === [] && !$zeroNodeOptIn) {
             handleOwnedDefect('Zero-node plan dispatched without opt-in', $defectPolicy);
         }
@@ -2130,7 +2786,7 @@ final class ClosurePipelineExecutor
  * @return array<string, mixed>
  */
 function dispatchBoundRoutePlan(
-    string $executionMode,
+    mixed $executionMode,
     BoundRoutePlan $plan,
     #[\SensitiveParameter] array $rootInputs,
     array $rootParams,
@@ -2141,7 +2797,8 @@ function dispatchBoundRoutePlan(
     C6DefectPolicy $defectPolicy = C6DefectPolicy::NORMALIZE_INTERNAL_FAILURE,
     ?NetworkDefinitions $admittedDefinitions = null,
 ): array {
-    return match ($executionMode) {
+    $mode = validateExecutionMode($executionMode);
+    return match ($mode) {
         '1A' => DirectNodeFrameExecutor::execute(
             $plan,
             $rootInputs,
@@ -2305,18 +2962,21 @@ final class CompactSlotLoweringControl
      */
     public static function executeTuplePlan(
         array $tuplePlan,
-        bool $zeroNodeOptIn,
+        mixed $zeroNodeOptIn,
         #[\SensitiveParameter] array $rootInputs,
         array $rootParams,
         #[\SensitiveParameter] ProviderWiring $wiring,
         Network $boundNetwork,
-        string $policy,
+        mixed $policy,
         #[\SensitiveParameter] array $capabilityDoubles = [],
         #[\SensitiveParameter] ?array $expectedPath = null,
         ?AuditExecutionLog $log = null,
         C6DefectPolicy $defectPolicy = C6DefectPolicy::NORMALIZE_INTERNAL_FAILURE,
         ?NetworkDefinitions $admittedDefinitions = null,
     ): array {
+        if (!is_bool($zeroNodeOptIn) || !is_string($policy) || $policy === '') {
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+        }
         $steps = $tuplePlan['steps'];
         if ($steps === [] && !$zeroNodeOptIn) {
             handleOwnedDefect('Zero-node plan dispatched without opt-in', $defectPolicy);
@@ -2489,7 +3149,7 @@ function buildRouteInspectionView(
         $meta = CAPABILITY_OWNERSHIP_METADATA[$cap]
             ?? throw new C6PrimitivesException(C6FailureReason::INTERNAL_FAILURE);
 
-        $contracts = [...$meta['providerContracts']];
+        $contracts = $meta['providerContracts'];
         $stepLabels = [];
         foreach ($contracts as $c) {
             if (isset($providerBindings[$c])) {
@@ -2513,7 +3173,7 @@ function buildRouteInspectionView(
 
         $steps[] = new StepInspectionView(
             $idx,
-            [...$node->at],
+            $node->at,
             $cap,
             $meta['ownership'],
             $primaryContract,
@@ -2526,10 +3186,6 @@ function buildRouteInspectionView(
         );
     }
 
-    $occMap = [];
-    foreach ($plan->provenance->occurrenceCompositionMap as $k => $v) {
-        $occMap[$k] = $v;
-    }
     $exports = [];
     foreach ($plan->outputs as $port => $origin) {
         $exports[(string) $port] = detachOriginForInspection($origin);
@@ -2542,7 +3198,7 @@ function buildRouteInspectionView(
         $plan->provenance->rootCompositionId,
         $plan->provenance->bindingSetId,
         $plan->provenance->targetsDigest,
-        $occMap,
+        $plan->provenance->occurrenceCompositionMap,
         $steps,
         $exports,
     );
@@ -2755,211 +3411,29 @@ function buildVerifiedAssemblyDataV6(
     NetworkDefinitions $definitions,
     array $bindingRows,
     ?array $allowedPolicies,
-    string $expectedBodyContract,
-    bool $requireNetworkPolicyVersion,
-    bool $c4PublicAddressMode,
-    string $executionMode,
-    ?string $revisionId,
+    mixed $expectedBodyContract,
+    mixed $requireNetworkPolicyVersion,
+    mixed $c4PublicAddressMode,
+    mixed $executionMode,
+    mixed $revisionId,
     ?AssemblyLimits $limits,
-    bool $indexOnce = true,
+    mixed $indexOnce = true,
     ?AuditSourceCapture $capture = null,
 ): array {
-    $effectiveLimits = $limits ?? AssemblyLimits::defaultLimits();
-    if (!array_is_list($source) || $source === []) {
-        throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'flows-not-list');
-    }
-    if (count($source) > $effectiveLimits->maxFlows) {
-        throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'resource-limit-exceeded');
-    }
-
-    // 1. Validate & index catalogue once (or per-route in comparative $indexOnce = false benchmark mode).
-    $flows = [];
-    try {
-        foreach ($source as $i => $row) {
-            $parsed = selectedFlow($row, $i);
-            if (count($parsed['steps']) > $effectiveLimits->maxStepsPerFlow) {
-                throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'resource-limit-exceeded');
-            }
-            indexFlow($flows, $parsed);
-        }
-        $catalogueDigest = exactCatalogueDigestFromIndexedFlows($flows);
-        $selector = PairedCatalogueSelector::fromBindingRows(
-            $definitions,
-            $bindingRows,
-            $allowedPolicies,
-            $requireNetworkPolicyVersion,
-        );
-    } catch (C6PrimitivesException $e) {
-        throw $e;
-    } catch (ProvisioningException $e) {
-        throw new C6PrimitivesException(
-            failureReasonFromName($e->reason, C6FailureReason::INVALID_DEFINITION),
-            $e->detail ?? $e->reason,
-        );
-    } catch (Rejected|SemanticRejected|OwnershipRejected $e) {
-        throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, $e->reason);
-    }
-
-    $selections = $selector->allSelections();
-    $strictCatalogue = $c4PublicAddressMode
-        ? c4RouteCatalogue(withSeparateDepth: false, requireAdmitNetwork: true)
-        : semanticCatalogue();
-    $verifiedSubs = [];
-    $boundPlans = [];
-    $routePlansFor5B = [];
-    $routeCheckMeta = [];
-    $provenanceCache = [];
-    $totalExpandedBudget = 0;
-
-    foreach ($selections as $key => $sel) {
-        try {
-            if ($indexOnce) {
-                $routeFlows = $flows;
-            } else {
-                // Comparative per-route catalogue reading (Area 4 benchmark control).
-                $routeFlows = [];
-                foreach ($source as $i => $row) {
-                    $parsed = selectedFlow($row, $i);
-                    if (count($parsed['steps']) > $effectiveLimits->maxStepsPerFlow) {
-                        throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'resource-limit-exceeded');
-                    }
-                    indexFlow($routeFlows, $parsed);
-                }
-            }
-
-            // Enforce explicit expansion limits BEFORE unbounded resolvePlan() allocation!
-            enforceExpansionLimits(
-                $routeFlows,
-                $sel->root,
-                $sel->targets,
-                $effectiveLimits,
-                $totalExpandedBudget,
-            );
-
-            $resolvedPlan = resolvePlan(
-                $routeFlows,
-                $sel->root,
-                $sel->targets,
-                $sel->network->identifier,
-                null,
-                $sel->set,
-                ProbeOriginBuild::WithNodeRecords,
-            );
-            verifyReachedSubcompositionsForRoot(
-                $routeFlows,
-                $sel->root,
-                $sel->targets,
-                $sel->network->identifier,
-                $sel->policy,
-                $strictCatalogue,
-                $verifiedSubs,
-            );
-
-            if ($c4PublicAddressMode) {
-                $finalPlan = bindAdmitNetworkParameter(
-                    $resolvedPlan,
-                    null,
-                    projectRelativePath: true,
-                    bindAdmitNetwork: true,
-                );
-            } else {
-                $finalPlan = $resolvedPlan;
-            }
-
-            $report = BoundedLineageChecker::verify(
-                $finalPlan,
-                $routeFlows[$sel->root]['contract'],
-                $sel->policy,
-                $strictCatalogue,
-            );
-            if ($report->contract !== $expectedBodyContract) {
-                throw new SemanticRejected('wrong-body');
-            }
-
-            if ($c4PublicAddressMode) {
-                $resultExport = $report->exports['result'] ?? null;
-                $routeCheckMeta[$key] = [
-                    'contract' => $report->contract,
-                    'terminalPolicy' => $resultExport?->terminalPolicy,
-                    'networkContext' => $resultExport?->networkOrigin?->context,
-                ];
-                unset($resultExport);
-            }
-            unset($report);
-
-            $targetsDigest = canonicalTargetsDigest($sel->targets);
-            $provKey = $sel->set . "\0" . $sel->root . "\0" . $targetsDigest;
-            if (!isset($provenanceCache[$provKey])) {
-                $provenanceCache[$provKey] = new PlanProvenance(
-                    $catalogueDigest,
-                    $sel->set,
-                    $sel->root,
-                    $targetsDigest,
-                    collectOccurrenceCompositionMap($routeFlows, $sel->root, $sel->targets),
-                    $revisionId,
-                );
-            }
-            $provenance = $provenanceCache[$provKey];
-
-            $boundPlan = BoundRoutePlan::fromVerifiedComponents(
-                $key,
-                $sel->network,
-                $sel->policy,
-                $finalPlan['nodes'],
-                $finalPlan['outputs'],
-                $provenance,
-                $executionMode,
-                false,
-            );
-            $boundPlans[$key] = $boundPlan;
-            if ($c4PublicAddressMode) {
-                $routePlansFor5B[$key] = ['plan' => $finalPlan];
-            }
-            unset($resolvedPlan, $finalPlan, $routeFlows);
-        } catch (C6PrimitivesException $e) {
-            throw $e;
-        } catch (Rejected|SemanticRejected|OwnershipRejected $e) {
-            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, $e->reason);
-        } catch (ProvisioningException $e) {
-            throw new C6PrimitivesException(
-                failureReasonFromName($e->reason, C6FailureReason::INVALID_DEFINITION),
-                $e->detail ?? $e->reason,
-            );
-        }
-    }
-
-    unset($flows, $routeFlows, $verifiedSubs, $strictCatalogue, $provenanceCache, $sel, $key);
-
-    $preludeCapability = null;
-    if ($c4PublicAddressMode) {
-        try {
-            $publicDesc = $selector->toPublicEntryDescriptor();
-            $verifiedEntry = verifyPublicEntryDescriptorForSelections(
-                $publicDesc,
-                $selections,
-                $routePlansFor5B,
-                $routeCheckMeta,
-            );
-            $preludeCapability = (string) $verifiedEntry['prelude']['target'];
-            unset($publicDesc, $verifiedEntry);
-        } catch (Rejected|SemanticRejected|OwnershipRejected $e) {
-            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, $e->reason);
-        }
-    }
-    unset($routePlansFor5B, $routeCheckMeta, $selections);
-
-    if ($capture !== null) {
-        $capture->recordAssembly($catalogueDigest, $source, $bindingRows);
-    }
-
-    return [
-        'catalogueDigest' => $catalogueDigest,
-        'selector' => $selector,
-        'boundPlans' => $boundPlans,
-        'preludeCapability' => $preludeCapability,
-        'c4Mode' => $c4PublicAddressMode,
-        'executionMode' => $executionMode,
-    ];
+    return BoundRoutePlan::buildVerifiedAssemblyData(
+        $source,
+        $definitions,
+        $bindingRows,
+        $allowedPolicies,
+        $expectedBodyContract,
+        $requireNetworkPolicyVersion,
+        $c4PublicAddressMode,
+        $executionMode,
+        $revisionId,
+        $limits,
+        $indexOnce,
+        $capture,
+    );
 }
 
 /**
@@ -3066,7 +3540,7 @@ function executePublicAddressEntryV6(
 
 /**
  * Public shipped assembly boundary (C6):
- *   - Closed reviewed revisions only (M07: 6 routes, 46 nodes, 6 contracts; M06: 2 routes, 12 nodes, 5 contracts).
+ *   - Closed reviewed revisions only (M07: 6 routes, 46 nodes, 6 contracts; M06: 2 routes, 14 nodes, 5 contracts).
  *   - Tier 1 provider substitution ONLY via ProviderWiring.
  *   - Supports comparative execution modes '1A', '1B', '1C' and explicit AssemblyLimits.
  *   - Single-source-of-truth inspection via 2A DTOs (inspect()/inspectRoute()) and 2B arrays (inspectAsArray()/inspectRouteAsArray()).
@@ -3107,10 +3581,13 @@ final readonly class ShippedAssemblyV6
     public static function buildShippedWithIndexingMode(
         ProviderWiring $wiring,
         mixed $executionMode = '1A',
-        bool $indexOnce = true,
+        mixed $indexOnce = true,
         ?AssemblyLimits $limits = null,
     ): self {
         $mode = validateExecutionMode($executionMode);
+        if (!is_bool($indexOnce)) {
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+        }
         try {
             $wiring->assertExactContracts(REQUIRED_M07_CONTRACTS);
         } catch (ProvisioningException $e) {

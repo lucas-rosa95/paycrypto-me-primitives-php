@@ -544,39 +544,25 @@ final class ZeroNodeDispatchGate
 {
     /**
      * Builds an un-opted-in zero-node BoundRoutePlan (negative control for C6 fail-closed dispatch guard).
-     *
-     * @param array<string, mixed> $outputs
+     * F3-safe: rejects weak-caller scalar coercions (MALFORMED_INPUT) and always seals nodes=[] / zeroNodeOptIn=false.
      */
     public static function buildUnoptedZeroNodePlanForControl(
         Network $network,
-        string $policy,
-        array $outputs,
+        mixed $policy,
+        mixed $outputs,
         mixed $executionMode = '1A',
     ): BoundRoutePlan {
-        $prov = new PlanProvenance(
-            hash('sha256', 'zero-node-unopted-control'),
-            'zero_node_control',
-            'zero-control',
-            canonicalTargetsDigest([]),
-            [],
-            null,
-        );
-        return BoundRoutePlan::fromVerifiedComponents(
-            $network->identifier . '/' . $policy,
+        return BoundRoutePlan::unoptedZeroNodeControl(
             $network,
             $policy,
-            [],
             $outputs,
-            $prov,
             $executionMode,
-            false,
         );
     }
 
     /**
      * Future opt-in reopening builder: requires BOTH per-contract opt-in AND C3 export-origin proof.
-     * Rejects smuggling attempts (raw-untrusted-text, foreign-network-context, keyHash->scriptHash,
-     * unproved opt-in) with C6PrimitivesException(INVALID_DEFINITION).
+     * F3-safe: rejects weak-caller scalar coercions (MALFORMED_INPUT) and smuggling attempts (INVALID_DEFINITION).
      *
      * @param array<string, array<string, mixed>> $normalizedFlows
      * @param list<array{at: list<string>, composition: string}> $targets
@@ -585,68 +571,27 @@ final class ZeroNodeDispatchGate
      */
     public static function buildOptInZeroNodePlan(
         array $normalizedFlows,
-        string $root,
+        mixed $root,
         array $targets,
         Network $network,
-        string $policy,
+        mixed $policy,
         array $c2Contracts,
         array $c3Catalogue,
-        bool $explicitContractOptIn,
+        mixed $explicitContractOptIn,
         mixed $executionMode = '1A',
         ?AssemblyLimits $limits = null,
     ): BoundRoutePlan {
-        $mode = validateExecutionMode($executionMode);
-        if (!$explicitContractOptIn) {
-            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'zero-node-opt-in-required');
-        }
-        if (!isset($normalizedFlows[$root])) {
-            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'unknown-root');
-        }
-        $contract = (string) $normalizedFlows[$root]['contract'];
-        if (($c2Contracts[$contract]['testEmptySteps'] ?? false) !== true
-            || ($c3Catalogue['contracts'][$contract]['allowZeroStepExport'] ?? false) !== true
-        ) {
-            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'zero-node-contract-not-opted-in');
-        }
-
-        $effectiveLimits = $limits ?? AssemblyLimits::defaultLimits();
-        $budget = 0;
-        $plan = expandFlowWithLimits(
+        return BoundRoutePlan::fromVerifiedZeroNodeOptIn(
             $normalizedFlows,
             $root,
             $targets,
-            $network->identifier,
-            $effectiveLimits,
-            $budget,
-            $c2Contracts,
-            'zero-node-opt-in',
-        );
-
-        // Mandatory C3 export-origin proof BEFORE granting zeroNodeOptIn = true on BoundRoutePlan!
-        try {
-            BoundedLineageChecker::verify($plan, $contract, null, $c3Catalogue);
-        } catch (SemanticRejected $e) {
-            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, $e->reason);
-        }
-
-        $prov = new PlanProvenance(
-            hash('sha256', 'zero-node-opt-in:' . $root . ':' . $contract),
-            'zero_node_opt_in',
-            $root,
-            canonicalTargetsDigest($targets),
-            [],
-            null,
-        );
-
-        return BoundRoutePlan::fromVerifiedComponents(
-            $network->identifier . '/' . $policy,
             $network,
             $policy,
-            $plan['nodes'],
-            $plan['outputs'],
-            $prov,
-            $mode,
-            true,
+            $c2Contracts,
+            $c3Catalogue,
+            $explicitContractOptIn,
+            $executionMode,
+            $limits,
         );
     }
 

@@ -9,11 +9,14 @@ use M05C2Lab\ProbeRootInput;
 use M05C3Lab\ImmutableNetworkDefinition as Network;
 use M05C5Lab\AuditExecutionLog;
 use M05C5Lab\CapabilityDouble;
+use M05C5Lab\HmacSha512Provider;
 use M05C5Lab\NetworkDefinitions;
 use M05C5Lab\PlanProvenance;
 use M05C5Lab\ProviderWiring;
 use M05C5Lab\PublicPointOperationsProvider;
 use M05C5Lab\QualificationCatalogue;
+use M05C5Lab\Ripemd160Provider;
+use M05C5Lab\Sha256Provider;
 use M05C5Lab\ShippedCatalogues;
 use function M05C5Lab\defaultM06ProviderEntries;
 use function M05C5Lab\defaultProviderEntries;
@@ -369,7 +372,7 @@ foreach (['1A', '1B', '1C'] as $mode) {
     );
 }
 
-// 1.4d Private-constructor BoundRoutePlan blocks direct forgery vs negative control UncheckedRouteArrayPlan.
+// 1.4d Private-constructor & sealed BoundRoutePlan blocks direct forgery vs negative control UncheckedRouteArrayPlan.
 $check('area1_dispatch', '1.4d-bound-route-plan-private-constructor-blocks-forgery', (static function (): bool {
     try {
         new BoundRoutePlan();
@@ -378,6 +381,9 @@ $check('area1_dispatch', '1.4d-bound-route-plan-private-constructor-blocks-forge
     }
     return false;
 })());
+$check('area1_dispatch', '1.4d-b3-no-public-fromVerifiedComponents-forgery-factory',
+    !method_exists(BoundRoutePlan::class, 'fromVerifiedComponents')
+);
 $synthAsm1A = QualificationAssemblyV6::build($syntheticCat, $wiringM06);
 $check('area1_dispatch', '1.4d-qualification-default-mode-is-1A', $synthAsm1A->executionMode === '1A');
 $pairRecord = $synthAsm1A->admittedPlanRecord('synthetic/synthetic-two-results');
@@ -632,6 +638,45 @@ $check('area2_inspection', '2.4-2b-array-mutation-and-alias-detached',
     && $fresh2B['providerBindings']['sha256'] !== 'mutated-provider'
 );
 
+// 2.5 NB2 regression: providers with private/protected $label MUST inspect cleanly via get_object_vars()
+// without throwing \Error or leaking private/protected property values!
+$privateLabelSha = new class () implements Sha256Provider {
+    private string $label = 'secret-vendor';
+
+    public function hash(#[\SensitiveParameter] string $bytes): string
+    {
+        return hash('sha256', $this->label . "\0" . $bytes, true);
+    }
+};
+$protectedLabelRipe = new class () implements Ripemd160Provider {
+    protected string $label = 'secret-protected';
+
+    public function hash(#[\SensitiveParameter] string $bytes): string
+    {
+        return substr(hash('sha256', $this->label . "\0" . $bytes, true), 0, 20);
+    }
+};
+$nb2Asm = ShippedAssemblyV6::buildShipped(
+    ProviderWiring::forM07($c6ProviderEntriesM07([
+        'sha256' => $privateLabelSha,
+        'ripemd160' => $protectedLabelRipe,
+    ])),
+);
+$nb2Dto = $nb2Asm->inspect();
+$nb2Arr = $nb2Asm->inspectAsArray();
+$nb2ShaClass = get_class($privateLabelSha);
+$nb2RipeClass = get_class($protectedLabelRipe);
+$check('area2_inspection', '2.5-nb2-private-and-protected-provider-label-safe-no-error-no-leak',
+    $nb2Dto->providerBindings['sha256'] === $nb2ShaClass
+    && $nb2Arr['providerBindings']['sha256'] === $nb2ShaClass
+    && $nb2Dto->providerBindings['ripemd160'] === $nb2RipeClass
+    && $nb2Arr['providerBindings']['ripemd160'] === $nb2RipeClass
+    && !str_contains($nb2Dto->providerBindings['sha256'], 'secret-vendor')
+    && !str_contains($nb2Dto->providerBindings['ripemd160'], 'secret-protected')
+    && $nb2Dto->routes['mainnet/p2pkh']->steps[2]->providerLabel === $nb2ShaClass
+    && $nb2Dto->routes['mainnet/p2pkh']->steps[3]->providerLabel === $nb2RipeClass
+);
+
 // =========================================================================
 // AREA 3 — Failure Taxonomy (3.1A/3.1B, 3.2A/3.2B, 3.3A/3.3B),
 //          Full-Stage Abort Matrix, & #[\SensitiveParameter] Trace Redaction
@@ -762,6 +807,100 @@ $brokenLegacyAsm = ShippedAssemblyV6::buildShipped(
 $rejectsC6('area3_failures', '3.2-nb1-legacy-empty-addScalar-returns-provider-failure-not-invalid-child', C6FailureReason::PROVIDER_FAILURE,
     static fn () => $brokenLegacyAsm->derivePublic('xpub-legacy-empty', [0], $mainnet, 'p2pkh'));
 
+// B1 & NB1 (R2) regressions: exact BIP-32 I_L >= n pre-ECC guard & post-infinity parent fingerprint ordering!
+$b1Ir = str_repeat("\x22", 32);
+$b1SecpNMinus1 = "\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xfe\xba\xae\xdc\xe6\xaf\x48\xa0\x3b\xbf\xd2\x5e\x8c\xd0\x36\x41\x40";
+$b1SecpNPlus1 = "\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xfe\xba\xae\xdc\xe6\xaf\x48\xa0\x3b\xbf\xd2\x5e\x8c\xd0\x36\x41\x42";
+$b1AllFf = str_repeat("\xff", 32);
+
+$makeFixedHmac = static function (array $outputsByCall): HmacSha512Provider {
+    return new class ($outputsByCall) implements HmacSha512Provider {
+        private int $calls = 0;
+        /** @param list<string> $outputsByCall */
+        public function __construct(private readonly array $outputsByCall) {}
+        public function mac(#[\SensitiveParameter] string $key, #[\SensitiveParameter] string $data): string
+        {
+            $idx = $this->calls++;
+            return $this->outputsByCall[$idx] ?? $this->outputsByCall[count($this->outputsByCall) - 1];
+        }
+    };
+};
+
+foreach ([
+    'il-equals-n' => C6_SECP256K1_N_BIN,
+    'il-n-plus-1' => $b1SecpNPlus1,
+    'il-all-0xff' => $b1AllFf,
+] as $b1Label => $badIl) {
+    $b1Ecc = new LabC6PublicPointOperationsProvider();
+    $b1Sha = new LabC6Sha256Provider();
+    $b1Ripe = new LabC6Ripemd160Provider();
+    $b1Asm = ShippedAssemblyV6::buildShipped(
+        ProviderWiring::forM07($c6ProviderEntriesM07([
+            'hmac-sha512' => $makeFixedHmac([$badIl . $b1Ir]),
+            'public-point-operations' => $b1Ecc,
+            'sha256' => $b1Sha,
+            'ripemd160' => $b1Ripe,
+        ])),
+    );
+    $rejectsC6('area3_failures', "3.2-b1-$b1Label-invalid-child", C6FailureReason::INVALID_CHILD,
+        static fn () => $b1Asm->derivePublic('xpub-b1-test', [0], $mainnet, 'p2pkh'));
+    $check('area3_failures', "3.2-b1-$b1Label-zero-ecc-and-hash-calls",
+        $b1Ecc->addScalarCallCount() === 0
+        && $b1Sha->callCount() === 0
+        && $b1Ripe->callCount() === 0
+    );
+}
+
+// B1 multi-hop: hop 1 valid (n-1), hop 2 invalid (n) -> INVALID_CHILD after 1 ECC call and 0 fingerprint hashes!
+$b1MultiEcc = new LabC6PublicPointOperationsProvider();
+$b1MultiSha = new LabC6Sha256Provider();
+$b1MultiAsm = ShippedAssemblyV6::buildShipped(
+    ProviderWiring::forM07($c6ProviderEntriesM07([
+        'hmac-sha512' => $makeFixedHmac([$b1SecpNMinus1 . $b1Ir, C6_SECP256K1_N_BIN . $b1Ir]),
+        'public-point-operations' => $b1MultiEcc,
+        'sha256' => $b1MultiSha,
+    ])),
+);
+$rejectsC6('area3_failures', '3.2-b1-multihop-hop2-il-equals-n-invalid-child', C6FailureReason::INVALID_CHILD,
+    static fn () => $b1MultiAsm->derivePublic('xpub-b1-multihop', [0, 1], $mainnet, 'p2pkh'));
+$check('area3_failures', '3.2-b1-multihop-hop2-one-ecc-zero-sha-calls',
+    $b1MultiEcc->addScalarCallCount() === 1 && $b1MultiSha->callCount() === 0
+);
+
+// B1 valid boundary: I_L = n - 1 (just below n) MUST succeed!
+$b1ValidEcc = new LabC6PublicPointOperationsProvider();
+$b1ValidSha = new LabC6Sha256Provider();
+$b1ValidAsm = ShippedAssemblyV6::buildShipped(
+    ProviderWiring::forM07($c6ProviderEntriesM07([
+        'hmac-sha512' => $makeFixedHmac([$b1SecpNMinus1 . $b1Ir]),
+        'public-point-operations' => $b1ValidEcc,
+        'sha256' => $b1ValidSha,
+    ])),
+);
+$b1ValidRes = $b1ValidAsm->derivePublic('xpub-b1-n-minus-1', [0], $mainnet, 'p2pkh');
+$check('area3_failures', '3.2-b1-valid-il-n-minus-1-succeeds',
+    $b1ValidRes instanceof C6PublicAddressResult
+    && str_starts_with($b1ValidRes->address, 'b58:00')
+    && $b1ValidEcc->addScalarCallCount() === 1
+    && $b1ValidSha->callCount() === 2
+);
+
+// NB1 (R2) compound test: returnInfinityOnCall: 1 + LabC6Sha256Provider(failOnCall: 1)
+// MUST throw INVALID_CHILD (NOT PROVIDER_FAILURE) with sha256->callCount() === 0!
+$nb1InfEcc = new LabC6PublicPointOperationsProvider(returnInfinityOnCall: 1);
+$nb1FailSha = new LabC6Sha256Provider(failOnCall: 1);
+$nb1CompoundAsm = ShippedAssemblyV6::buildShipped(
+    ProviderWiring::forM07($c6ProviderEntriesM07([
+        'public-point-operations' => $nb1InfEcc,
+        'sha256' => $nb1FailSha,
+    ])),
+);
+$rejectsC6('area3_failures', '3.2-nb1-infinity-with-failing-sha256-throws-invalid-child-not-provider-failure', C6FailureReason::INVALID_CHILD,
+    static fn () => $nb1CompoundAsm->derivePublic('xpub-nb1-compound', [0], $mainnet, 'p2pkh'));
+$check('area3_failures', '3.2-nb1-infinity-zero-sha256-calls-before-confirmed-finite',
+    $nb1InfEcc->addScalarCallCount() === 1 && $nb1FailSha->callCount() === 0
+);
+
 // Distinguishing case (CP-2): buggy ckd-public-path omitting isInfinity() check!
 // Under 3.2A (compressedPublicKey()) -> fails loudly with INTERNAL_FAILURE.
 // Under 3.2B (compressedPublicKeyAsInvalidChild()) -> falsely passes as INVALID_CHILD!
@@ -801,13 +940,11 @@ $immutableC6Instances = [
     'CompiledStep' => new CompiledStep(0, CapabilityOp::SHA256, 'sha256', 'digest', [], [], ['sha']),
     'CompiledRoutePlan' => CompiledRoutePlan::compile([], []),
     'ClosureRoutePipeline' => ClosureRoutePipeline::compile([], []),
-    'BoundRoutePlan' => BoundRoutePlan::fromVerifiedComponents(
-        'mainnet/p2pkh',
+    'BoundRoutePlan' => BoundRoutePlan::unoptedZeroNodeControl(
         $mainnet,
         'p2pkh',
         [],
-        [],
-        $m07Asm->provenanceForRoute('mainnet/p2pkh'),
+        '1A',
     ),
     'AssemblyInspectionView' => $m07Dto,
     'RouteInspectionView' => $m07Asm->inspectRoute('mainnet/p2pkh'),

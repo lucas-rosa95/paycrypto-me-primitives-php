@@ -309,95 +309,8 @@ $rejectsC6('area4_limits_stress', '4.2a-1024-node-rejected-under-default-limits-
     },
     'resource-limit-exceeded');
 
-// Under generousForStressTest(), expand, compile BoundRoutePlan, and execute on 1A, 1B, and 1C!
-$stress1024Metrics = [];
-$stressProv = new PlanProvenance(
-    hash('sha256', 'c6-stress-1024'),
-    'c6_stress_depth_10',
-    $stress1024Fixture['root'],
-    canonicalTargetsDigest([]),
-    [],
-    null,
-);
-foreach (['1A', '1B', '1C'] as $mode) {
-    $maxStackDepth = 0;
-    $stepCallCount = 0;
-    $stressDouble = new CapabilityDouble('make-result', 'stress-1024-probe', static function (array $ctx) use (&$maxStackDepth, &$stepCallCount): string {
-        ++$stepCallCount;
-        if ($stepCallCount === 1 || $stepCallCount === 1024) {
-            $depth = count(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS));
-            if ($depth > $maxStackDepth) {
-                $maxStackDepth = $depth;
-            }
-        }
-        return 'ok:' . $stepCallCount;
-    });
-
-    // Setup memory & latency measurement (bounded expansion + BoundRoutePlan / 1A-1B-1C compilation)
-    memory_reset_peak_usage();
-    $baseMem = memory_get_usage(false);
-    $t0 = hrtime(true);
-    $budget = 0;
-    $expanded = expandFlowWithLimits(
-        $stress1024Fixture['source'],
-        $stress1024Fixture['root'],
-        [],
-        'synthetic',
-        $generousLimits,
-        $budget,
-    );
-    $boundPlan = BoundRoutePlan::fromVerifiedComponents(
-        'synthetic/stress-make-result',
-        $syntheticNet,
-        'stress-make-result',
-        $expanded['nodes'],
-        $expanded['outputs'],
-        $stressProv,
-        $mode,
-        false,
-    );
-    unset($expanded);
-    $setupNs = hrtime(true) - $t0;
-    $setupRetained = memory_get_usage(false) - $baseMem;
-    $setupPeak = memory_get_peak_usage(false) - $baseMem;
-
-    // Runtime execution measurement
-    $stepCallCount = 0;
-    $maxStackDepth = 0;
-    $rtBaseMem = memory_get_usage(false);
-    $rt0 = hrtime(true);
-    $out = dispatchBoundRoutePlan(
-        $mode,
-        $boundPlan,
-        ['address' => 'SEED'],
-        [],
-        $wiringM06,
-        ['make-result' => $stressDouble],
-    );
-    $rtNs = hrtime(true) - $rt0;
-    $rtDelta = memory_get_usage(false) - $rtBaseMem;
-
-    $check('area4_limits_stress', "4.2a-1024-node-executes-cleanly-$mode",
-        count($boundPlan->nodes) === 1024
-        && $budget === 1024
-        && $stepCallCount === 1024
-        && $out === ['result' => 'ok:1024']
-        && ($mode !== '1A' || ($boundPlan->compiledPlan === null && $boundPlan->closurePipeline === null))
-    );
-
-    $stress1024Metrics[$mode] = [
-        'nodes' => 1024,
-        'setup_us' => round($setupNs / 1000, 2),
-        'setup_peak_B' => $setupPeak,
-        'setup_retained_B' => $setupRetained,
-        'runtime_us' => round($rtNs / 1000, 2),
-        'runtime_heap_delta_B' => $rtDelta,
-        'max_stack_depth' => $maxStackDepth,
-    ];
-    unset($boundPlan);
-}
-
-// Also verify C3 BoundedLineageChecker end-to-end on a 1,024-node C3-valid sha256 chain fixture!
+// Under generousForStressTest(), build a 100% C2+C3-verified 1,024-node sha256 repeated-child chain
+// through sealed BoundRoutePlan::fromVerifiedCustomRoute(), and execute on 1A, 1B, and 1C!
 $c2ShaChainContracts = contracts();
 $c2ShaChainContracts['stress-sha-chain'] = signature(['bytes' => 'bytes'], [], ['digest' => 'digest32']);
 $c3ShaChainCatalogue = semanticCatalogue();
@@ -435,11 +348,84 @@ for ($d = 1; $d <= 10; ++$d) {
         'outputs' => [['port' => 'digest', 'source' => ['output', 'r', 'digest']]],
     ];
 }
+
+$stress1024Metrics = [];
+foreach (['1A', '1B', '1C'] as $mode) {
+    $maxStackDepth = 0;
+    $stepCallCount = 0;
+    $stressDouble = new CapabilityDouble('sha256', 'stress-1024-probe', static function (array $ctx) use (&$maxStackDepth, &$stepCallCount): string {
+        ++$stepCallCount;
+        if ($stepCallCount === 1 || $stepCallCount === 1024) {
+            $depth = count(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS));
+            if ($depth > $maxStackDepth) {
+                $maxStackDepth = $depth;
+            }
+        }
+        return str_pad('ok:' . $stepCallCount, 32, "\x00");
+    });
+
+    // Setup memory & latency measurement (bounded expansion + C3 verification + BoundRoutePlan / 1A-1B-1C compilation)
+    memory_reset_peak_usage();
+    $baseMem = memory_get_usage(false);
+    $t0 = hrtime(true);
+    $boundPlan = BoundRoutePlan::fromVerifiedCustomRoute(
+        $shaChainFlows,
+        's-10',
+        [],
+        $syntheticNet,
+        'stress-sha-chain',
+        $c2ShaChainContracts,
+        $c3ShaChainCatalogue,
+        $mode,
+        $generousLimits,
+    );
+    $setupNs = hrtime(true) - $t0;
+    $setupRetained = memory_get_usage(false) - $baseMem;
+    $setupPeak = memory_get_peak_usage(false) - $baseMem;
+
+    // Runtime execution measurement
+    $stepCallCount = 0;
+    $maxStackDepth = 0;
+    $rtBaseMem = memory_get_usage(false);
+    $rt0 = hrtime(true);
+    $out = dispatchBoundRoutePlan(
+        $mode,
+        $boundPlan,
+        ['bytes' => 'SEED'],
+        [],
+        $wiringM06,
+        ['sha256' => $stressDouble],
+    );
+    $rtNs = hrtime(true) - $rt0;
+    $rtDelta = memory_get_usage(false) - $rtBaseMem;
+
+    $check('area4_limits_stress', "4.2a-1024-node-executes-cleanly-$mode",
+        count($boundPlan->nodes) === 1024
+        && !$boundPlan->zeroNodeOptIn
+        && $stepCallCount === 1024
+        && $out === ['digest' => str_pad('ok:1024', 32, "\x00")]
+        && ($mode !== '1A' || ($boundPlan->compiledPlan === null && $boundPlan->closurePipeline === null))
+    );
+
+    $stress1024Metrics[$mode] = [
+        'nodes' => 1024,
+        'setup_us' => round($setupNs / 1000, 2),
+        'setup_peak_B' => $setupPeak,
+        'setup_retained_B' => $setupRetained,
+        'runtime_us' => round($rtNs / 1000, 2),
+        'runtime_heap_delta_B' => $rtDelta,
+        'max_stack_depth' => $maxStackDepth,
+    ];
+    unset($boundPlan);
+}
+
+// Also verify C3 BoundedLineageChecker report directly on the 1,024-node sha256 chain fixture!
 $shaBudget = 0;
 $sha1024Plan = expandFlowWithLimits($shaChainFlows, 's-10', [], 'synthetic', $generousLimits, $shaBudget, $c2ShaChainContracts);
 $sha1024Report = BoundedLineageChecker::verify($sha1024Plan, 'stress-sha-chain', null, $c3ShaChainCatalogue);
 $check('area4_limits_stress', '4.2a-1024-node-c3-bounded-lineage-verified',
     count($sha1024Plan['nodes']) === 1024
+    && $shaBudget === 1024
     && count($sha1024Report->visitedNodeKeys) === 1024
     && $sha1024Report->exports['digest']->type === 'sha256-digest'
 );
@@ -753,17 +739,245 @@ $rejectsC6('area5_f3_weak_callers', '5.6-nb2-zeroNodeDispatch-unknown-mode', C6F
     static fn () => $weak['zeroNodeDispatch']('INVALID_MODE', $optInPlanF3, ['left' => 'ADDR-L'], [], $wiringM06),
     'invalid-execution-mode');
 
-$sampleProvF3 = $shippedM07->provenanceForRoute('mainnet/p2pkh');
-$check('area5_f3_weak_callers', '5.6-nb2-boundRoutePlanFromVerified-valid-weak-caller-succeeds',
-    $weak['boundRoutePlanFromVerified']('mainnet/p2pkh', $mainnet, 'p2pkh', [], [], $sampleProvF3, '1A', false) instanceof BoundRoutePlan
+// B3 sealing proof: BoundRoutePlan has NO public unverified fromVerifiedComponents() factory!
+$check('area5_f3_weak_callers', '5.6-b3-boundRoutePlan-fromVerifiedComponents-removed',
+    !method_exists(BoundRoutePlan::class, 'fromVerifiedComponents')
 );
-foreach (['stringable' => $strMode, 'bool' => true, 'int' => 1, 'float' => 1.0, 'null' => null] as $lbl => $badMode) {
-    $rejectsC6('area5_f3_weak_callers', "5.6-nb2-boundRoutePlanFromVerified-mode-$lbl", C6FailureReason::MALFORMED_INPUT,
-        static fn () => $weak['boundRoutePlanFromVerified']('mainnet/p2pkh', $mainnet, 'p2pkh', [], [], $sampleProvF3, $badMode, false));
+$rejectsC6('area5_f3_weak_callers', '5.6-b3-fromVerifiedCustomRoute-rejects-zero-step-flow', C6FailureReason::INVALID_DEFINITION,
+    static fn () => $weak['boundRoutePlanFromCustomRoute'](
+        $suite['flows'], 'left', [], $syntheticNet, 'zero-custom', $suite['c2Contracts'], $suite['c3Catalogue'], '1A'
+    ), 'zero-step-not-permitted');
+
+// Surface 6 (B2): ZeroNodeDispatchGate::buildOptInZeroNodePlan() & buildUnoptedZeroNodePlanForControl() under weak callers!
+$check('area5_f3_weak_callers', '5.6-b2-buildOptInZeroNodePlan-valid-weak-caller-succeeds',
+    $weak['buildOptInZeroNodePlan'](
+        $suite['flows'], 'left', [], $syntheticNet, 'zero-weak-ok', $suite['c2Contracts'], $suite['c3Catalogue'], true, '1A'
+    ) instanceof BoundRoutePlan
+);
+foreach ([
+    'str-false' => 'false',
+    'str-1' => '1',
+    'int-1' => 1,
+    'int-0' => 0,
+    'null' => null,
+    'stringable' => $makeStringable('true'),
+] as $lbl => $badOptIn) {
+    $rejectsC6('area5_f3_weak_callers', "5.6-b2-buildOptInZeroNodePlan-optIn-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['buildOptInZeroNodePlan'](
+            $suite['flows'], 'left', [], $syntheticNet, 'zero-weak', $suite['c2Contracts'], $suite['c3Catalogue'], $badOptIn, '1A'
+        ));
 }
-$rejectsC6('area5_f3_weak_callers', '5.6-nb2-boundRoutePlanFromVerified-invalid-mode', C6FailureReason::INVALID_DEFINITION,
-    static fn () => $weak['boundRoutePlanFromVerified']('mainnet/p2pkh', $mainnet, 'p2pkh', [], [], $sampleProvF3, 'INVALID_MODE', false),
-    'invalid-execution-mode');
+foreach (['int' => 123, 'bool' => true, 'stringable' => $makeStringable('left'), 'null' => null, 'empty' => ''] as $lbl => $badStr) {
+    $rejectsC6('area5_f3_weak_callers', "5.6-b2-buildOptInZeroNodePlan-root-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['buildOptInZeroNodePlan'](
+            $suite['flows'], $badStr, [], $syntheticNet, 'zero-weak', $suite['c2Contracts'], $suite['c3Catalogue'], true, '1A'
+        ));
+    $rejectsC6('area5_f3_weak_callers', "5.6-b2-buildOptInZeroNodePlan-policy-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['buildOptInZeroNodePlan'](
+            $suite['flows'], 'left', [], $syntheticNet, $badStr, $suite['c2Contracts'], $suite['c3Catalogue'], true, '1A'
+        ));
+    $rejectsC6('area5_f3_weak_callers', "5.6-b2-buildUnoptedZeroNodePlanForControl-policy-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['buildUnoptedZeroNodePlanForControl']($syntheticNet, $badStr, [], '1A'));
+}
+foreach (['stringable' => $strMode, 'bool' => true, 'int' => 1, 'null' => null] as $lbl => $badMode) {
+    $rejectsC6('area5_f3_weak_callers', "5.6-b2-buildOptInZeroNodePlan-mode-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['buildOptInZeroNodePlan'](
+            $suite['flows'], 'left', [], $syntheticNet, 'zero-weak', $suite['c2Contracts'], $suite['c3Catalogue'], true, $badMode
+        ));
+    $rejectsC6('area5_f3_weak_callers', "5.6-b2-buildUnoptedZeroNodePlanForControl-mode-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['buildUnoptedZeroNodePlanForControl']($syntheticNet, 'unopted-weak', [], $badMode));
+}
+$rejectsC6('area5_f3_weak_callers', '5.6-b2-buildUnoptedZeroNodePlanForControl-outputs-non-array', C6FailureReason::MALFORMED_INPUT,
+    static fn () => $weak['buildUnoptedZeroNodePlanForControl']($syntheticNet, 'unopted-weak', 'not-array', '1A'));
+$check('area5_f3_weak_callers', '5.6-b2-buildUnoptedZeroNodePlanForControl-valid-weak-caller-succeeds',
+    $weak['buildUnoptedZeroNodePlanForControl']($syntheticNet, 'unopted-weak', [], '1A') instanceof BoundRoutePlan
+);
+
+// Surface 6 (B2): ShippedAssemblyV6::buildShippedWithIndexingMode() under weak callers!
+$check('area5_f3_weak_callers', '5.6-b2-buildShippedWithIndexingMode-valid-weak-caller-succeeds',
+    $weak['buildShippedWithIndexingMode']($wiringM07, '1A', true) instanceof ShippedAssemblyV6
+);
+foreach (['str-0' => '0', 'int-0' => 0, 'int-1' => 1, 'str-1' => '1', 'null' => null, 'stringable' => $makeStringable('1')] as $lbl => $badIdxOnce) {
+    $rejectsC6('area5_f3_weak_callers', "5.6-b2-buildShippedWithIndexingMode-indexOnce-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['buildShippedWithIndexingMode']($wiringM07, '1A', $badIdxOnce));
+}
+
+// Surface 6 (B2): DirectNodeFrameExecutor::executeRawPlan() & CompactSlotLoweringControl::executeTuplePlan() under weak callers!
+foreach (['str-false' => 'false', 'int-1' => 1, 'int-0' => 0, 'null' => null, 'stringable' => $makeStringable('true')] as $lbl => $badZeroOpt) {
+    $rejectsC6('area5_f3_weak_callers', "5.6-b2-executeRawPlan-zeroNodeOptIn-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['executeRawPlan']([], [], $badZeroOpt, [], [], $wiringM06, [], $syntheticNet, 'p2pkh'));
+    $rejectsC6('area5_f3_weak_callers', "5.6-b2-executeTuplePlan-zeroNodeOptIn-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['executeTuplePlan'](['steps' => [], 'exports' => [], 'exportSlot' => null], $badZeroOpt, [], [], $wiringM06, $syntheticNet, 'p2pkh'));
+}
+foreach (['int' => 123, 'bool' => true, 'null' => null, 'empty' => '', 'stringable' => $makeStringable('p2pkh')] as $lbl => $badPol) {
+    $rejectsC6('area5_f3_weak_callers', "5.6-b2-executeRawPlan-policy-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['executeRawPlan']([], [], true, [], [], $wiringM06, [], $syntheticNet, $badPol));
+    $rejectsC6('area5_f3_weak_callers', "5.6-b2-executeTuplePlan-policy-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['executeTuplePlan'](['steps' => [], 'exports' => [], 'exportSlot' => null], true, [], [], $wiringM06, $syntheticNet, $badPol));
+}
+
+// Surface 6 (B2): C6ExtendedPublicNode::__construct() under weak callers!
+$validVer4 = "\x04\x88\xb2\x1e";
+$validFp4 = "\x00\x00\x00\x00";
+$validCc32 = str_repeat("\x11", 32);
+$validPk33 = "\x02" . str_repeat("\x22", 32);
+$check('area5_f3_weak_callers', '5.6-b2-extendedPublicNode-valid-weak-caller-succeeds',
+    $weak['newExtendedPublicNode']($validVer4, 3, $validFp4, 0, $validCc32, $validPk33) instanceof C6ExtendedPublicNode
+);
+foreach (['int-1234' => 1234, 'stringable' => $makeStringable($validVer4), 'bool' => true, 'null' => null] as $lbl => $badVer) {
+    $rejectsC6('area5_f3_weak_callers', "5.6-b2-extendedPublicNode-version-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['newExtendedPublicNode']($badVer, 3, $validFp4, 0, $validCc32, $validPk33));
+    $rejectsC6('area5_f3_weak_callers', "5.6-b2-extendedPublicNode-parentFp-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['newExtendedPublicNode']($validVer4, 3, $badVer, 0, $validCc32, $validPk33));
+}
+foreach (['str-3' => '3', 'bool' => true, 'float' => 3.0, 'stringable' => $makeStringable('3'), 'neg' => -1, 'over-255' => 256] as $lbl => $badDepth) {
+    $rejectsC6('area5_f3_weak_callers', "5.6-b2-extendedPublicNode-depth-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['newExtendedPublicNode']($validVer4, $badDepth, $validFp4, 0, $validCc32, $validPk33));
+}
+foreach (['str-0' => '0', 'bool' => false, 'float' => 0.0, 'stringable' => $makeStringable('0'), 'neg' => -1, 'over-u32' => 4294967296] as $lbl => $badChild) {
+    $rejectsC6('area5_f3_weak_callers', "5.6-b2-extendedPublicNode-childNumber-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['newExtendedPublicNode']($validVer4, 3, $validFp4, $badChild, $validCc32, $validPk33));
+}
+$rejectsC6('area5_f3_weak_callers', '5.6-b2-extendedPublicNode-chainCode-stringable', C6FailureReason::MALFORMED_INPUT,
+    static fn () => $weak['newExtendedPublicNode']($validVer4, 3, $validFp4, 0, $makeStringable($validCc32), $validPk33));
+$rejectsC6('area5_f3_weak_callers', '5.6-b2-extendedPublicNode-publicKey-stringable', C6FailureReason::MALFORMED_INPUT,
+    static fn () => $weak['newExtendedPublicNode']($validVer4, 3, $validFp4, 0, $validCc32, $makeStringable($validPk33)));
+
+// Surface 6 (B2): StepInspectionView, RouteInspectionView, AssemblyInspectionView constructors under weak callers!
+$validStepDto = $weak['newStepInspectionView'](
+    0, ['admit'], 'extended-public-key-admission', 'owned', null, null, ['base58check'], ['base58check' => 'b58#1'], null,
+    ['request' => ['kind' => 'root-input', 'port' => 'request']], []
+);
+$validRouteDto = $weak['newRouteInspectionView'](
+    'mainnet/p2pkh', 'mainnet', 'p2pkh', 'root-flow', 'set-1', 'digest-1', ['keyhash' => 'hash160'], [$validStepDto],
+    ['result' => ['kind' => 'step-output', 'path' => ['result'], 'port' => 'result']]
+);
+$validAsmDto = $weak['newAssemblyInspectionView'](
+    'rev-1', 'shipped', '1A', 'cat-digest', 'raw-public-request-admission', ['mainnet/p2pkh'],
+    ['sha256' => 'sha#1'], [], ['mainnet/p2pkh' => $validRouteDto]
+);
+$check('area5_f3_weak_callers', '5.6-b2-inspection-dtos-valid-weak-callers-succeed',
+    $validStepDto instanceof StepInspectionView
+    && $validRouteDto instanceof RouteInspectionView
+    && $validAsmDto instanceof AssemblyInspectionView
+);
+foreach (['str-0' => '0', 'bool' => false, 'float' => 0.0, 'stringable' => $makeStringable('0'), 'neg' => -1] as $lbl => $badIdx) {
+    $rejectsC6('area5_f3_weak_callers', "5.6-b2-stepDto-index-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['newStepInspectionView'](
+            $badIdx, ['admit'], 'sha256', 'delegated', 'sha256', 'sha#1', ['sha256'], ['sha256' => 'sha#1'], null, [], []
+        ));
+}
+foreach (['int' => 123, 'bool' => true, 'stringable' => $makeStringable('sha256')] as $lbl => $badScalar) {
+    $rejectsC6('area5_f3_weak_callers', "5.6-b2-stepDto-capability-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['newStepInspectionView'](0, ['s'], $badScalar, 'owned', null, null, [], [], null, [], []));
+    $rejectsC6('area5_f3_weak_callers', "5.6-b2-stepDto-ownership-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['newStepInspectionView'](0, ['s'], 'sha256', $badScalar, null, null, [], [], null, [], []));
+    $rejectsC6('area5_f3_weak_callers', "5.6-b2-stepDto-providerContract-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['newStepInspectionView'](0, ['s'], 'sha256', 'delegated', $badScalar, null, [], [], null, [], []));
+    $rejectsC6('area5_f3_weak_callers', "5.6-b2-stepDto-tier2DoubleLabel-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['newStepInspectionView'](0, ['s'], 'sha256', 'owned', null, null, [], [], $badScalar, [], []));
+    $rejectsC6('area5_f3_weak_callers', "5.6-b2-routeDto-routeKey-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['newRouteInspectionView']($badScalar, 'mainnet', 'p2pkh', 'r', 's', 'd', [], [], []));
+    $rejectsC6('area5_f3_weak_callers', "5.6-b2-routeDto-policy-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['newRouteInspectionView']('mainnet/p2pkh', 'mainnet', $badScalar, 'r', 's', 'd', [], [], []));
+    $rejectsC6('area5_f3_weak_callers', "5.6-b2-asmDto-revisionId-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['newAssemblyInspectionView']($badScalar, 'shipped', '1A', 'd', null, [], [], [], []));
+    $rejectsC6('area5_f3_weak_callers', "5.6-b2-asmDto-executionMode-$lbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['newAssemblyInspectionView'](null, 'shipped', $badScalar, 'd', null, [], [], [], []));
+}
+$rejectsC6('area5_f3_weak_callers', '5.6-b2-stepDto-bad-ownership-value', C6FailureReason::MALFORMED_INPUT,
+    static fn () => $weak['newStepInspectionView'](0, ['s'], 'sha256', 'external', null, null, [], [], null, [], []));
+$rejectsC6('area5_f3_weak_callers', '5.6-b2-routeDto-non-step-element', C6FailureReason::MALFORMED_INPUT,
+    static fn () => $weak['newRouteInspectionView']('mainnet/p2pkh', 'mainnet', 'p2pkh', 'r', 's', 'd', [], ['not-a-step'], []));
+$rejectsC6('area5_f3_weak_callers', '5.6-b2-asmDto-non-route-element', C6FailureReason::MALFORMED_INPUT,
+    static fn () => $weak['newAssemblyInspectionView'](null, 'shipped', '1A', 'd', null, [], [], [], ['mainnet/p2pkh' => 'not-a-route']));
+
+// Surface 6 (B4): Deep `&`-alias detachment proof on StepInspectionView, RouteInspectionView,
+// AssemblyInspectionView, AND BoundRoutePlan::unoptedZeroNodeControl()!
+$b4PathSeg = 'admit';
+$b4Contract = 'base58check';
+$b4ProvLbl = 'b58#orig';
+$b4NestedPort = 'request';
+$b4NestedArr = ['kind' => 'root-input', 'port' => &$b4NestedPort];
+$b4Step = new StepInspectionView(
+    0,
+    [&$b4PathSeg],
+    'extended-public-key-admission',
+    'owned',
+    null,
+    null,
+    [&$b4Contract],
+    ['base58check' => &$b4ProvLbl],
+    null,
+    ['request' => &$b4NestedArr],
+    ['network' => &$b4NestedArr],
+);
+$b4OccComp = 'hash160';
+$b4ExportPort = 'result';
+$b4ExportArr = ['kind' => 'step-output', 'port' => &$b4ExportPort];
+$b4StepRef = $b4Step;
+$b4Route = new RouteInspectionView(
+    'mainnet/p2pkh',
+    'mainnet',
+    'p2pkh',
+    'root',
+    'set',
+    'digest',
+    ['keyhash' => &$b4OccComp],
+    [&$b4StepRef],
+    ['result' => &$b4ExportArr],
+);
+$b4RouteKeyRef = 'mainnet/p2pkh';
+$b4BindingRef = 'sha#orig';
+$b4DoubleRef = 'dbl#orig';
+$b4RouteObjRef = $b4Route;
+$b4Asm = new AssemblyInspectionView(
+    'rev-1',
+    'shipped',
+    '1A',
+    'digest',
+    'prelude',
+    [&$b4RouteKeyRef],
+    ['sha256' => &$b4BindingRef],
+    ['sha256' => &$b4DoubleRef],
+    ['mainnet/p2pkh' => &$b4RouteObjRef],
+);
+$b4OutOrigin = new ProbeRootInput('left');
+$b4Outputs = ['address' => &$b4OutOrigin];
+$b4Plan = ZeroNodeDispatchGate::buildUnoptedZeroNodePlanForControl($syntheticNet, 'b4-control', $b4Outputs, '1A');
+
+// Now mutate EVERY caller `&`-referenced slot AFTER construction!
+$b4PathSeg = 'TAMPERED';
+$b4Contract = 'TAMPERED';
+$b4ProvLbl = 'TAMPERED';
+$b4NestedPort = 'TAMPERED';
+$b4NestedArr = ['kind' => 'TAMPERED'];
+$b4OccComp = 'TAMPERED';
+$b4ExportPort = 'TAMPERED';
+$b4ExportArr = ['kind' => 'TAMPERED'];
+$b4StepRef = 'TAMPERED';
+$b4RouteKeyRef = 'TAMPERED';
+$b4BindingRef = 'TAMPERED';
+$b4DoubleRef = 'TAMPERED';
+$b4RouteObjRef = 'TAMPERED';
+$b4OutOrigin = new ProbeRootInput('TAMPERED');
+
+$check('area5_f3_weak_callers', '5.6-b4-deep-ref-alias-detachment-on-dtos-and-bound-plan',
+    $b4Step->occurrencePath === ['admit']
+    && $b4Step->providerContracts === ['base58check']
+    && $b4Step->providerLabels === ['base58check' => 'b58#orig']
+    && $b4Step->inputs['request'] === ['kind' => 'root-input', 'port' => 'request']
+    && $b4Step->parameters['network'] === ['kind' => 'root-input', 'port' => 'request']
+    && $b4Route->occurrenceCompositionMap === ['keyhash' => 'hash160']
+    && $b4Route->steps[0] === $b4Step
+    && $b4Route->exports['result'] === ['kind' => 'step-output', 'port' => 'result']
+    && $b4Asm->supportedRoutes === ['mainnet/p2pkh']
+    && $b4Asm->providerBindings === ['sha256' => 'sha#orig']
+    && $b4Asm->capabilityDoubles === ['sha256' => 'dbl#orig']
+    && $b4Asm->routes['mainnet/p2pkh'] === $b4Route
+    && $b4Plan->outputs['address'] instanceof ProbeRootInput
+    && $b4Plan->outputs['address']->port === 'left'
+);
 
 $check('area5_f3_weak_callers', '5.6-nb2-value-object-constructors-valid-weak-callers-succeed',
     $weak['newPublicAddressResult']('b58:00aa', 'mainnet', 'p2pkh', [0, 7]) instanceof C6PublicAddressResult
