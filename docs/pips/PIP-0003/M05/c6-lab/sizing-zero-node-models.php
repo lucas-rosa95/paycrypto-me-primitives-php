@@ -12,6 +12,7 @@ use M05C3Lab\BoundedLineageChecker;
 use M05C3Lab\ImmutableNetworkDefinition as Network;
 use M05C3Lab\SemanticRejected;
 use M05C5Lab\AuditExecutionLog;
+use M05C5Lab\OwnershipRejected;
 use M05C5Lab\PlanProvenance;
 use M05C5Lab\ProviderWiring;
 use M05C5Lab\QualificationCatalogue;
@@ -119,6 +120,45 @@ final readonly class AssemblyLimits
 // =========================================================================
 
 /**
+ * Strictly validates a binding targets list and indexes it by injective occurrence path key.
+ * Rejects non-lists, malformed target entries (missing/extra keys, zero PHP warnings),
+ * invalid occurrence paths (never letting OwnershipRejected escape), empty/non-string
+ * compositions, and duplicate occurrence path bindings.
+ *
+ * @return array<string, string>
+ */
+function validateAndIndexTargets(mixed $targets): array
+{
+    if (!is_array($targets) || !array_is_list($targets)) {
+        throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-targets');
+    }
+    $bindingsByPath = [];
+    foreach ($targets as $entry) {
+        if (!is_array($entry)
+            || !array_key_exists('at', $entry)
+            || !array_key_exists('composition', $entry)
+            || count($entry) !== 2
+        ) {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-target-entry');
+        }
+        $composition = $entry['composition'];
+        if (!is_string($composition) || $composition === '') {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-target-composition');
+        }
+        try {
+            $pathKey = encodeOccurrencePathKey($entry['at']);
+        } catch (OwnershipRejected) {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-target-path');
+        }
+        if (isset($bindingsByPath[$pathKey])) {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'duplicate-occurrence-binding');
+        }
+        $bindingsByPath[$pathKey] = $composition;
+    }
+    return $bindingsByPath;
+}
+
+/**
  * Recursive pre-allocation traversal enforcing maxStepsPerFlow, maxOccurrenceDepth,
  * maxExpandedNodesPerRoute, and maxTotalExpandedNodes BEFORE any ProbeCapabilityNode is allocated.
  *
@@ -145,38 +185,54 @@ function walkExpansionLimits(
         throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'composition-cycle');
     }
     $flow = $indexedFlows[$flowId];
+    if (!is_array($flow) || !isset($flow['steps']) || !is_array($flow['steps'])) {
+        throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'malformed-flow');
+    }
     $steps = $flow['steps'];
-    if (!is_array($steps) || count($steps) > $limits->maxStepsPerFlow) {
+    if (count($steps) > $limits->maxStepsPerFlow) {
         throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'resource-limit-exceeded');
     }
 
     $stack[$flowId] = true;
     $childDepth = $depth + 1;
-    if ($steps !== [] && $childDepth > $limits->maxOccurrenceDepth) {
+    if ($childDepth > $limits->maxOccurrenceDepth) {
         throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'resource-limit-exceeded');
     }
 
     foreach ($steps as $step) {
+        if (!is_array($step) || !isset($step['kind']) || !is_string($step['kind'])) {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'malformed-step');
+        }
         $kind = $step['kind'];
         if ($kind === 'capability') {
-            ++$routeNodes;
-            ++$totalNodesBudgetUsed;
-            if ($routeNodes > $limits->maxExpandedNodesPerRoute
-                || $totalNodesBudgetUsed > $limits->maxTotalExpandedNodes
+            if ($routeNodes >= $limits->maxExpandedNodesPerRoute
+                || $totalNodesBudgetUsed >= $limits->maxTotalExpandedNodes
             ) {
                 throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'resource-limit-exceeded');
             }
+            ++$routeNodes;
+            ++$totalNodesBudgetUsed;
             continue;
         }
-        $childAt = [...$prefix, (string) $step['id']];
+        if (!isset($step['id']) || !is_string($step['id']) || $step['id'] === '') {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'malformed-step');
+        }
+        $childAt = [...$prefix, $step['id']];
         if ($kind === 'intent') {
-            $pathKey = encodeOccurrencePathKey($childAt);
+            try {
+                $pathKey = encodeOccurrencePathKey($childAt);
+            } catch (OwnershipRejected) {
+                throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-occurrence-path');
+            }
             if (!isset($bindingsByPath[$pathKey])) {
                 throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'missing-occurrence-binding');
             }
             $childId = $bindingsByPath[$pathKey];
         } elseif ($kind === 'composition') {
-            $childId = (string) $step['target'];
+            if (!isset($step['target']) || !is_string($step['target']) || $step['target'] === '') {
+                throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'malformed-step');
+            }
+            $childId = $step['target'];
         } else {
             throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'unknown-step-kind');
         }
@@ -199,6 +255,7 @@ function walkExpansionLimits(
 /**
  * Enforces all 5 AssemblyLimits on an indexed flow catalogue + route selection BEFORE calling C2 resolvePlan().
  * Returns the exact expanded node count for the route.
+ * Atomic on failure: $totalNodesBudgetUsed is only updated after full traversal succeeds.
  *
  * @param array<string, array<string, mixed>> $indexedFlows
  * @param list<array{at: list<string>, composition: string}> $normalizedTargets
@@ -210,14 +267,17 @@ function enforceExpansionLimits(
     AssemblyLimits $limits,
     int &$totalNodesBudgetUsed,
 ): int {
-    if (count($indexedFlows) > $limits->maxFlows) {
+    if ($totalNodesBudgetUsed < 0) {
+        throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+    }
+    if ($totalNodesBudgetUsed > $limits->maxTotalExpandedNodes
+        || count($indexedFlows) > $limits->maxFlows
+    ) {
         throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'resource-limit-exceeded');
     }
-    $bindingsByPath = [];
-    foreach ($normalizedTargets as $entry) {
-        $bindingsByPath[encodeOccurrencePathKey($entry['at'])] = $entry['composition'];
-    }
+    $bindingsByPath = validateAndIndexTargets($normalizedTargets);
     $routeNodes = 0;
+    $workingBudget = $totalNodesBudgetUsed;
     $stack = [];
     walkExpansionLimits(
         $indexedFlows,
@@ -227,9 +287,10 @@ function enforceExpansionLimits(
         $bindingsByPath,
         $limits,
         $routeNodes,
-        $totalNodesBudgetUsed,
+        $workingBudget,
         $stack,
     );
+    $totalNodesBudgetUsed = $workingBudget;
     return $routeNodes;
 }
 
@@ -255,10 +316,16 @@ function expandFlowWithLimits(
     ?array $c2Contracts = null,
     string $declaration = 'bounded',
 ): array {
-    if (count($source) > $limits->maxFlows) {
+    if ($totalNodesBudgetUsed < 0) {
+        throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+    }
+    if ($totalNodesBudgetUsed > $limits->maxTotalExpandedNodes
+        || count($source) > $limits->maxFlows
+    ) {
         throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'resource-limit-exceeded');
     }
 
+    $workingBudget = $totalNodesBudgetUsed;
     try {
         if ($c2Contracts === null) {
             if (!array_is_list($source)) {
@@ -275,7 +342,7 @@ function expandFlowWithLimits(
         } else {
             $indexedFlows = [];
             foreach ($source as $flow) {
-                if (!isset($flow['id'], $flow['steps']) || !is_array($flow['steps'])) {
+                if (!is_array($flow) || !isset($flow['id'], $flow['steps']) || !is_array($flow['steps'])) {
                     throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'malformed-flow');
                 }
                 if (count($flow['steps']) > $limits->maxStepsPerFlow) {
@@ -285,9 +352,9 @@ function expandFlowWithLimits(
             }
         }
 
-        enforceExpansionLimits($indexedFlows, $root, $targets, $limits, $totalNodesBudgetUsed);
+        enforceExpansionLimits($indexedFlows, $root, $targets, $limits, $workingBudget);
 
-        return resolvePlan(
+        $resolved = resolvePlan(
             $indexedFlows,
             $root,
             $targets,
@@ -296,9 +363,11 @@ function expandFlowWithLimits(
             $declaration,
             ProbeOriginBuild::WithNodeRecords,
         );
+        $totalNodesBudgetUsed = $workingBudget;
+        return $resolved;
     } catch (C6PrimitivesException $e) {
         throw $e;
-    } catch (Rejected $e) {
+    } catch (Rejected|OwnershipRejected $e) {
         throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, $e->reason);
     }
 }
@@ -607,7 +676,7 @@ final class ZeroNodeDispatchGate
         mixed $executionMode,
         BoundRoutePlan $plan,
         #[\SensitiveParameter] array $rootInputs,
-        array $rootParams,
+        #[\SensitiveParameter] array $rootParams,
         #[\SensitiveParameter] ProviderWiring $wiring,
         ?AuditExecutionLog $log = null,
     ): array {

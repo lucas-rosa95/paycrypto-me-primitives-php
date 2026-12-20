@@ -549,6 +549,229 @@ $check('area4_limits_stress', '4.2d-wide-root-inputs-32-passes-default-limits',
 $wideMetrics['root_inputs_32'] = ['nodes' => 32, 'root_inputs' => 32, 'setup_us' => round($wideInputsNs / 1000, 2), 'peak_B' => $wideInputsPeak];
 unset($wideInputsPlan);
 
+// 4.2e Issue #70 regressions (#1, #2, #3, #4) — strict $targets validation, budget atomicity/overflow,
+//      unconditional zero-step depth guard, and duplicate-target fail-fast!
+
+// Issue #70 (#1): Malformed $targets across all 3 factories + enforceExpansionLimits() with ZERO PHP warnings!
+$custom1StepC2 = contracts();
+$custom1StepC2['issue70-custom'] = signature(['bytes' => 'bytes'], [], ['digest' => 'digest32']);
+$custom1StepC3 = semanticCatalogue();
+$custom1StepC3['contracts']['issue70-custom'] = [
+    'inputs' => ['bytes' => 'bytes'],
+    'parameters' => [],
+    'outputs' => ['digest' => 'sha256-digest'],
+    'allowZeroStepExport' => false,
+];
+$custom1StepFlows = [[
+    'id' => 'c1',
+    'contract' => 'issue70-custom',
+    'inputs' => ['bytes' => 'bytes'],
+    'parameters' => [],
+    'steps' => [[
+        'id' => 'h',
+        'kind' => 'capability',
+        'target' => 'sha256',
+        'inputs' => [['port' => 'bytes', 'source' => ['input', 'bytes']]],
+        'parameters' => [],
+    ]],
+    'outputs' => [['port' => 'digest', 'source' => ['output', 'h', 'digest']]],
+]];
+$custom1StepIndexed = ['c1' => $custom1StepFlows[0]];
+
+$issue70Warnings = [];
+set_error_handler(static function (int $errno, string $errstr) use (&$issue70Warnings): bool {
+    $issue70Warnings[] = "$errno:$errstr";
+    return true;
+});
+try {
+    $badTargetCases = [
+        'non-array-entry' => ['bad'],
+        'empty-at' => [['at' => [], 'composition' => 'left']],
+        'object-in-at' => [['at' => [new \stdClass()], 'composition' => 'left']],
+        'missing-composition' => [['at' => ['pick']]],
+        'missing-at' => [['composition' => 'left']],
+        'extra-key' => [['at' => ['pick'], 'composition' => 'left', 'extra' => 1]],
+        'assoc-targets' => ['x' => ['at' => ['pick'], 'composition' => 'left']],
+        'empty-composition' => [['at' => ['pick'], 'composition' => '']],
+        'slash-in-at' => [['at' => ['a/b'], 'composition' => 'left']],
+    ];
+    foreach ($badTargetCases as $tLabel => $badTargets) {
+        $rejectsC6('area4_limits_stress', "4.2e-issue70-1-fromVerifiedZeroNodeOptIn-$tLabel", C6FailureReason::INVALID_DEFINITION,
+            static fn () => BoundRoutePlan::fromVerifiedZeroNodeOptIn(
+                $suite['flows'], 'parent', $badTargets, $syntheticNet, 'issue70-z', $suite['c2Contracts'], $suite['c3Catalogue'], true, '1A'
+            ));
+        $rejectsC6('area4_limits_stress', "4.2e-issue70-1-buildOptInZeroNodePlan-$tLabel", C6FailureReason::INVALID_DEFINITION,
+            static fn () => ZeroNodeDispatchGate::buildOptInZeroNodePlan(
+                $suite['flows'], 'parent', $badTargets, $syntheticNet, 'issue70-g', $suite['c2Contracts'], $suite['c3Catalogue'], true, '1A'
+            ));
+        $rejectsC6('area4_limits_stress', "4.2e-issue70-1-fromVerifiedCustomRoute-$tLabel", C6FailureReason::INVALID_DEFINITION,
+            static fn () => BoundRoutePlan::fromVerifiedCustomRoute(
+                $custom1StepFlows, 'c1', $badTargets, $syntheticNet, 'issue70-c', $custom1StepC2, $custom1StepC3, '1A'
+            ));
+        $rejectsC6('area4_limits_stress', "4.2e-issue70-1-enforceExpansionLimits-$tLabel", C6FailureReason::INVALID_DEFINITION,
+            static function () use ($custom1StepIndexed, $badTargets): void {
+                $b = 0;
+                enforceExpansionLimits($custom1StepIndexed, 'c1', $badTargets, AssemblyLimits::defaultLimits(), $b);
+            });
+    }
+} finally {
+    restore_error_handler();
+}
+$check('area4_limits_stress', '4.2e-issue70-1-malformed-targets-zero-php-warnings', $issue70Warnings === []);
+
+// Issue #70 (#2): Negative budget rejection, atomic rollback on failure, and zero PHP_INT_MAX overflow!
+$threeNodeFlow = [
+    'three' => [
+        'id' => 'three',
+        'steps' => [
+            ['id' => 'a', 'kind' => 'capability', 'target' => 'sha256'],
+            ['id' => 'b', 'kind' => 'capability', 'target' => 'sha256'],
+            ['id' => 'c', 'kind' => 'capability', 'target' => 'sha256'],
+        ],
+    ],
+];
+$negBudget = -100;
+$rejectsC6('area4_limits_stress', '4.2e-issue70-2-enforceExpansionLimits-negative-budget-malformed', C6FailureReason::MALFORMED_INPUT,
+    static function () use ($threeNodeFlow, &$negBudget): void {
+        enforceExpansionLimits($threeNodeFlow, 'three', [], AssemblyLimits::defaultLimits(), $negBudget);
+    });
+$check('area4_limits_stress', '4.2e-issue70-2-negative-budget-unchanged', $negBudget === -100);
+
+$negExpandBudget = -100;
+$rejectsC6('area4_limits_stress', '4.2e-issue70-2-expandFlowWithLimits-negative-budget-malformed', C6FailureReason::MALFORMED_INPUT,
+    static function () use ($custom1StepFlows, $custom1StepC2, &$negExpandBudget): void {
+        expandFlowWithLimits($custom1StepFlows, 'c1', [], 'synthetic', AssemblyLimits::defaultLimits(), $negExpandBudget, $custom1StepC2);
+    });
+$check('area4_limits_stress', '4.2e-issue70-2-expandFlowWithLimits-negative-budget-unchanged', $negExpandBudget === -100);
+
+// Atomic rollback: 0 -> 3 -> 6 -> throw (stays 6, NOT 7!)
+$rollbackLimits = AssemblyLimits::fromValues(10, 10, 5, 7, 10);
+$rbBudget = 0;
+$r1 = enforceExpansionLimits($threeNodeFlow, 'three', [], $rollbackLimits, $rbBudget);
+$r2 = enforceExpansionLimits($threeNodeFlow, 'three', [], $rollbackLimits, $rbBudget);
+$rejectsC6('area4_limits_stress', '4.2e-issue70-2-enforceExpansionLimits-third-call-exceeds-total', C6FailureReason::INVALID_DEFINITION,
+    static function () use ($threeNodeFlow, $rollbackLimits, &$rbBudget): void {
+        enforceExpansionLimits($threeNodeFlow, 'three', [], $rollbackLimits, $rbBudget);
+    }, 'resource-limit-exceeded');
+$check('area4_limits_stress', '4.2e-issue70-2-enforceExpansionLimits-atomic-rollback-stays-6',
+    $r1 === 3 && $r2 === 3 && $rbBudget === 6
+);
+
+// Atomic rollback in expandFlowWithLimits when resolvePlan() fails after enforceExpansionLimits() succeeded!
+$badResolveFlow = [[
+    'id' => 'bad-resolve',
+    'contract' => 'issue70-custom',
+    'inputs' => ['bytes' => 'bytes'],
+    'parameters' => [],
+    'steps' => [[
+        'id' => 'h',
+        'kind' => 'capability',
+        'target' => 'sha256',
+        'inputs' => [['port' => 'bytes', 'source' => ['input', 'bytes']]],
+        'parameters' => [],
+    ]],
+    'outputs' => [['port' => 'digest', 'source' => ['output', 'missing-step', 'digest']]],
+]];
+$rbExpandBudget = 2;
+$rejectsC6('area4_limits_stress', '4.2e-issue70-2-expandFlowWithLimits-resolve-failure-rolls-back', C6FailureReason::INVALID_DEFINITION,
+    static function () use ($badResolveFlow, $custom1StepC2, &$rbExpandBudget): void {
+        expandFlowWithLimits($badResolveFlow, 'bad-resolve', [], 'synthetic', AssemblyLimits::defaultLimits(), $rbExpandBudget, $custom1StepC2);
+    });
+$check('area4_limits_stress', '4.2e-issue70-2-expandFlowWithLimits-budget-stays-2', $rbExpandBudget === 2);
+
+// Zero PHP_INT_MAX -> float overflow: both 1st and 2nd calls throw INVALID_DEFINITION (never TypeError), $budget stays int PHP_INT_MAX!
+$maxBudget = PHP_INT_MAX;
+$rejectsC6('area4_limits_stress', '4.2e-issue70-2-php-int-max-first-call-invalid-definition', C6FailureReason::INVALID_DEFINITION,
+    static function () use ($threeNodeFlow, &$maxBudget): void {
+        enforceExpansionLimits($threeNodeFlow, 'three', [], AssemblyLimits::defaultLimits(), $maxBudget);
+    }, 'resource-limit-exceeded');
+$check('area4_limits_stress', '4.2e-issue70-2-php-int-max-stays-int-after-first-call',
+    is_int($maxBudget) && $maxBudget === PHP_INT_MAX
+);
+$rejectsC6('area4_limits_stress', '4.2e-issue70-2-php-int-max-second-call-invalid-definition-no-typeerror', C6FailureReason::INVALID_DEFINITION,
+    static function () use ($threeNodeFlow, &$maxBudget): void {
+        enforceExpansionLimits($threeNodeFlow, 'three', [], AssemblyLimits::defaultLimits(), $maxBudget);
+    }, 'resource-limit-exceeded');
+$maxLimitBoundary = AssemblyLimits::fromValues(10, 10, 10, PHP_INT_MAX, 10);
+$rejectsC6('area4_limits_stress', '4.2e-issue70-2-php-int-max-against-php-int-max-limit-no-float-overflow', C6FailureReason::INVALID_DEFINITION,
+    static function () use ($threeNodeFlow, $maxLimitBoundary, &$maxBudget): void {
+        enforceExpansionLimits($threeNodeFlow, 'three', [], $maxLimitBoundary, $maxBudget);
+    }, 'resource-limit-exceeded');
+$check('area4_limits_stress', '4.2e-issue70-2-php-int-max-remains-exact-int',
+    is_int($maxBudget) && $maxBudget === PHP_INT_MAX
+);
+
+// Issue #70 (#3): Unconditional maxOccurrenceDepth guard including zero-step leaves!
+$depthChainCap = [
+    'root' => ['id' => 'root', 'steps' => [['id' => 'm', 'kind' => 'composition', 'target' => 'mid']]],
+    'mid' => ['id' => 'mid', 'steps' => [['id' => 'z', 'kind' => 'composition', 'target' => 'leafcv']]],
+    'leafcv' => ['id' => 'leafcv', 'steps' => [['id' => 'k', 'kind' => 'capability', 'target' => 'sha256']]],
+];
+$depthChainZero = [
+    'root' => ['id' => 'root', 'steps' => [['id' => 'm', 'kind' => 'composition', 'target' => 'mid']]],
+    'mid' => ['id' => 'mid', 'steps' => [['id' => 'z', 'kind' => 'composition', 'target' => 'leafzero']]],
+    'leafzero' => ['id' => 'leafzero', 'steps' => []],
+];
+$depthLimit2 = AssemblyLimits::fromValues(10, 10, 10, 10, 2);
+$depthLimit3 = AssemblyLimits::fromValues(10, 10, 10, 10, 3);
+$rejectsC6('area4_limits_stress', '4.2e-issue70-3-depth2-rejects-capability-leaf', C6FailureReason::INVALID_DEFINITION,
+    static function () use ($depthChainCap, $depthLimit2): void {
+        $b = 0;
+        enforceExpansionLimits($depthChainCap, 'root', [], $depthLimit2, $b);
+    }, 'resource-limit-exceeded');
+$rejectsC6('area4_limits_stress', '4.2e-issue70-3-depth2-rejects-zero-step-leaf', C6FailureReason::INVALID_DEFINITION,
+    static function () use ($depthChainZero, $depthLimit2): void {
+        $b = 0;
+        enforceExpansionLimits($depthChainZero, 'root', [], $depthLimit2, $b);
+    }, 'resource-limit-exceeded');
+$bDepth3Cap = 0;
+$nDepth3Cap = enforceExpansionLimits($depthChainCap, 'root', [], $depthLimit3, $bDepth3Cap);
+$bDepth3Zero = 0;
+$nDepth3Zero = enforceExpansionLimits($depthChainZero, 'root', [], $depthLimit3, $bDepth3Zero);
+$check('area4_limits_stress', '4.2e-issue70-3-depth3-accepts-both-capability-and-zero-step-leaves',
+    $nDepth3Cap === 1 && $bDepth3Cap === 1 && $nDepth3Zero === 0 && $bDepth3Zero === 0
+);
+
+// Issue #70 (#4): Duplicate occurrence targets (cyclic-first and ok-first) both fail fast!
+$dupTargetFlows = [
+    'root' => ['id' => 'root', 'steps' => [['id' => 'pick', 'kind' => 'intent', 'target' => 'any']]],
+    'ok' => ['id' => 'ok', 'steps' => [['id' => 'h', 'kind' => 'capability', 'target' => 'sha256']]],
+    'cyclic' => ['id' => 'cyclic', 'steps' => [['id' => 'self', 'kind' => 'composition', 'target' => 'cyclic']]],
+];
+foreach ([
+    'cyclic-first' => [
+        ['at' => ['pick'], 'composition' => 'cyclic'],
+        ['at' => ['pick'], 'composition' => 'ok'],
+    ],
+    'ok-first' => [
+        ['at' => ['pick'], 'composition' => 'ok'],
+        ['at' => ['pick'], 'composition' => 'cyclic'],
+    ],
+] as $dupLabel => $dupTargets) {
+    $dupBudget = 4;
+    $rejectsC6('area4_limits_stress', "4.2e-issue70-4-duplicate-targets-enforceExpansionLimits-$dupLabel", C6FailureReason::INVALID_DEFINITION,
+        static function () use ($dupTargetFlows, $dupTargets, &$dupBudget): void {
+            enforceExpansionLimits($dupTargetFlows, 'root', $dupTargets, AssemblyLimits::defaultLimits(), $dupBudget);
+        }, 'duplicate-occurrence-binding');
+    $check('area4_limits_stress', "4.2e-issue70-4-duplicate-targets-budget-unchanged-$dupLabel", $dupBudget === 4);
+    $zeroDupTargets = $dupLabel === 'cyclic-first'
+        ? [['at' => ['pick'], 'composition' => 'left'], ['at' => ['pick'], 'composition' => 'right']]
+        : [['at' => ['pick'], 'composition' => 'right'], ['at' => ['pick'], 'composition' => 'left']];
+    $rejectsC6('area4_limits_stress', "4.2e-issue70-4-duplicate-targets-zeroNodeOptIn-$dupLabel", C6FailureReason::INVALID_DEFINITION,
+        static fn () => BoundRoutePlan::fromVerifiedZeroNodeOptIn(
+            $suite['flows'],
+            'parent',
+            $zeroDupTargets,
+            $syntheticNet,
+            'dup-zero',
+            $suite['c2Contracts'],
+            $suite['c3Catalogue'],
+            true,
+            '1A',
+        ), 'duplicate-occurrence-binding');
+}
+unset($custom1StepC2, $custom1StepC3, $custom1StepFlows, $custom1StepIndexed, $threeNodeFlow, $badResolveFlow, $depthChainCap, $depthChainZero, $dupTargetFlows);
+
 // =========================================================================
 // AREA 5 — Final F3 Weak-Caller (declare(strict_types=0)) Replay
 //          via c6-lab/weak-caller-f3.php (ZERO eval())
@@ -891,6 +1114,16 @@ $rejectsC6('area5_f3_weak_callers', '5.6-b2-routeDto-non-step-element', C6Failur
     static fn () => $weak['newRouteInspectionView']('mainnet/p2pkh', 'mainnet', 'p2pkh', 'r', 's', 'd', [], ['not-a-step'], []));
 $rejectsC6('area5_f3_weak_callers', '5.6-b2-asmDto-non-route-element', C6FailureReason::MALFORMED_INPUT,
     static fn () => $weak['newAssemblyInspectionView'](null, 'shipped', '1A', 'd', null, [], [], [], ['mainnet/p2pkh' => 'not-a-route']));
+
+// Surface 6 (Issue #70 #7): Weak-caller rejection of mutable objects inside inspection DTOs & unoptedZeroNodeControl!
+$rejectsC6('area5_f3_weak_callers', '5.6-issue70-7-weak-stepDto-inputs-stdClass-rejected', C6FailureReason::MALFORMED_INPUT,
+    static fn () => $weak['newStepInspectionView'](0, ['s'], 'sha256', 'owned', null, null, [], [], null, ['bytes' => ['obj' => new \stdClass()]], []));
+$rejectsC6('area5_f3_weak_callers', '5.6-issue70-7-weak-stepDto-params-stdClass-rejected', C6FailureReason::MALFORMED_INPUT,
+    static fn () => $weak['newStepInspectionView'](0, ['s'], 'sha256', 'owned', null, null, [], [], null, [], ['ver' => ['obj' => new \stdClass()]]));
+$rejectsC6('area5_f3_weak_callers', '5.6-issue70-7-weak-routeDto-exports-stdClass-rejected', C6FailureReason::MALFORMED_INPUT,
+    static fn () => $weak['newRouteInspectionView']('mainnet/p2pkh', 'mainnet', 'p2pkh', 'r', 's', 'd', [], [], ['result' => ['obj' => new \stdClass()]]));
+$rejectsC6('area5_f3_weak_callers', '5.6-issue70-7-weak-unoptedZeroNodeControl-stdClass-rejected', C6FailureReason::MALFORMED_INPUT,
+    static fn () => $weak['buildUnoptedZeroNodePlanForControl']($syntheticNet, 'unopted-weak', ['address' => new \stdClass()], '1A'));
 
 // Surface 6 (B4): Deep `&`-alias detachment proof on StepInspectionView, RouteInspectionView,
 // AssemblyInspectionView, AND BoundRoutePlan::unoptedZeroNodeControl()!

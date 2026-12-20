@@ -4,8 +4,10 @@ declare(strict_types=1);
 namespace M05C6Lab;
 
 use M05C2Lab\ProbeCapabilityNode;
+use M05C2Lab\ProbeFieldProjection;
 use M05C2Lab\ProbeOutputOrigin;
 use M05C2Lab\ProbeRootInput;
+use M05C2Lab\ProbeRootParameter;
 use M05C3Lab\ImmutableNetworkDefinition as Network;
 use M05C5Lab\AuditExecutionLog;
 use M05C5Lab\CapabilityDouble;
@@ -676,6 +678,45 @@ $check('area2_inspection', '2.5-nb2-private-and-protected-provider-label-safe-no
     && $nb2Dto->routes['mainnet/p2pkh']->steps[2]->providerLabel === $nb2ShaClass
     && $nb2Dto->routes['mainnet/p2pkh']->steps[3]->providerLabel === $nb2RipeClass
 );
+
+// 2.6 Issue #70 (#7) regression: detachArrayDeep(), StepInspectionView, RouteInspectionView, and
+// BoundRoutePlan::unoptedZeroNodeControl() MUST reject arbitrary objects (\stdClass) and resources
+// (open or closed) with MALFORMED_INPUT, while still permitting readonly C2 origins on unoptedZeroNodeControl().
+$openRes = fopen('php://memory', 'r');
+$closedRes = fopen('php://memory', 'r');
+if (is_resource($closedRes)) {
+    fclose($closedRes);
+}
+foreach ([
+    'stdClass-direct' => ['nested' => new \stdClass()],
+    'stdClass-deep' => ['a' => ['b' => new \stdClass()]],
+    'open-resource' => ['res' => $openRes],
+    'closed-resource' => ['res' => $closedRes],
+] as $badLbl => $badPayload) {
+    $rejectsC6('area2_inspection', "2.6-issue70-7-stepDto-inputs-rejects-$badLbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => new StepInspectionView(0, ['s'], 'sha256', 'owned', null, null, [], [], null, ['bytes' => $badPayload], []));
+    $rejectsC6('area2_inspection', "2.6-issue70-7-stepDto-parameters-rejects-$badLbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => new StepInspectionView(0, ['s'], 'sha256', 'owned', null, null, [], [], null, [], ['version' => $badPayload]));
+    $rejectsC6('area2_inspection', "2.6-issue70-7-routeDto-exports-rejects-$badLbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => new RouteInspectionView('mainnet/p2pkh', 'mainnet', 'p2pkh', 'root', 'set', 'digest', [], [], ['result' => $badPayload]));
+    $rejectsC6('area2_inspection', "2.6-issue70-7-unoptedZeroNodeControl-outputs-rejects-$badLbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => BoundRoutePlan::unoptedZeroNodeControl($mainnet, 'p2pkh', ['address' => $badPayload], '1A'));
+}
+$rejectsC6('area2_inspection', '2.6-issue70-7-unoptedZeroNodeControl-direct-stdClass-rejected', C6FailureReason::MALFORMED_INPUT,
+    static fn () => BoundRoutePlan::unoptedZeroNodeControl($mainnet, 'p2pkh', ['address' => new \stdClass()], '1A'));
+$validProjControl = BoundRoutePlan::unoptedZeroNodeControl(
+    $mainnet,
+    'p2pkh',
+    ['publicKey' => new ProbeFieldProjection(new ProbeRootInput('node'), 'publicKey')],
+    '1A',
+);
+$check('area2_inspection', '2.6-issue70-7-unoptedZeroNodeControl-accepts-readonly-c2-origins',
+    $validProjControl->outputs['publicKey'] instanceof ProbeFieldProjection
+    && !$validProjControl->zeroNodeOptIn
+);
+if (is_resource($openRes)) {
+    fclose($openRes);
+}
 
 // =========================================================================
 // AREA 3 — Failure Taxonomy (3.1A/3.1B, 3.2A/3.2B, 3.3A/3.3B),
@@ -1461,6 +1502,80 @@ foreach (['1A', '1B', '1C'] as $b2Mode) {
         !in_array('compressedPublicKey', $b2Tier2Fns, true)
     );
 }
+
+// 3) Issue #70 (#5b) regressions: #[\SensitiveParameter] coverage on $rootParams, $parameters, and $address!
+$canaryParamSecret = 'CANARY_ROOT_PARAM_SECRET_70_5B';
+$canaryParamNode = new ProbeCapabilityNode(
+    ['p'],
+    'p2pkh-payload',
+    ['keyHash' => new ProbeRootInput('keyHash')],
+    ['version' => new ProbeRootParameter('secretParam', 'mainnet')],
+);
+$issue70ParamEx = $assertTraceClean(
+    'issue70-5b-executeRawPlan-rootParams-and-parameters',
+    C6FailureReason::INTERNAL_FAILURE,
+    static fn () => DirectNodeFrameExecutor::executeRawPlan(
+        [$canaryParamNode],
+        ['payload' => new ProbeOutputOrigin(['p'], 'payload')],
+        false,
+        ['keyHash' => str_repeat("\xaa", 20)],
+        ['secretParam' => $canaryParamSecret],
+        $wiringM07,
+        [],
+        $mainnet,
+        'p2pkh',
+    ),
+    [$canaryParamSecret],
+);
+$issue70ParamTraceJson = json_encode($issue70ParamEx->getTrace(), JSON_PARTIAL_OUTPUT_ON_ERROR);
+$check('area3_failures', '3.5-issue70-5b-executeRawPlan-trace-json-zero-canary',
+    is_string($issue70ParamTraceJson) && !str_contains($issue70ParamTraceJson, $canaryParamSecret)
+);
+
+$canarySynthAddr = 'CANARY_SYNTH_ADDRESS_SECRET_70_5B';
+$issue70SynthEx = $assertTraceClean(
+    'issue70-5b-executeSyntheticRoute-address',
+    C6FailureReason::UNSUPPORTED_INTENT,
+    static fn () => $synthAsm1A->executeSyntheticRoute($syntheticNet, 'no-such-policy', $canarySynthAddr),
+    [$canarySynthAddr],
+);
+$issue70SynthTraceJson = json_encode($issue70SynthEx->getTrace(), JSON_PARTIAL_OUTPUT_ON_ERROR);
+$check('area3_failures', '3.5-issue70-5b-executeSyntheticRoute-trace-json-zero-canary',
+    is_string($issue70SynthTraceJson) && !str_contains($issue70SynthTraceJson, $canarySynthAddr)
+);
+
+$hasSensitiveAttr = static function (\ReflectionFunctionAbstract $fn, string $paramName): bool {
+    foreach ($fn->getParameters() as $param) {
+        if ($param->getName() === $paramName) {
+            return $param->getAttributes(\SensitiveParameter::class) !== [];
+        }
+    }
+    return false;
+};
+$reflectionTargets5b = [
+    'DirectNodeFrameExecutor::execute#rootParams' => [new \ReflectionMethod(DirectNodeFrameExecutor::class, 'execute'), 'rootParams'],
+    'DirectNodeFrameExecutor::executeRawPlan#rootParams' => [new \ReflectionMethod(DirectNodeFrameExecutor::class, 'executeRawPlan'), 'rootParams'],
+    'DirectNodeFrameExecutor::readOrigin#rootParams' => [new \ReflectionMethod(DirectNodeFrameExecutor::class, 'readOrigin'), 'rootParams'],
+    'SlotCompiledExecutor::execute#rootParams' => [new \ReflectionMethod(SlotCompiledExecutor::class, 'execute'), 'rootParams'],
+    'SlotCompiledExecutor::readBinding#rootParams' => [new \ReflectionMethod(SlotCompiledExecutor::class, 'readBinding'), 'rootParams'],
+    'ClosurePipelineExecutor::execute#rootParams' => [new \ReflectionMethod(ClosurePipelineExecutor::class, 'execute'), 'rootParams'],
+    'CompactSlotLoweringControl::executeTuplePlan#rootParams' => [new \ReflectionMethod(CompactSlotLoweringControl::class, 'executeTuplePlan'), 'rootParams'],
+    'CompactSlotLoweringControl::readTupleBinding#rootParams' => [new \ReflectionMethod(CompactSlotLoweringControl::class, 'readTupleBinding'), 'rootParams'],
+    'UncheckedRouteArrayPlan::invokeDirect#rootParams' => [new \ReflectionMethod(UncheckedRouteArrayPlan::class, 'invokeDirect'), 'rootParams'],
+    'dispatchBoundRoutePlan#rootParams' => [new \ReflectionFunction(__NAMESPACE__ . '\\dispatchBoundRoutePlan'), 'rootParams'],
+    'ZeroNodeDispatchGate::dispatch#rootParams' => [new \ReflectionMethod(ZeroNodeDispatchGate::class, 'dispatch'), 'rootParams'],
+    'invokeCapabilityStep#parameters' => [new \ReflectionFunction(__NAMESPACE__ . '\\invokeCapabilityStep'), 'parameters'],
+    'QualificationAssemblyV6::executeSyntheticRoute#address' => [new \ReflectionMethod(QualificationAssemblyV6::class, 'executeSyntheticRoute'), 'address'],
+    'C6PublicAddressResult::__construct#address' => [new \ReflectionMethod(C6PublicAddressResult::class, '__construct'), 'address'],
+];
+$all5bMarked = true;
+foreach ($reflectionTargets5b as $reflLabel => [$reflFn, $paramName]) {
+    if (!$hasSensitiveAttr($reflFn, $paramName)) {
+        $all5bMarked = false;
+        break;
+    }
+}
+$check('area3_failures', '3.5-issue70-5b-reflection-all-executors-and-synthetic-marked-sensitive', $all5bMarked);
 
 // =========================================================================
 // BENCHMARKS — 10,000-op Runtime derivePublic() (1A vs 1B vs 1C)
