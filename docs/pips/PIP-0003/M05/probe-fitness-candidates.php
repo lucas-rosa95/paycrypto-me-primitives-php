@@ -1,0 +1,906 @@
+<?php
+declare(strict_types=1);
+
+namespace PayCryptoMe\FitnessLab;
+
+use M05C5Lab\LabEnvironmentCheck as C5LabEnvironmentCheck;
+use M05C5Lab\NetworkDefinitions as C5NetworkDefinitions;
+use M05C5Lab\ProviderWiring as C5ProviderWiring;
+use M05C6Lab\LabC6Base58CheckProvider;
+use M05C6Lab\LabC6HmacSha512Provider;
+use M05C6Lab\LabC6PublicPointOperationsProvider;
+use M05C6Lab\LabC6Ripemd160Provider;
+use M05C6Lab\LabC6SegwitV0EncoderProvider;
+use M05C6Lab\LabC6Sha256Provider;
+use M05C6Lab\ShippedAssemblyV6;
+use PayCryptoMe\FitnessLab\CandidateA\AssemblyInspectionView;
+use PayCryptoMe\FitnessLab\CandidateA\AssemblyLimits;
+use PayCryptoMe\FitnessLab\CandidateA\BoundRoute;
+use PayCryptoMe\FitnessLab\CandidateA\CoreException;
+use PayCryptoMe\FitnessLab\CandidateA\CoreFailureReason;
+use PayCryptoMe\FitnessLab\CandidateA\DirectFrameExecutor;
+use PayCryptoMe\FitnessLab\CandidateA\EnvironmentCheck;
+use PayCryptoMe\FitnessLab\CandidateA\GenericProviderWiring;
+use PayCryptoMe\FitnessLab\CandidateA\ProtocolAssembly;
+use PayCryptoMe\FitnessLab\CandidateA\ProtocolNetworkDefinition;
+use PayCryptoMe\FitnessLab\CandidateA\RouteInspectionView;
+use PayCryptoMe\FitnessLab\CandidateA\SecurityTier;
+use PayCryptoMe\FitnessLab\CandidateA\VerifiedFlowCatalogue;
+use PayCryptoMe\FitnessLab\CandidateB\BitcoinAssemblyInspectionView;
+use PayCryptoMe\FitnessLab\CandidateB\BitcoinNetworkDefinitions;
+use PayCryptoMe\FitnessLab\CandidateB\BitcoinProviderWiring;
+use PayCryptoMe\FitnessLab\CandidateB\BitcoinPublicAddressAssembly;
+use PayCryptoMe\FitnessLab\CandidateB\BitcoinRouteInspectionView;
+use PayCryptoMe\FitnessLab\Packs\BitcoinPublicAddressResult;
+use PayCryptoMe\FitnessLab\Packs\LabBase58CheckProvider;
+use PayCryptoMe\FitnessLab\Packs\LabBech32mEncoderProvider;
+use PayCryptoMe\FitnessLab\Packs\LabEd25519PointProvider;
+use PayCryptoMe\FitnessLab\Packs\LabHmacSha512Provider;
+use PayCryptoMe\FitnessLab\Packs\LabRipemd160Provider;
+use PayCryptoMe\FitnessLab\Packs\LabSecp256k1PointProvider;
+use PayCryptoMe\FitnessLab\Packs\LabSegwitV0EncoderProvider;
+use PayCryptoMe\FitnessLab\Packs\LabSha256Provider;
+use PayCryptoMe\FitnessLab\Packs\MoneroAddressResult;
+use const PayCryptoMe\FitnessLab\Packs\SECP256K1_N_BIN;
+use function M05C5Lab\defaultProviderEntries;
+use function PayCryptoMe\FitnessLab\Packs\bitcoinM07NetworkSchema;
+use function PayCryptoMe\FitnessLab\Packs\buildBchCashAddrPack;
+use function PayCryptoMe\FitnessLab\Packs\buildBitcoinM07Pack;
+use function PayCryptoMe\FitnessLab\Packs\buildBitcoinM07TaprootPack;
+use function PayCryptoMe\FitnessLab\Packs\buildMoneroMultiOutputPack;
+use function PayCryptoMe\FitnessLab\Packs\buildMoneroPublicOnlyViolatingPack;
+use function PayCryptoMe\FitnessLab\Packs\buildMoneroSensitivityLeakPack;
+use function PayCryptoMe\FitnessLab\Packs\buildMoneroXmrPack;
+use function PayCryptoMe\FitnessLab\Packs\defaultBchWiring;
+use function PayCryptoMe\FitnessLab\Packs\defaultBitcoinM07Wiring;
+use function PayCryptoMe\FitnessLab\Packs\defaultBitcoinTaprootWiring;
+use function PayCryptoMe\FitnessLab\Packs\defaultMoneroWiring;
+
+require_once __DIR__ . '/c6-lab/runtime-dispatch-models.php';
+require_once __DIR__ . '/fitness-lab/protocol-core-candidate-a.php';
+require_once __DIR__ . '/fitness-lab/protocol-packs-fitness.php';
+require_once __DIR__ . '/fitness-lab/candidate-b-minimal-seams.php';
+
+// Offline M05/Fitness Deliverable 3 — Candidate A vs. Candidate B vs. C6 Baseline Head-to-Head Probe.
+// Covers:
+//   1. Mechanical zero-protocol-symbol grep check on protocol-core-candidate-a.php
+//   2. Full correctness & parity suite on Candidate A across all 4 protocol packs:
+//        - Bitcoin M07 (6 routes, exact C6 parity, M02 O02/O06 78B precedence, I_L >= n, infinity, double HASH160)
+//        - Bitcoin M07 + Taproot (8 routes, zero HASH160 on p2tr, 32B x-only + Bech32m)
+//        - Bitcoin Cash CashAddr (2 routes, direct Bitcoin descriptor/flow reuse + CashAddr terminal)
+//        - Monero XMR (6 heterogeneous routes, diamond fan-out/fan-in DAG, shared Keccak+Base58 terminal,
+//          uint32 0x80000000 & 0xFFFFFFFF, torsion rejection, paymentId length, CP-09 setup & leak controls,
+//          #[\SensitiveParameter] trace scan under zend.exception_ignore_args=0, and 2-output multi-port capability)
+//   3. 2A inspect()/inspectRoute() parity, zero-live-provider audit, and serialization guards across all packs + Candidate B
+//   4. F3 weak-caller (declare(strict_types=0)) matrix on Candidate A & Candidate B
+//   5. Structural ReflectionClass @internal / visibility audit on Candidate A & Candidate B
+//   6. Fair 200-sample setup & 10,000-op runtime benchmarks (C6 Baseline vs. Candidate A vs. Candidate B)
+
+$counts = [
+    'core_purity' => 0,
+    'candidate_a_bitcoin_m07' => 0,
+    'candidate_a_taproot' => 0,
+    'candidate_a_bch' => 0,
+    'candidate_a_monero' => 0,
+    'candidate_a_multi_output' => 0,
+    'candidate_b_parity' => 0,
+    'inspection_2a' => 0,
+    'f3_weak_caller' => 0,
+    'structural_sealing' => 0,
+    'benchmarks' => 0,
+];
+$passed = [];
+
+$check = static function (string $area, string $label, bool $ok) use (&$counts, &$passed): void {
+    if (!$ok) {
+        throw new \LogicException("[$area] Check failed: $label");
+    }
+    ++$counts[$area];
+    $passed[] = "$area:$label";
+};
+
+$expectCore = static function (
+    string $area,
+    string $label,
+    CoreFailureReason $expectedReason,
+    callable $fn,
+    ?string $expectedDetail = null,
+) use ($check): CoreException {
+    try {
+        $fn();
+    } catch (CoreException $e) {
+        if ($e->reason !== $expectedReason) {
+            throw new \LogicException(
+                "[$area] $label expected reason '{$expectedReason->value}', got '{$e->reason->value}' (detail=" . var_export($e->detailCode, true) . ')',
+            );
+        }
+        if ($e->getMessage() !== $expectedReason->value || $e->getCode() !== 0 || $e->getPrevious() !== null) {
+            throw new \LogicException("[$area] $label violated fixed safe CoreException contract");
+        }
+        if ($expectedDetail !== null && $e->detailCode !== $expectedDetail) {
+            throw new \LogicException(
+                "[$area] $label expected detailCode '$expectedDetail', got " . var_export($e->detailCode, true),
+            );
+        }
+        $check($area, $label, true);
+        return $e;
+    }
+    throw new \LogicException("[$area] $label unexpectedly succeeded (expected '{$expectedReason->value}')");
+};
+
+// =========================================================================
+// 1. MECHANICAL ZERO-PROTOCOL-SYMBOL AUDIT ON Candidate A Core
+// =========================================================================
+
+$coreSource = file_get_contents(__DIR__ . '/fitness-lab/protocol-core-candidate-a.php');
+$check('core_purity', 'core-file-readable', is_string($coreSource) && strlen($coreSource) > 1000);
+$forbiddenPattern = '/(p2pkh|p2sh|segwit|xpub|bip32|secp256k1|ed25519|monero|taproot|cashaddr|keccak|hash160|bitcoin|cryptonote|ripemd|bech32|base58|ypub|zpub|tpub|upub|vpub|p2wpkh|p2tr)/i';
+$forbiddenMatches = [];
+$matchCount = preg_match_all($forbiddenPattern, (string) $coreSource, $forbiddenMatches);
+$check('core_purity', 'zero-protocol-symbols-in-candidate-a-core', $matchCount === 0);
+
+// =========================================================================
+// 2. CANDIDATE A — PACK 1: BITCOIN M07 (6 Routes, Exact C6 & Candidate B Parity)
+// =========================================================================
+
+$c6M07Entries = static fn (array $overrides = []): array => defaultProviderEntries(
+    $overrides + [
+        'sha256' => new LabC6Sha256Provider(),
+        'ripemd160' => new LabC6Ripemd160Provider(),
+        'hmac-sha512' => new LabC6HmacSha512Provider(),
+        'public-point-operations' => new LabC6PublicPointOperationsProvider(),
+        'base58check' => new LabC6Base58CheckProvider(),
+        'segwit-v0-keyhash-encoder' => new LabC6SegwitV0EncoderProvider(),
+    ],
+);
+$c6Asm = ShippedAssemblyV6::buildShipped(C5ProviderWiring::forM07($c6M07Entries()));
+$c6Defs = C5NetworkDefinitions::shipped();
+
+$candABtcAsm = ProtocolAssembly::fromPack(buildBitcoinM07Pack(), defaultBitcoinM07Wiring());
+$candBBtcAsm = BitcoinPublicAddressAssembly::buildM07(BitcoinProviderWiring::defaultLabM07());
+
+$check('candidate_a_bitcoin_m07', 'm07-supported-routes-count-6',
+    count($candABtcAsm->supportedRoutes()) === 6
+    && $candABtcAsm->maxSecurityTier === SecurityTier::PUBLIC_ONLY
+);
+
+// Byte-for-byte address parity across ALL 6 routes (C6 Baseline === Candidate A === Candidate B)!
+foreach (['mainnet', 'testnet'] as $netId) {
+    $c6Net = $c6Defs->get($netId);
+    foreach (['p2pkh', 'p2sh-p2wpkh', 'p2wpkh'] as $policy) {
+        $keyText = "xpub-parity-{$netId}-{$policy}";
+        $path = [0, 7];
+
+        $c6Res = $c6Asm->derivePublic($keyText, $path, $c6Net, $policy);
+        $aRes = $candABtcAsm->execute($netId, $policy, ['extendedPublicKey' => $keyText, 'relativePath' => $path]);
+        $bRes = $candBBtcAsm->derivePublic($keyText, $path, $netId, $policy);
+
+        $check('candidate_a_bitcoin_m07', "exact-parity-c6-vs-candA-{$netId}-{$policy}",
+            $aRes instanceof BitcoinPublicAddressResult
+            && $aRes->address === $c6Res->address
+            && $aRes->network === $c6Res->network
+            && $aRes->policy === $c6Res->policy
+            && $aRes->relativePath === $c6Res->relativePath
+        );
+        $check('candidate_b_parity', "exact-parity-c6-vs-candB-{$netId}-{$policy}",
+            $bRes instanceof BitcoinPublicAddressResult
+            && $bRes->address === $c6Res->address
+            && $bRes->network === $c6Res->network
+            && $bRes->policy === $c6Res->policy
+            && $bRes->relativePath === $c6Res->relativePath
+        );
+    }
+}
+
+// Double HASH160 verification on p2sh-p2wpkh (1 parent-fp + 2 hash160s = 3 sha256 & 3 ripemd160 calls).
+$m07ShaCounter = new LabSha256Provider();
+$m07RipeCounter = new LabRipemd160Provider();
+$candABtcCounted = ProtocolAssembly::fromPack(
+    buildBitcoinM07Pack(),
+    defaultBitcoinM07Wiring(['sha256' => $m07ShaCounter, 'ripemd160' => $m07RipeCounter]),
+);
+$p2shRes = $candABtcCounted->execute('mainnet', 'p2sh-p2wpkh', ['extendedPublicKey' => 'ypub-double-h160', 'relativePath' => [0]]);
+$check('candidate_a_bitcoin_m07', 'p2sh-p2wpkh-runs-double-hash160-plus-parent-fp',
+    $p2shRes instanceof BitcoinPublicAddressResult
+    && str_starts_with($p2shRes->address, 'b58:05')
+    && $m07ShaCounter->callCount() === 3
+    && $m07RipeCounter->callCount() === 3
+);
+
+// M02 O02/O06 78-byte binary precedence matrix on Candidate A & Candidate B!
+$validPub02 = "\x02" . str_repeat("\x22", 32);
+$invalidPub04 = "\x04" . str_repeat("\x22", 32);
+$chain32 = str_repeat("\x33", 32);
+$makeBip32 = static fn (string $verBin, int $depth, string $fp4, int $child, string $pub33): string =>
+    $verBin . chr($depth) . $fp4 . pack('N', $child) . $chain32 . $pub33;
+
+$bip32Vectors = [
+    'v-77bytes' => str_repeat("\x00", 77),
+    'v-depth0-bad-fp' => $makeBip32("\x04\x88\xb2\x1e", 0, "\x01\x00\x00\x00", 0, $validPub02),
+    'v-unknown-ver-bad-pub' => $makeBip32("\xde\xad\xbe\xef", 3, "\x00\x00\x00\x00", 0, $invalidPub04),
+    'v-tpub-bad-pub' => $makeBip32("\x04\x35\x87\xcf", 3, "\x00\x00\x00\x00", 0, $invalidPub04),
+    'v-tpub-valid-pub' => $makeBip32("\x04\x35\x87\xcf", 3, "\x00\x00\x00\x00", 0, $validPub02),
+    'v-ypub-valid-pub' => $makeBip32("\x04\x9d\x7c\xb2", 3, "\x00\x00\x00\x00", 0, $validPub02),
+    'v-xpub-valid-pub' => $makeBip32("\x04\x88\xb2\x1e", 3, "\x00\x00\x00\x00", 0, $validPub02),
+];
+$b58WithVectors = new LabBase58CheckProvider(decodePayloadMap: $bip32Vectors);
+$candAO06 = ProtocolAssembly::fromPack(buildBitcoinM07Pack(), defaultBitcoinM07Wiring(['base58check' => $b58WithVectors]));
+$candBO06 = BitcoinPublicAddressAssembly::buildM07(BitcoinProviderWiring::forM07(
+    new LabSha256Provider(),
+    new LabRipemd160Provider(),
+    new LabHmacSha512Provider(),
+    new LabSecp256k1PointProvider(),
+    $b58WithVectors,
+    new LabSegwitV0EncoderProvider(),
+));
+
+$expectCore('candidate_a_bitcoin_m07', 'o06-77B-malformed', CoreFailureReason::MALFORMED_INPUT,
+    static fn () => $candAO06->execute('mainnet', 'p2pkh', ['extendedPublicKey' => 'v-77bytes', 'relativePath' => [0]]));
+$expectCore('candidate_a_bitcoin_m07', 'o06-stage2-depth0-bad-fp', CoreFailureReason::MALFORMED_INPUT,
+    static fn () => $candAO06->execute('mainnet', 'p2pkh', ['extendedPublicKey' => 'v-depth0-bad-fp', 'relativePath' => [0]]));
+$expectCore('candidate_a_bitcoin_m07', 'o06-stage3-unknown-ver-beats-bad-pub', CoreFailureReason::UNSUPPORTED_INTENT,
+    static fn () => $candAO06->execute('mainnet', 'p2pkh', ['extendedPublicKey' => 'v-unknown-ver-bad-pub', 'relativePath' => [0]]), 'unsupported-version');
+$expectCore('candidate_a_bitcoin_m07', 'o06-stage4a-bad-pub-beats-cross-network-intent', CoreFailureReason::MALFORMED_INPUT,
+    static fn () => $candAO06->execute('mainnet', 'p2pkh', ['extendedPublicKey' => 'v-tpub-bad-pub', 'relativePath' => [0]]));
+$expectCore('candidate_a_bitcoin_m07', 'o06-stage4b-cross-network-tpub-incompatible', CoreFailureReason::INCOMPATIBLE_INTENT,
+    static fn () => $candAO06->execute('mainnet', 'p2pkh', ['extendedPublicKey' => 'v-tpub-valid-pub', 'relativePath' => [0]]));
+$expectCore('candidate_a_bitcoin_m07', 'o06-stage4b-ypub-on-p2pkh-incompatible', CoreFailureReason::INCOMPATIBLE_INTENT,
+    static fn () => $candAO06->execute('mainnet', 'p2pkh', ['extendedPublicKey' => 'v-ypub-valid-pub', 'relativePath' => [0]]));
+
+$valid78A = $candAO06->execute('mainnet', 'p2pkh', ['extendedPublicKey' => 'v-xpub-valid-pub', 'relativePath' => [0]]);
+$valid78B = $candBO06->derivePublic('v-xpub-valid-pub', [0], 'mainnet', 'p2pkh');
+$check('candidate_a_bitcoin_m07', 'o06-valid-78B-succeeds-and-matches-candB',
+    $valid78A instanceof BitcoinPublicAddressResult && $valid78A->address === $valid78B->address
+);
+$expectCore('candidate_b_parity', 'candB-o06-stage3-unknown-ver-beats-bad-pub', CoreFailureReason::UNSUPPORTED_INTENT,
+    static fn () => $candBO06->derivePublic('v-unknown-ver-bad-pub', [0], 'mainnet', 'p2pkh'), 'unsupported-version');
+$expectCore('candidate_b_parity', 'candB-o06-stage4a-bad-pub-beats-intent', CoreFailureReason::MALFORMED_INPUT,
+    static fn () => $candBO06->derivePublic('v-tpub-bad-pub', [0], 'mainnet', 'p2pkh'));
+
+// BIP-32 I_L >= n guard (0 ECC calls) & infinity guard (0 SHA256 calls before finite confirmed)!
+$ilEcc = new LabSecp256k1PointProvider();
+$ilHmac = new LabHmacSha512Provider(badReturn: SECP256K1_N_BIN . str_repeat("\x55", 32));
+$ilAsm = ProtocolAssembly::fromPack(buildBitcoinM07Pack(), defaultBitcoinM07Wiring([
+    'hmac-sha512' => $ilHmac,
+    'secp256k1-point-ops' => $ilEcc,
+]));
+$expectCore('candidate_a_bitcoin_m07', 'il-ge-n-derivation-rejected-pre-ecc', CoreFailureReason::DERIVATION_REJECTED,
+    static fn () => $ilAsm->execute('mainnet', 'p2pkh', ['extendedPublicKey' => 'xpub-il-n', 'relativePath' => [0]]), 'invalid-child');
+$check('candidate_a_bitcoin_m07', 'il-ge-n-zero-ecc-calls', $ilEcc->addScalarCallCount() === 0);
+
+$infEcc = new LabSecp256k1PointProvider(returnInfinityOnCall: 1);
+$infSha = new LabSha256Provider(failOnCall: 1);
+$infAsm = ProtocolAssembly::fromPack(buildBitcoinM07Pack(), defaultBitcoinM07Wiring([
+    'secp256k1-point-ops' => $infEcc,
+    'sha256' => $infSha,
+]));
+$expectCore('candidate_a_bitcoin_m07', 'infinity-derivation-rejected-before-sha256', CoreFailureReason::DERIVATION_REJECTED,
+    static fn () => $infAsm->execute('mainnet', 'p2pkh', ['extendedPublicKey' => 'xpub-inf', 'relativePath' => [0]]), 'invalid-child');
+$check('candidate_a_bitcoin_m07', 'infinity-zero-sha256-calls', $infEcc->addScalarCallCount() === 1 && $infSha->callCount() === 0);
+
+// =========================================================================
+// 3. CANDIDATE A — PACK 2: BITCOIN M07 + TAPROOT (8 Routes, ZERO HASH160 on p2tr)
+// =========================================================================
+
+$trSha = new LabSha256Provider();
+$trRipe = new LabRipemd160Provider();
+$trEcc = new LabSecp256k1PointProvider();
+$candATaproot = ProtocolAssembly::fromPack(
+    buildBitcoinM07TaprootPack(),
+    defaultBitcoinTaprootWiring([
+        'sha256' => $trSha,
+        'ripemd160' => $trRipe,
+        'secp256k1-point-ops' => $trEcc,
+    ]),
+);
+$candBTaproot = BitcoinPublicAddressAssembly::buildM07WithTaproot(BitcoinProviderWiring::defaultLabTaproot());
+
+$check('candidate_a_taproot', 'taproot-pack-has-8-routes', count($candATaproot->supportedRoutes()) === 8);
+$trMain = $candATaproot->execute('mainnet', 'p2tr', ['extendedPublicKey' => 'xpub-taproot-main', 'relativePath' => [0, 0]]);
+$trMainB = $candBTaproot->derivePublic('xpub-taproot-main', [0, 0], 'mainnet', 'p2tr');
+$check('candidate_a_taproot', 'p2tr-mainnet-bech32m-32B-xonly-and-candB-parity',
+    $trMain instanceof BitcoinPublicAddressResult
+    && str_starts_with($trMain->address, 'bc1p')
+    && strlen($trMain->address) === (4 + 64) // 'bc1p' + 32B hex (64 chars)
+    && $trMain->address === $trMainB->address
+    && $trEcc->tweakCallCount() === 1
+    // Exactly 1 ripemd160 call (CKD immediate parent fingerprint) — ZERO HASH160 in Taproot output path!
+    && $trRipe->callCount() === 1
+);
+$trTest = $candATaproot->execute('testnet', 'p2tr', ['extendedPublicKey' => 'tpub-taproot-test', 'relativePath' => [0]]);
+$check('candidate_a_taproot', 'p2tr-testnet-tb1p-prefix',
+    $trTest instanceof BitcoinPublicAddressResult && str_starts_with($trTest->address, 'tb1p')
+);
+$trRouteView = $candATaproot->inspectRoute('mainnet/p2tr');
+$trCaps = array_map(static fn ($s): string => $s->capability, $trRouteView->steps);
+$check('candidate_a_taproot', 'p2tr-plan-has-5-steps-and-zero-hash160-steps',
+    $trRouteView->stepCount === 5
+    && $trCaps === ['extended-public-key-admission', 'ckd-public-path', 'taproot-output-key', 'bech32m-v1-encode', 'public-address-result']
+    && !in_array('ripemd160', $trCaps, true)
+);
+
+// Taproot tweak infinity -> DERIVATION_REJECTED!
+$trInfAsm = ProtocolAssembly::fromPack(
+    buildBitcoinM07TaprootPack(),
+    defaultBitcoinTaprootWiring(['secp256k1-point-ops' => new LabSecp256k1PointProvider(returnInfinityOnTweak: true)]),
+);
+$expectCore('candidate_a_taproot', 'p2tr-tweak-infinity-rejected', CoreFailureReason::DERIVATION_REJECTED,
+    static fn () => $trInfAsm->execute('mainnet', 'p2tr', ['extendedPublicKey' => 'xpub-tr-inf', 'relativePath' => [0]]),
+    'taproot-point-infinity');
+
+// =========================================================================
+// 4. CANDIDATE A — PACK 3: BITCOIN CASH CASHADDR (2 Routes, Direct Reuse)
+// =========================================================================
+
+$candABch = ProtocolAssembly::fromPack(buildBchCashAddrPack(), defaultBchWiring());
+$check('candidate_a_bch', 'bch-pack-has-2-routes', count($candABch->supportedRoutes()) === 2);
+$bchMain = $candABch->execute('bch-mainnet', 'cashaddr-p2pkh', ['extendedPublicKey' => 'xpub-bch-main', 'relativePath' => [0, 1]]);
+$bchTest = $candABch->execute('bch-testnet', 'cashaddr-p2pkh', ['extendedPublicKey' => 'tpub-bch-test', 'relativePath' => [0, 1]]);
+$check('candidate_a_bch', 'bch-mainnet-cashaddr-prefix-bitcoincash',
+    $bchMain instanceof BitcoinPublicAddressResult
+    && str_starts_with($bchMain->address, 'bitcoincash:q00')
+    && $bchMain->network === 'bch-mainnet'
+    && $bchMain->policy === 'cashaddr-p2pkh'
+);
+$check('candidate_a_bch', 'bch-testnet-cashaddr-prefix-bchtest',
+    $bchTest instanceof BitcoinPublicAddressResult
+    && str_starts_with($bchTest->address, 'bchtest:q00')
+    && $bchTest->network === 'bch-testnet'
+);
+
+// =========================================================================
+// 5. CANDIDATE A — PACK 4: MONERO XMR (6 Heterogeneous Routes, DAG, CP-09)
+// =========================================================================
+
+$candAMonero = ProtocolAssembly::fromPack(buildMoneroXmrPack(), defaultMoneroWiring());
+$check('candidate_a_monero', 'monero-pack-has-6-heterogeneous-routes-view-only',
+    count($candAMonero->supportedRoutes()) === 6
+    && $candAMonero->maxSecurityTier === SecurityTier::VIEW_ONLY
+);
+
+$spendKey32 = str_repeat("\x41", 32);
+$viewPub32 = str_repeat("\x42", 32);
+$privView32 = str_repeat("\x7a", 32);
+$paymentId8 = "\xde\xad\xbe\xef\x01\x02\x03\x04";
+
+// 5.1 Standard, Integrated, and Subaddress on both mainnet and stagenet!
+$xmrStdMain = $candAMonero->execute('xmr-mainnet', 'standard', ['publicSpendKey' => $spendKey32, 'publicViewKey' => $viewPub32]);
+$xmrStdStage = $candAMonero->execute('xmr-stagenet', 'standard', ['publicSpendKey' => $spendKey32, 'publicViewKey' => $viewPub32]);
+$check('candidate_a_monero', 'standard-mainnet-and-stagenet-distinct-prefixes',
+    $xmrStdMain instanceof MoneroAddressResult && str_starts_with($xmrStdMain->address, 'xmr58:12')
+    && $xmrStdStage instanceof MoneroAddressResult && str_starts_with($xmrStdStage->address, 'xmr58:18')
+);
+
+$xmrIntMain = $candAMonero->execute('xmr-mainnet', 'integrated', [
+    'publicSpendKey' => $spendKey32,
+    'publicViewKey' => $viewPub32,
+    'paymentId' => $paymentId8,
+]);
+$xmrIntStage = $candAMonero->execute('xmr-stagenet', 'integrated', [
+    'publicSpendKey' => $spendKey32,
+    'publicViewKey' => $viewPub32,
+    'paymentId' => $paymentId8,
+]);
+$check('candidate_a_monero', 'integrated-mainnet-and-stagenet-include-8B-paymentId',
+    $xmrIntMain instanceof MoneroAddressResult
+    && str_starts_with($xmrIntMain->address, 'xmr58:13')
+    && $xmrIntMain->paymentIdHex === bin2hex($paymentId8)
+    && $xmrIntStage instanceof MoneroAddressResult
+    && str_starts_with($xmrIntStage->address, 'xmr58:19')
+);
+
+// 5.2 Subaddress diamond DAG with uint32 high-bit indices 0x80000000 (2^31) and 0xFFFFFFFF!
+$xmrSubHigh = $candAMonero->execute('xmr-mainnet', 'subaddress', [
+    'privateViewKey' => $privView32,
+    'publicSpendKey' => $spendKey32,
+    'major' => 0x80000000,
+    'minor' => 0xFFFFFFFF,
+]);
+$xmrSubStage = $candAMonero->execute('xmr-stagenet', 'subaddress', [
+    'privateViewKey' => $privView32,
+    'publicSpendKey' => $spendKey32,
+    'major' => 1,
+    'minor' => 2,
+]);
+$check('candidate_a_monero', 'subaddress-uint32-0x80000000-and-0xFFFFFFFF-succeed',
+    $xmrSubHigh instanceof MoneroAddressResult
+    && str_starts_with($xmrSubHigh->address, 'xmr58:2a')
+    && $xmrSubHigh->major === 0x80000000
+    && $xmrSubHigh->minor === 0xFFFFFFFF
+    && $xmrSubStage instanceof MoneroAddressResult
+    && str_starts_with($xmrSubStage->address, 'xmr58:24')
+);
+
+// 5.3 uint32 bounds rejection (-1 and 2^32 = 0x100000000).
+$expectCore('candidate_a_monero', 'subaddress-major-negative-rejected', CoreFailureReason::BOUNDS_EXCEEDED,
+    static fn () => $candAMonero->execute('xmr-mainnet', 'subaddress', [
+        'privateViewKey' => $privView32,
+        'publicSpendKey' => $spendKey32,
+        'major' => -1,
+        'minor' => 0,
+    ]), 'uint32-bounds');
+$expectCore('candidate_a_monero', 'subaddress-major-2pow32-rejected', CoreFailureReason::BOUNDS_EXCEEDED,
+    static fn () => $candAMonero->execute('xmr-mainnet', 'subaddress', [
+        'privateViewKey' => $privView32,
+        'publicSpendKey' => $spendKey32,
+        'major' => 0x100000000,
+        'minor' => 0,
+    ]), 'uint32-bounds');
+
+// 5.4 Ed25519 small-order torsion point rejection!
+foreach ([str_repeat("\x00", 32), "\x01" . str_repeat("\x00", 31), "\xec" . str_repeat("\xff", 31)] as $idx => $torsionPt) {
+    $expectCore('candidate_a_monero', "ed25519-torsion-point-rejected-{$idx}", CoreFailureReason::MALFORMED_INPUT,
+        static fn () => $candAMonero->execute('xmr-mainnet', 'standard', [
+            'publicSpendKey' => $torsionPt,
+            'publicViewKey' => $viewPub32,
+        ]), 'ed25519-torsion-point');
+}
+
+// 5.5 Invalid paymentId lengths (7B and 9B) rejected!
+foreach ([str_repeat("\xaa", 7), str_repeat("\xaa", 9)] as $badPid) {
+    $len = strlen($badPid);
+    $expectCore('candidate_a_monero', "integrated-paymentId-{$len}B-rejected", CoreFailureReason::MALFORMED_INPUT,
+        static fn () => $candAMonero->execute('xmr-mainnet', 'integrated', [
+            'publicSpendKey' => $spendKey32,
+            'publicViewKey' => $viewPub32,
+            'paymentId' => $badPid,
+        ]));
+}
+
+// 5.6 Negative CP-09 setup controls!
+$expectCore('candidate_a_monero', 'cp09-view-only-in-public-only-assembly-rejected', CoreFailureReason::INVALID_DEFINITION,
+    static fn () => ProtocolAssembly::fromPack(buildMoneroPublicOnlyViolatingPack(), defaultMoneroWiring()),
+    'security-tier-violation');
+$expectCore('candidate_a_monero', 'cp09-raw-privateViewKey-wired-to-payload-rejected', CoreFailureReason::INVALID_DEFINITION,
+    static fn () => ProtocolAssembly::fromPack(buildMoneroSensitivityLeakPack(), defaultMoneroWiring()),
+    'sensitivity-leak');
+
+// 5.7 #[\SensitiveParameter] stack-trace & raw getTrace()[*]['args'] redaction under zend.exception_ignore_args=0!
+$secretSentinelA = 'XMR_PRIV_VIEW_KEY_SECRET_32B_AAA';
+$secretSentinelB = 'XMR_PUB_SPEND_KEY_SECRET_32B_BBB';
+$faultEd = new LabEd25519PointProvider(faultOnScalarMult: true);
+$faultMoneroAsm = ProtocolAssembly::fromPack(buildMoneroXmrPack(), defaultMoneroWiring(['ed25519-point-ops' => $faultEd]));
+$traceEx = $expectCore('candidate_a_monero', 'subaddress-provider-fault-normalized', CoreFailureReason::PROVIDER_FAILURE,
+    static fn () => $faultMoneroAsm->execute('xmr-mainnet', 'subaddress', [
+        'privateViewKey' => $secretSentinelA,
+        'publicSpendKey' => $secretSentinelB,
+        'major' => 2,
+        'minor' => 9,
+    ]));
+$traceDump = $traceEx->getMessage() . "\n" . $traceEx->getTraceAsString();
+$scanArgsForLeak = static function (mixed $val, array $needles) use (&$scanArgsForLeak): bool {
+    if (is_string($val)) {
+        foreach ($needles as $needle) {
+            if (str_contains($val, $needle)) {
+                return true;
+            }
+        }
+        return false;
+    }
+    if (is_array($val)) {
+        foreach ($val as $k => $v) {
+            if ((is_string($k) && $scanArgsForLeak($k, $needles)) || $scanArgsForLeak($v, $needles)) {
+                return true;
+            }
+        }
+    }
+    return false;
+};
+$needles = [$secretSentinelA, $secretSentinelB, 'vendor-ed25519-mult-failure'];
+$leakedInString = $scanArgsForLeak($traceDump, $needles);
+$leakedInArgs = $scanArgsForLeak($traceEx->getTrace(), $needles);
+$check('candidate_a_monero', 'cp09-sensitive-parameter-zero-leak-in-trace-and-raw-args',
+    !$leakedInString && !$leakedInArgs
+);
+
+// =========================================================================
+// 6. MULTI-OUTPUT CAPABILITY TEST (2 Output Ports on One Step)
+// =========================================================================
+
+$multiOutAsm = ProtocolAssembly::fromPack(buildMoneroMultiOutputPack(), defaultMoneroWiring());
+$multiOutRes = $multiOutAsm->execute('xmr-mainnet', 'subaddress', [
+    'privateViewKey' => $privView32,
+    'publicSpendKey' => $spendKey32,
+    'major' => 0x80000000,
+    'minor' => 0xFFFFFFFF,
+]);
+$multiOutView = $multiOutAsm->inspectRoute('xmr-mainnet/subaddress');
+$check('candidate_a_multi_output', '2-output-capability-produces-identical-subaddress-as-diamond-dag',
+    $multiOutRes instanceof MoneroAddressResult
+    && $multiOutRes->address === $xmrSubHigh->address
+);
+$check('candidate_a_multi_output', '2-output-capability-reflected-in-2A-inspect',
+    $multiOutView->stepCount === 5
+    && $multiOutView->steps[1]->capability === 'monero-subaddress-keypair'
+    && $multiOutView->steps[1]->outputs === ['spendPubKey', 'viewPubKey']
+    && $multiOutView->steps[1]->clearsSensitivity === true
+);
+
+// =========================================================================
+// 7. 2A INSPECTION PARITY, ZERO-LIVE-PROVIDER AUDIT & SERIALIZATION GUARDS
+// =========================================================================
+
+$assertNoLiveProviderObjects = static function (mixed $val, array $providerInterfaces) use (&$assertNoLiveProviderObjects): bool {
+    if (is_array($val)) {
+        foreach ($val as $v) {
+            if (!$assertNoLiveProviderObjects($v, $providerInterfaces)) {
+                return false;
+            }
+        }
+        return true;
+    }
+    if (is_object($val)) {
+        if ($val instanceof \Closure) {
+            return false;
+        }
+        foreach ($providerInterfaces as $iface) {
+            if ($val instanceof $iface) {
+                return false;
+            }
+        }
+        $ref = new \ReflectionObject($val);
+        foreach ($ref->getProperties() as $prop) {
+            if (!$assertNoLiveProviderObjects($prop->getValue($val), $providerInterfaces)) {
+                return false;
+            }
+        }
+    }
+    return true;
+};
+
+$providerIfaces = [
+    Packs\Sha256Provider::class,
+    Packs\Ripemd160Provider::class,
+    Packs\HmacSha512Provider::class,
+    Packs\Secp256k1PointProvider::class,
+    Packs\Base58CheckProvider::class,
+    Packs\SegwitV0EncoderProvider::class,
+    Packs\Bech32mEncoderProvider::class,
+    Packs\CashAddrEncoderProvider::class,
+    Packs\Keccak256Provider::class,
+    Packs\Ed25519PointProvider::class,
+    Packs\MoneroBase58Provider::class,
+];
+
+$allPacksAssemblies = [
+    'bitcoin-m07' => [$candABtcAsm, 6],
+    'bitcoin-taproot' => [$candATaproot, 8],
+    'bch-cashaddr' => [$candABch, 2],
+    'monero-xmr' => [$candAMonero, 6],
+];
+foreach ($allPacksAssemblies as $packLabel => [$asm, $expectedRouteCount]) {
+    $view = $asm->inspect();
+    $check('inspection_2a', "candA-{$packLabel}-inspect-dto-complete",
+        $view instanceof AssemblyInspectionView
+        && count($view->routes) === $expectedRouteCount
+        && count($view->supportedRoutes) === $expectedRouteCount
+        && $view->providerBindings !== []
+        && $assertNoLiveProviderObjects($view, $providerIfaces)
+    );
+    $firstRouteKey = $view->supportedRoutes[0];
+    $rView = $asm->inspectRoute($firstRouteKey);
+    $check('inspection_2a', "candA-{$packLabel}-inspectRoute-matches-inspect",
+        $rView instanceof RouteInspectionView
+        && $rView == $view->routes[$firstRouteKey]
+    );
+    // Serialization disabled on Assembly and Inspection DTO!
+    $serBlocked = false;
+    try {
+        serialize($view);
+    } catch (\BadMethodCallException) {
+        $serBlocked = true;
+    }
+    $check('inspection_2a', "candA-{$packLabel}-inspect-serialization-disabled", $serBlocked);
+}
+
+$candBView = $candBBtcAsm->inspect();
+$check('inspection_2a', 'candB-inspect-dto-complete-and-zero-live-providers',
+    $candBView instanceof BitcoinAssemblyInspectionView
+    && count($candBView->routes) === 6
+    && $candBBtcAsm->inspectRoute('mainnet/p2pkh') instanceof BitcoinRouteInspectionView
+    && $assertNoLiveProviderObjects($candBView, $providerIfaces)
+);
+
+// =========================================================================
+// 8. F3 WEAK-CALLER (declare(strict_types=0)) MATRIX (ZERO eval())
+// =========================================================================
+
+$weak = require __DIR__ . '/fitness-lab/weak-caller-fitness.php';
+$check('f3_weak_caller', 'weak-caller-canaries-active',
+    ($weak['proveWeakInt'])('42') === 42
+    && ($weak['proveWeakStr'])(123) === '123'
+    && ($weak['proveWeakBool'])(1) === true
+);
+
+$stringableMainnet = new class implements \Stringable {
+    public function __toString(): string { return 'mainnet'; }
+};
+$stringablePolicy = new class implements \Stringable {
+    public function __toString(): string { return 'p2pkh'; }
+};
+$stringableRoute = new class implements \Stringable {
+    public function __toString(): string { return 'mainnet/p2pkh'; }
+};
+$stringableKey = new class implements \Stringable {
+    public function __toString(): string { return 'xpub-weak-stringable'; }
+};
+
+// Candidate A weak-caller rejections:
+$expectCore('f3_weak_caller', 'candA-execute-rejects-Stringable-network', CoreFailureReason::MALFORMED_INPUT,
+    static fn () => ($weak['candidateAExecute'])($candABtcAsm, $stringableMainnet, 'p2pkh', ['extendedPublicKey' => 'xpub-1', 'relativePath' => [0]]));
+$expectCore('f3_weak_caller', 'candA-execute-rejects-Stringable-policy', CoreFailureReason::MALFORMED_INPUT,
+    static fn () => ($weak['candidateAExecute'])($candABtcAsm, 'mainnet', $stringablePolicy, ['extendedPublicKey' => 'xpub-1', 'relativePath' => [0]]));
+$expectCore('f3_weak_caller', 'candA-execute-rejects-numeric-string-path-coord', CoreFailureReason::BOUNDS_EXCEEDED,
+    static fn () => ($weak['candidateAExecute'])($candABtcAsm, 'mainnet', 'p2pkh', ['extendedPublicKey' => 'xpub-1', 'relativePath' => ['0']]));
+$expectCore('f3_weak_caller', 'candA-execute-rejects-Stringable-xpub', CoreFailureReason::MALFORMED_INPUT,
+    static fn () => ($weak['candidateAExecute'])($candABtcAsm, 'mainnet', 'p2pkh', ['extendedPublicKey' => $stringableKey, 'relativePath' => [0]]));
+$expectCore('f3_weak_caller', 'candA-inspectRoute-rejects-Stringable-routeKey', CoreFailureReason::MALFORMED_INPUT,
+    static fn () => ($weak['candidateAInspectRoute'])($candABtcAsm, $stringableRoute));
+$expectCore('f3_weak_caller', 'candA-wiring-get-rejects-Stringable-contract', CoreFailureReason::MALFORMED_INPUT,
+    static fn () => ($weak['candidateAWiringGet'])(defaultBitcoinM07Wiring(), new class implements \Stringable {
+        public function __toString(): string { return 'sha256'; }
+    }));
+$expectCore('f3_weak_caller', 'candA-limits-rejects-numeric-string', CoreFailureReason::INVALID_DEFINITION,
+    static fn () => ($weak['candidateALimitsFromValues'])('32', 64, 128, 512, 16), 'invalid-assembly-limit');
+$expectCore('f3_weak_caller', 'candA-network-rejects-Stringable-id', CoreFailureReason::INVALID_DEFINITION,
+    static fn () => ($weak['candidateANetworkFromSchema'])(bitcoinM07NetworkSchema(), $stringableMainnet, ['p2pkhVersion' => '00', 'p2shVersion' => '05', 'segwitHrp' => 'bc']), 'invalid-network-identifier');
+
+// Candidate B weak-caller rejections:
+$expectCore('f3_weak_caller', 'candB-derivePublic-rejects-Stringable-network', CoreFailureReason::MALFORMED_INPUT,
+    static fn () => ($weak['candidateBDerivePublic'])($candBBtcAsm, 'xpub-1', [0], $stringableMainnet, 'p2pkh'));
+$expectCore('f3_weak_caller', 'candB-derivePublic-rejects-numeric-string-coord', CoreFailureReason::BOUNDS_EXCEEDED,
+    static fn () => ($weak['candidateBDerivePublic'])($candBBtcAsm, 'xpub-1', ['0'], 'mainnet', 'p2pkh'));
+$expectCore('f3_weak_caller', 'candB-inspectRoute-rejects-Stringable-routeKey', CoreFailureReason::MALFORMED_INPUT,
+    static fn () => ($weak['candidateBInspectRoute'])($candBBtcAsm, $stringableRoute));
+
+// =========================================================================
+// 9. STRUCTURAL @internal & SEALED VISIBILITY AUDIT (ReflectionClass)
+// =========================================================================
+
+$sealedClasses = [
+    ProtocolAssembly::class,
+    BoundRoute::class,
+    VerifiedFlowCatalogue::class,
+    GenericProviderWiring::class,
+    ProtocolNetworkDefinition::class,
+    AssemblyLimits::class,
+    BitcoinPublicAddressAssembly::class,
+    BitcoinNetworkDefinitions::class,
+    BitcoinProviderWiring::class,
+];
+foreach ($sealedClasses as $cls) {
+    $ref = new \ReflectionClass($cls);
+    $ctor = $ref->getConstructor();
+    $short = $ref->getShortName();
+    $check('structural_sealing', "private-constructor-on-{$short}", $ctor !== null && $ctor->isPrivate());
+
+    $badMethods = [];
+    foreach ($ref->getMethods(\ReflectionMethod::IS_PUBLIC) as $m) {
+        $doc = $m->getDocComment() ?: '';
+        if (stripos($doc, '@internal') !== false) {
+            $badMethods[] = $m->getName() . '(@internal)';
+        }
+        if (preg_match('/(Control|RawPlan|Internal|Unchecked|IndexingMode)/i', $m->getName()) === 1) {
+            $badMethods[] = $m->getName() . '(backdoor-name)';
+        }
+    }
+    $check('structural_sealing', "zero-internal-or-backdoor-public-methods-on-{$short}", $badMethods === []);
+}
+
+// DirectFrameExecutor must have ONLY execute(BoundRoute ...) — zero executeRawPlan!
+$refExec = new \ReflectionClass(DirectFrameExecutor::class);
+$execMethods = array_map(static fn (\ReflectionMethod $m): string => $m->getName(), $refExec->getMethods(\ReflectionMethod::IS_PUBLIC));
+$check('structural_sealing', 'DirectFrameExecutor-exposes-only-execute-on-BoundRoute',
+    $execMethods === ['execute']
+);
+
+// Verify ProtocolAssembly retains zero setup-only descriptors/packs/closures after verification!
+$refAsmCaps = new \ReflectionProperty(ProtocolAssembly::class, 'capabilities');
+$retainedCaps = $refAsmCaps->getValue($candABtcAsm);
+$onlyRuntimeCaps = is_array($retainedCaps) && $retainedCaps !== [];
+$zeroRetainedClosures = true;
+if (is_array($retainedCaps)) {
+    foreach ($retainedCaps as $rc) {
+        if (!$rc instanceof CandidateA\RuntimeCapability) {
+            $onlyRuntimeCaps = false;
+        } elseif ($rc->handler instanceof \Closure || $rc->outputValidator instanceof \Closure) {
+            $zeroRetainedClosures = false;
+        }
+    }
+}
+$check('structural_sealing', 'ProtocolAssembly-retains-only-lean-RuntimeCapability-zero-closures',
+    $onlyRuntimeCaps && $zeroRetainedClosures
+);
+
+// =========================================================================
+// 10. FAIR 200-SAMPLE SETUP (COLD + WARM-PACK) & 10,000-OP RUNTIME BENCHMARKS
+// =========================================================================
+
+$c5Env = new C5LabEnvironmentCheck();
+$coreEnv = new EnvironmentCheck(['php-64bit' => true]);
+
+// Pre-built immutable shipped packs for warm-pack fromPack() measurements.
+$shippedPackM07 = buildBitcoinM07Pack();
+$shippedPackTaproot = buildBitcoinM07TaprootPack();
+$shippedPackBch = buildBchCashAddrPack();
+$shippedPackMonero = buildMoneroXmrPack();
+
+$setupBenchModes = [
+    'c6-baseline-m07-6routes' => static fn (): ShippedAssemblyV6 => ShippedAssemblyV6::buildShipped(
+        C5ProviderWiring::forM07($c6M07Entries(), $c5Env),
+    ),
+    'candidate-a-warm-pack-bitcoin-m07-6routes' => static fn (): ProtocolAssembly => ProtocolAssembly::fromPack(
+        $shippedPackM07,
+        defaultBitcoinM07Wiring([], $coreEnv),
+    ),
+    'candidate-a-cold-bitcoin-m07-6routes' => static fn (): ProtocolAssembly => ProtocolAssembly::fromPack(
+        buildBitcoinM07Pack(),
+        defaultBitcoinM07Wiring([], $coreEnv),
+    ),
+    'candidate-a-warm-pack-bitcoin-m07-taproot-8routes' => static fn (): ProtocolAssembly => ProtocolAssembly::fromPack(
+        $shippedPackTaproot,
+        defaultBitcoinTaprootWiring([], $coreEnv),
+    ),
+    'candidate-a-cold-bitcoin-m07-taproot-8routes' => static fn (): ProtocolAssembly => ProtocolAssembly::fromPack(
+        buildBitcoinM07TaprootPack(),
+        defaultBitcoinTaprootWiring([], $coreEnv),
+    ),
+    'candidate-a-warm-pack-bch-cashaddr-2routes' => static fn (): ProtocolAssembly => ProtocolAssembly::fromPack(
+        $shippedPackBch,
+        defaultBchWiring([], $coreEnv),
+    ),
+    'candidate-a-cold-bch-cashaddr-2routes' => static fn (): ProtocolAssembly => ProtocolAssembly::fromPack(
+        buildBchCashAddrPack(),
+        defaultBchWiring([], $coreEnv),
+    ),
+    'candidate-a-warm-pack-monero-xmr-6routes' => static fn (): ProtocolAssembly => ProtocolAssembly::fromPack(
+        $shippedPackMonero,
+        defaultMoneroWiring([], $coreEnv),
+    ),
+    'candidate-a-cold-monero-xmr-6routes' => static fn (): ProtocolAssembly => ProtocolAssembly::fromPack(
+        buildMoneroXmrPack(),
+        defaultMoneroWiring([], $coreEnv),
+    ),
+    'candidate-b-bitcoin-m07-6routes' => static fn (): BitcoinPublicAddressAssembly => BitcoinPublicAddressAssembly::buildM07(
+        BitcoinProviderWiring::defaultLabM07($coreEnv),
+    ),
+    'candidate-b-bitcoin-m07-taproot-8routes' => static fn (): BitcoinPublicAddressAssembly => BitcoinPublicAddressAssembly::buildM07WithTaproot(
+        BitcoinProviderWiring::defaultLabTaproot($coreEnv),
+    ),
+];
+
+$setupStats = [];
+$setupTimes = [];
+foreach ($setupBenchModes as $name => $buildFn) {
+    // Warmup once
+    $warm = $buildFn();
+    unset($warm);
+
+    memory_reset_peak_usage();
+    $baseMem = memory_get_usage(false);
+    $built = $buildFn();
+    $retained = memory_get_usage(false) - $baseMem;
+    $peak = memory_get_peak_usage(false) - $baseMem;
+    unset($built);
+
+    $setupStats[$name] = [
+        'peak_B' => $peak,
+        'retained_B' => $retained,
+    ];
+    $setupTimes[$name] = [];
+}
+
+// 200 interleaved samples (forward/reverse alternating to cancel GC/cache drift).
+$modeNames = array_keys($setupBenchModes);
+$modeCount = count($modeNames);
+for ($i = 0; $i < 200; ++$i) {
+    $order = ($i % ($modeCount * 2) < $modeCount) ? $modeNames : array_reverse($modeNames);
+    for ($j = 0; $j < $modeCount; ++$j) {
+        $name = $order[($i + $j) % $modeCount];
+        $t0 = hrtime(true);
+        $built = $setupBenchModes[$name]();
+        $elapsed = hrtime(true) - $t0;
+        unset($built);
+        $setupTimes[$name][] = $elapsed;
+    }
+}
+
+foreach ($setupTimes as $name => $samples) {
+    sort($samples);
+    $p95Ns = (int) $samples[189];
+    $crossings = [];
+    if ($p95Ns >= 2_000_000) {
+        $crossings[] = 'p95>=2ms';
+    }
+    if ($setupStats[$name]['peak_B'] >= 131072) {
+        $crossings[] = 'peak>=128KiB';
+    }
+    $setupStats[$name] += [
+        'median_us' => round(($samples[99] + $samples[100]) / 2000, 2),
+        'p95_us' => round($p95Ns / 1000, 2),
+        'p95_ns' => $p95Ns,
+        'within_2ms_128KiB' => $crossings === [],
+        'crossings' => $crossings,
+    ];
+}
+
+// Assert Candidate A warm-pack (ALL 4 packs including 8-route Taproot & 6-route Monero!), cold BCH 2-route,
+// and honest declarative cold Candidate B (6 & 8 routes) stay strictly within < 2 ms p95 / < 128 KiB peak.
+foreach ([
+    'candidate-a-warm-pack-bitcoin-m07-6routes',
+    'candidate-a-warm-pack-bitcoin-m07-taproot-8routes',
+    'candidate-a-warm-pack-bch-cashaddr-2routes',
+    'candidate-a-cold-bch-cashaddr-2routes',
+    'candidate-a-warm-pack-monero-xmr-6routes',
+    'candidate-b-bitcoin-m07-6routes',
+    'candidate-b-bitcoin-m07-taproot-8routes',
+] as $strictName) {
+    $check('benchmarks', "{$strictName}-within-2ms-and-128KiB", $setupStats[$strictName]['within_2ms_128KiB']);
+}
+// Cold Candidate A (reconstructing full ProtocolPack object graph + verifying in one call) stays well under < 2 ms p95;
+// peak crossing (>128 KiB on 6/8-route cold pack construction) is transparently recorded in $setupStats[$name]['crossings'].
+foreach ([
+    'candidate-a-cold-bitcoin-m07-6routes',
+    'candidate-a-cold-bitcoin-m07-taproot-8routes',
+    'candidate-a-cold-monero-xmr-6routes',
+] as $coldName) {
+    $check('benchmarks', "{$coldName}-within-2ms-p95", $setupStats[$coldName]['p95_ns'] < 2_000_000);
+}
+$check('benchmarks', 'c6-baseline-m07-6routes-recorded', isset($setupStats['c6-baseline-m07-6routes']['p95_ns']));
+
+// Runtime 10,000-op comparison: C6 Baseline 1A vs. Candidate A vs. Candidate B!
+$rtOps = 10000;
+$rtStats = [];
+$c6Mainnet = $c6Defs->get('mainnet');
+$benchReqBtc = ['extendedPublicKey' => 'xpub-bench-10k', 'relativePath' => [0, 1]];
+$benchReqXmr = [
+    'privateViewKey' => $privView32,
+    'publicSpendKey' => $spendKey32,
+    'major' => 3,
+    'minor' => 42,
+];
+
+$rtWorkloads = [
+    'c6-baseline-1A-p2pkh' => static fn (): mixed => $c6Asm->derivePublic('xpub-bench-10k', [0, 1], $c6Mainnet, 'p2pkh'),
+    'c6-baseline-1A-p2sh-p2wpkh' => static fn (): mixed => $c6Asm->derivePublic('xpub-bench-10k', [0, 1], $c6Mainnet, 'p2sh-p2wpkh'),
+    'c6-baseline-1A-p2wpkh' => static fn (): mixed => $c6Asm->derivePublic('xpub-bench-10k', [0, 1], $c6Mainnet, 'p2wpkh'),
+    'candidate-a-p2pkh' => static fn (): mixed => $candABtcAsm->execute('mainnet', 'p2pkh', $benchReqBtc),
+    'candidate-a-p2sh-p2wpkh' => static fn (): mixed => $candABtcAsm->execute('mainnet', 'p2sh-p2wpkh', $benchReqBtc),
+    'candidate-a-p2wpkh' => static fn (): mixed => $candABtcAsm->execute('mainnet', 'p2wpkh', $benchReqBtc),
+    'candidate-a-p2tr' => static fn (): mixed => $candATaproot->execute('mainnet', 'p2tr', $benchReqBtc),
+    'candidate-a-monero-subaddress' => static fn (): mixed => $candAMonero->execute('xmr-mainnet', 'subaddress', $benchReqXmr),
+    'candidate-b-p2pkh' => static fn (): mixed => $candBBtcAsm->derivePublic('xpub-bench-10k', [0, 1], 'mainnet', 'p2pkh'),
+    'candidate-b-p2sh-p2wpkh' => static fn (): mixed => $candBBtcAsm->derivePublic('xpub-bench-10k', [0, 1], 'mainnet', 'p2sh-p2wpkh'),
+    'candidate-b-p2wpkh' => static fn (): mixed => $candBBtcAsm->derivePublic('xpub-bench-10k', [0, 1], 'mainnet', 'p2wpkh'),
+    'candidate-b-p2tr' => static fn (): mixed => $candBTaproot->derivePublic('xpub-bench-10k', [0, 1], 'mainnet', 'p2tr'),
+];
+
+foreach ($rtWorkloads as $wName => $fn) {
+    // Warmup 100 ops
+    for ($w = 0; $w < 100; ++$w) {
+        $fn();
+    }
+    $t0 = hrtime(true);
+    for ($i = 0; $i < $rtOps; ++$i) {
+        $fn();
+    }
+    $elapsedNs = hrtime(true) - $t0;
+    $rtStats[$wName] = [
+        'ops' => $rtOps,
+        'total_ms' => round($elapsedNs / 1_000_000, 2),
+        'ns_per_op' => round($elapsedNs / $rtOps, 1),
+    ];
+}
+$check('benchmarks', 'runtime-10k-workloads-completed', count($rtStats) === count($rtWorkloads));
+
+echo json_encode([
+    'php' => PHP_VERSION,
+    'opcache_cli' => (bool) ini_get('opcache.enable_cli'),
+    'zend_exception_ignore_args' => (bool) ini_get('zend.exception_ignore_args'),
+    'probe' => 'm05-fitness-candidates-a-vs-b',
+    'checks_passed' => count($passed),
+    'checks_by_area' => $counts,
+    'core_purity_forbidden_matches' => $matchCount,
+    'setup_200_samples' => $setupStats,
+    'runtime_10k_ops' => $rtStats,
+], JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR), PHP_EOL;
