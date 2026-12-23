@@ -128,7 +128,7 @@ final readonly class AssemblyLimits
  *
  * @return array<string, string>
  */
-function validateAndIndexTargets(mixed $targets): array
+function validateAndIndexTargets(#[\SensitiveParameter] mixed $targets): array
 {
     if (!is_array($targets) || !array_is_list($targets)) {
         throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-targets');
@@ -188,15 +188,15 @@ function validateAndIndexTargets(mixed $targets): array
  * @param array<string, true> $stack
  */
 function walkExpansionLimits(
-    array $indexedFlows,
-    string $flowId,
-    array $prefix,
+    #[\SensitiveParameter] array $indexedFlows,
+    #[\SensitiveParameter] string $flowId,
+    #[\SensitiveParameter] array $prefix,
     int $depth,
-    array $bindingsByPath,
+    #[\SensitiveParameter] array $bindingsByPath,
     AssemblyLimits $limits,
     int &$routeNodes,
     int &$totalNodesBudgetUsed,
-    array &$stack,
+    #[\SensitiveParameter] array &$stack,
 ): void {
     if (!isset($indexedFlows[$flowId])) {
         throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'unknown-composition');
@@ -281,9 +281,9 @@ function walkExpansionLimits(
  * @param list<array{at: list<string>, composition: string}> $normalizedTargets
  */
 function enforceExpansionLimits(
-    array $indexedFlows,
-    string $root,
-    array $normalizedTargets,
+    #[\SensitiveParameter] array $indexedFlows,
+    #[\SensitiveParameter] string $root,
+    #[\SensitiveParameter] array $normalizedTargets,
     AssemblyLimits $limits,
     int &$totalNodesBudgetUsed,
 ): int {
@@ -315,6 +315,83 @@ function enforceExpansionLimits(
 }
 
 /**
+ * Pure boolean shape check for a C2 normalized source tuple (never warns or throws).
+ * Matches C2 resolveSource(): ['input', port], ['parameter', port], ['output', step, port],
+ * and single-level ['field', innerSource, field].
+ */
+function isValidNormalizedSourceShape(mixed $source, bool $allowField = true): bool
+{
+    if (!is_array($source) || !array_is_list($source) || $source === [] || !is_string($source[0])) {
+        return false;
+    }
+    $kind = $source[0];
+    if ($kind === 'input' || $kind === 'parameter') {
+        return count($source) === 2 && is_string($source[1]) && $source[1] !== '';
+    }
+    if ($kind === 'output') {
+        return count($source) === 3
+            && is_string($source[1]) && $source[1] !== ''
+            && is_string($source[2]) && $source[2] !== '';
+    }
+    if ($allowField && $kind === 'field') {
+        return count($source) === 3
+            && is_array($source[1])
+            && isValidNormalizedSourceShape($source[1], false)
+            && is_string($source[2])
+            && $source[2] !== '';
+    }
+    return false;
+}
+
+/**
+ * Pre-validates a normalized binding list before C2 links()/resolvePlan() is reached,
+ * preventing undefined-key warnings, offset TypeErrors on scalar/stdClass entries, and list TypeErrors.
+ */
+function assertValidNormalizedBindingList(mixed $entries): void
+{
+    if (!is_array($entries) || !array_is_list($entries)) {
+        throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'bindings-not-list');
+    }
+    foreach ($entries as $entry) {
+        if (!is_array($entry)
+            || !array_key_exists('port', $entry)
+            || !array_key_exists('source', $entry)
+        ) {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-binding-entry');
+        }
+        if (!is_string($entry['port']) || $entry['port'] === '') {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-binding-port');
+        }
+        if (!is_array($entry['source']) || !array_is_list($entry['source'])) {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'reference-not-list');
+        }
+        if (!isValidNormalizedSourceShape($entry['source'])) {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'reference-shape');
+        }
+    }
+}
+
+/**
+ * Pre-validates a custom C2 contract signature map (inputs/parameters/outputs port maps with string keys).
+ */
+function assertValidCustomContractSpec(mixed $spec): void
+{
+    if (!is_array($spec)) {
+        throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-contract-signature');
+    }
+    foreach (['inputs', 'parameters', 'outputs'] as $field) {
+        if (!array_key_exists($field, $spec) || !is_array($spec[$field])) {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-contract-signature');
+        }
+        foreach ($spec[$field] as $port => $_type) {
+            if (!is_string($port) || $port === '') {
+                throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-contract-signature');
+            }
+        }
+    }
+}
+
+/**
  * Bounded flow expansion wrapper: enforces all 5 AssemblyLimits BEFORE allocating expanded nodes,
  * then resolves the verified C2 node plan (ProbeOriginBuild::WithNodeRecords).
  *
@@ -327,14 +404,14 @@ function enforceExpansionLimits(
  * @return array{nodes: list<ProbeCapabilityNode>, outputs: array<string, mixed>}
  */
 function expandFlowWithLimits(
-    array $source,
-    string $root,
-    array $targets,
-    string $network,
+    #[\SensitiveParameter] array $source,
+    #[\SensitiveParameter] string $root,
+    #[\SensitiveParameter] array $targets,
+    #[\SensitiveParameter] string $network,
     AssemblyLimits $limits,
     int &$totalNodesBudgetUsed = 0,
-    ?array $c2Contracts = null,
-    string $declaration = 'bounded',
+    #[\SensitiveParameter] ?array $c2Contracts = null,
+    #[\SensitiveParameter] string $declaration = 'bounded',
 ): array {
     if ($totalNodesBudgetUsed < 0) {
         throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
@@ -360,11 +437,36 @@ function expandFlowWithLimits(
                 indexFlow($indexedFlows, $parsed);
             }
         } else {
+            foreach ($c2Contracts as $contractKey => $contractSpec) {
+                if (!is_string($contractKey) || $contractKey === '') {
+                    throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-contract-signature');
+                }
+                assertValidCustomContractSpec($contractSpec);
+            }
             $indexedFlows = [];
             foreach ($source as $flow) {
-                if (!is_array($flow) || !isset($flow['id'], $flow['steps']) || !is_array($flow['steps'])) {
+                if (!is_array($flow)
+                    || !isset($flow['id'], $flow['steps'])
+                    || !is_string($flow['id'])
+                    || $flow['id'] === ''
+                    || !is_array($flow['steps'])
+                    || !array_key_exists('contract', $flow)
+                    || !is_string($flow['contract'])
+                    || $flow['contract'] === ''
+                    || !array_key_exists('inputs', $flow)
+                    || !is_array($flow['inputs'])
+                    || !array_key_exists('parameters', $flow)
+                    || !is_array($flow['parameters'])
+                    || !array_key_exists('outputs', $flow)
+                    || !is_array($flow['outputs'])
+                    || !array_is_list($flow['outputs'])
+                ) {
                     throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'malformed-flow');
                 }
+                if (!isset($c2Contracts[$flow['contract']])) {
+                    throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'unknown-contract');
+                }
+                assertValidNormalizedBindingList($flow['outputs']);
                 if (count($flow['steps']) > $limits->maxStepsPerFlow) {
                     throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'resource-limit-exceeded');
                 }
@@ -372,6 +474,7 @@ function expandFlowWithLimits(
                     if (!is_array($step)
                         || !isset($step['id'], $step['kind'], $step['target'], $step['inputs'], $step['parameters'])
                         || !is_string($step['id'])
+                        || $step['id'] === ''
                         || !is_string($step['kind'])
                         || !is_string($step['target'])
                         || !is_array($step['inputs'])
@@ -379,6 +482,8 @@ function expandFlowWithLimits(
                     ) {
                         throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-step');
                     }
+                    assertValidNormalizedBindingList($step['inputs']);
+                    assertValidNormalizedBindingList($step['parameters']);
                 }
                 indexFlow($indexedFlows, $flow);
             }
@@ -401,6 +506,8 @@ function expandFlowWithLimits(
         throw $e;
     } catch (Rejected|OwnershipRejected $e) {
         throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, $e->reason);
+    } catch (\Throwable) {
+        throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'malformed-flow');
     }
 }
 
@@ -649,9 +756,9 @@ final class ZeroNodeDispatchGate
      */
     public static function buildUnoptedZeroNodePlanForControl(
         Network $network,
-        mixed $policy,
-        mixed $outputs,
-        mixed $executionMode = '1A',
+        #[\SensitiveParameter] mixed $policy,
+        #[\SensitiveParameter] mixed $outputs,
+        #[\SensitiveParameter] mixed $executionMode = '1A',
     ): BoundRoutePlan {
         return BoundRoutePlan::unoptedZeroNodeControl(
             $network,
@@ -671,15 +778,15 @@ final class ZeroNodeDispatchGate
      * @param array<string, mixed> $c3Catalogue
      */
     public static function buildOptInZeroNodePlan(
-        array $normalizedFlows,
-        mixed $root,
-        array $targets,
+        #[\SensitiveParameter] array $normalizedFlows,
+        #[\SensitiveParameter] mixed $root,
+        #[\SensitiveParameter] array $targets,
         Network $network,
-        mixed $policy,
-        array $c2Contracts,
-        array $c3Catalogue,
-        mixed $explicitContractOptIn,
-        mixed $executionMode = '1A',
+        #[\SensitiveParameter] mixed $policy,
+        #[\SensitiveParameter] array $c2Contracts,
+        #[\SensitiveParameter] array $c3Catalogue,
+        #[\SensitiveParameter] mixed $explicitContractOptIn,
+        #[\SensitiveParameter] mixed $executionMode = '1A',
         ?AssemblyLimits $limits = null,
     ): BoundRoutePlan {
         return BoundRoutePlan::fromVerifiedZeroNodeOptIn(
@@ -705,8 +812,8 @@ final class ZeroNodeDispatchGate
      * @return array<string, mixed>
      */
     public static function dispatch(
-        mixed $executionMode,
-        BoundRoutePlan $plan,
+        #[\SensitiveParameter] mixed $executionMode,
+        #[\SensitiveParameter] BoundRoutePlan $plan,
         #[\SensitiveParameter] array $rootInputs,
         #[\SensitiveParameter] array $rootParams,
         #[\SensitiveParameter] ProviderWiring $wiring,
