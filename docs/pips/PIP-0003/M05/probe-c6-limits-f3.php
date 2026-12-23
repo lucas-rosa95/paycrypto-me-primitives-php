@@ -1144,6 +1144,155 @@ $assertR2LimitsRejection = static function (
     );
 })($assertR2LimitsRejection, $custom1StepFlows, $custom1StepC2, $custom1StepC3, $suite, $syntheticNet, $check);
 
+// PR #72 R3 cross-model review (GLM 5.4) B1 + NB-1: canary INSIDE $entries / $spec arguments of the R2 helpers,
+// plus non-root unreferenced flow with associative `steps`. Zero-arg IIFE so caller frame has empty `args`.
+(static function () use ($assertR2LimitsRejection, $custom1StepFlows, $custom1StepC2, $custom1StepC3, $syntheticNet, $check): void {
+    $canary = 'CANARY_R3_B1_HELPER_SECRET_9x8y7z';
+    $weakWrappers = require __DIR__ . '/c6-lab/weak-caller-f3.php';
+
+    $entryVariants = [
+        'string-entry-in-outputs' => static function (array $flows) use ($canary): array {
+            $flows[0]['outputs'] = [$canary];
+            return $flows;
+        },
+        'source-shape-canary-in-outputs' => static function (array $flows) use ($canary): array {
+            $flows[0]['outputs'] = [['port' => 'digest', 'source' => [$canary, new \stdClass()]]];
+            return $flows;
+        },
+        'non-list-source-with-port-canary-in-outputs' => static function (array $flows) use ($canary): array {
+            $flows[0]['outputs'] = [['port' => $canary, 'source' => 'not-a-list']];
+            return $flows;
+        },
+        'step-parameters-entry-canary' => static function (array $flows) use ($canary): array {
+            $flows[0]['steps'][0]['parameters'] = [['port' => $canary, 'source' => 'bad-source']];
+            return $flows;
+        },
+    ];
+    foreach ($entryVariants as $vLabel => $mutateFlows) {
+        $flows = $mutateFlows($custom1StepFlows);
+        $box = new \stdClass();
+        $box->b = 0;
+        $assertR2LimitsRejection(
+            'area4_limits_stress',
+            "4.2g-r3-b1-entries-canary-expand-$vLabel",
+            C6FailureReason::INVALID_DEFINITION,
+            static function () use ($flows, $custom1StepC2, $box): void {
+                expandFlowWithLimits($flows, 'c1', [], 'synthetic', AssemblyLimits::defaultLimits(), $box->b, $custom1StepC2);
+            },
+            [$canary],
+            null,
+            static fn () => $box->b,
+            0,
+            true,
+        );
+        $boxWeak = new \stdClass();
+        $boxWeak->b = 0;
+        $assertR2LimitsRejection(
+            'area5_f3_weak_callers',
+            "5.8-r3-b1-weak-entries-canary-$vLabel",
+            C6FailureReason::INVALID_DEFINITION,
+            static function () use ($flows, $custom1StepC2, $boxWeak, $weakWrappers): void {
+                $weakWrappers['expandFlowWithLimits']($flows, 'c1', [], 'synthetic', AssemblyLimits::defaultLimits(), $boxWeak->b, $custom1StepC2);
+            },
+            [$canary],
+            null,
+            static fn () => $boxWeak->b,
+            0,
+            true,
+        );
+    }
+
+    // fromVerifiedCustomRoute public factory reaches assertValidNormalizedBindingList on flow outputs
+    $flowsFactoryEntry = $custom1StepFlows;
+    $flowsFactoryEntry[0]['outputs'] = [$canary];
+    $assertR2LimitsRejection(
+        'area4_limits_stress',
+        '4.2g-r3-b1-customRoute-entries-canary',
+        C6FailureReason::INVALID_DEFINITION,
+        static fn () => BoundRoutePlan::fromVerifiedCustomRoute(
+            $flowsFactoryEntry, 'c1', [], $syntheticNet, 'r3-b1-policy', $custom1StepC2, $custom1StepC3, '1A'
+        ),
+        [$canary],
+    );
+
+    $specVariants = [
+        'spec-is-string-canary' => ['c1' => $canary],
+        'spec-parameters-bad-with-canary-in-outputs' => [
+            'c1' => ['inputs' => ['bytes' => 'bytes'], 'parameters' => 'bad', 'outputs' => ['digest' => $canary]],
+        ],
+        'spec-empty-port-with-canary-key' => [
+            'c1' => ['inputs' => ['bytes' => 'bytes', '' => 'x'], 'parameters' => [], 'outputs' => [$canary => 'bytes']],
+        ],
+    ];
+    foreach ($specVariants as $sLabel => $badC2) {
+        $flows = $custom1StepFlows;
+        $box = new \stdClass();
+        $box->b = 0;
+        $assertR2LimitsRejection(
+            'area4_limits_stress',
+            "4.2g-r3-b1-spec-canary-expand-$sLabel",
+            C6FailureReason::INVALID_DEFINITION,
+            static function () use ($flows, $badC2, $box): void {
+                expandFlowWithLimits($flows, 'c1', [], 'synthetic', AssemblyLimits::defaultLimits(), $box->b, $badC2);
+            },
+            [$canary],
+            'invalid-contract-signature',
+            static fn () => $box->b,
+            0,
+            true,
+        );
+        $boxWeak = new \stdClass();
+        $boxWeak->b = 0;
+        $assertR2LimitsRejection(
+            'area5_f3_weak_callers',
+            "5.8-r3-b1-weak-spec-canary-$sLabel",
+            C6FailureReason::INVALID_DEFINITION,
+            static function () use ($flows, $badC2, $boxWeak, $weakWrappers): void {
+                $weakWrappers['expandFlowWithLimits']($flows, 'c1', [], 'synthetic', AssemblyLimits::defaultLimits(), $boxWeak->b, $badC2);
+            },
+            [$canary],
+            'invalid-contract-signature',
+            static fn () => $boxWeak->b,
+            0,
+            true,
+        );
+    }
+
+    // NB-1: non-root unreferenced flow with associative `steps` must be rejected up front with zero warnings
+    $validStep = $custom1StepFlows[0]['steps'][0];
+    $assocFlows = $custom1StepFlows;
+    $assocFlows[] = [
+        'id' => 'unreferenced-assoc-steps',
+        'contract' => $custom1StepFlows[0]['contract'],
+        'inputs' => $custom1StepFlows[0]['inputs'],
+        'parameters' => $custom1StepFlows[0]['parameters'],
+        'steps' => ['assoc-key' => $validStep],
+        'outputs' => [],
+    ];
+    $boxAssoc = new \stdClass();
+    $boxAssoc->b = 0;
+    $assertR2LimitsRejection(
+        'area4_limits_stress',
+        '4.2g-r3-nb1-nonroot-assoc-steps-rejected',
+        C6FailureReason::INVALID_DEFINITION,
+        static function () use ($assocFlows, $custom1StepC2, $boxAssoc): void {
+            expandFlowWithLimits($assocFlows, 'c1', [], 'synthetic', AssemblyLimits::defaultLimits(), $boxAssoc->b, $custom1StepC2);
+        },
+        [],
+        null,
+        static fn () => $boxAssoc->b,
+        0,
+        true,
+    );
+
+    $rEntriesParam = (new \ReflectionFunction(__NAMESPACE__ . '\\assertValidNormalizedBindingList'))->getParameters()[0];
+    $rSpecParam = (new \ReflectionFunction(__NAMESPACE__ . '\\assertValidCustomContractSpec'))->getParameters()[0];
+    $check('area4_limits_stress', '4.2g-r3-b1-helpers-sensitive-parameter-reflection',
+        count($rEntriesParam->getAttributes(\SensitiveParameter::class)) === 1
+        && count($rSpecParam->getAttributes(\SensitiveParameter::class)) === 1
+    );
+})();
+
 unset($custom1StepC2, $custom1StepC3, $custom1StepFlows, $custom1StepIndexed, $threeNodeFlow, $badResolveFlow, $depthChainCap, $depthChainZero, $dupTargetFlows, $badStepFlows, $nb2Warnings);
 
 // =========================================================================

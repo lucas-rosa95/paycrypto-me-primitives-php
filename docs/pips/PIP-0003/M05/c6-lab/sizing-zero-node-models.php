@@ -347,7 +347,7 @@ function isValidNormalizedSourceShape(mixed $source, bool $allowField = true): b
  * Pre-validates a normalized binding list before C2 links()/resolvePlan() is reached,
  * preventing undefined-key warnings, offset TypeErrors on scalar/stdClass entries, and list TypeErrors.
  */
-function assertValidNormalizedBindingList(mixed $entries): void
+function assertValidNormalizedBindingList(#[\SensitiveParameter] mixed $entries): void
 {
     if (!is_array($entries) || !array_is_list($entries)) {
         throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'bindings-not-list');
@@ -374,7 +374,7 @@ function assertValidNormalizedBindingList(mixed $entries): void
 /**
  * Pre-validates a custom C2 contract signature map (inputs/parameters/outputs port maps with string keys).
  */
-function assertValidCustomContractSpec(mixed $spec): void
+function assertValidCustomContractSpec(#[\SensitiveParameter] mixed $spec): void
 {
     if (!is_array($spec)) {
         throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-contract-signature');
@@ -450,6 +450,7 @@ function expandFlowWithLimits(
                     || !is_string($flow['id'])
                     || $flow['id'] === ''
                     || !is_array($flow['steps'])
+                    || !array_is_list($flow['steps'])
                     || !array_key_exists('contract', $flow)
                     || !is_string($flow['contract'])
                     || $flow['contract'] === ''
