@@ -20,6 +20,7 @@ use M05C5Lab\QualificationNetworkDefinitions;
 use M05C5Lab\ShippedCatalogues;
 use const M05C5Lab\REQUIRED_M06_P2PKH_CONTRACTS;
 use function M05C2Lab\contracts;
+use function M05C2Lab\identifier;
 use function M05C2Lab\indexFlow;
 use function M05C2Lab\resolvePlan;
 use function M05C2Lab\selectedFlow;
@@ -146,7 +147,26 @@ function validateAndIndexTargets(mixed $targets): array
             throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-target-composition');
         }
         try {
-            $pathKey = encodeOccurrencePathKey($entry['at']);
+            $composition = identifier($composition);
+        } catch (Rejected) {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-identifier');
+        }
+        $at = $entry['at'];
+        if (!is_array($at) || $at === [] || !array_is_list($at)) {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-target-path');
+        }
+        foreach ($at as $segment) {
+            if (!is_string($segment) || $segment === '') {
+                throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-target-path');
+            }
+            try {
+                identifier($segment);
+            } catch (Rejected) {
+                throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-identifier');
+            }
+        }
+        try {
+            $pathKey = encodeOccurrencePathKey($at);
         } catch (OwnershipRejected) {
             throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-target-path');
         }
@@ -347,6 +367,18 @@ function expandFlowWithLimits(
                 }
                 if (count($flow['steps']) > $limits->maxStepsPerFlow) {
                     throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'resource-limit-exceeded');
+                }
+                foreach ($flow['steps'] as $step) {
+                    if (!is_array($step)
+                        || !isset($step['id'], $step['kind'], $step['target'], $step['inputs'], $step['parameters'])
+                        || !is_string($step['id'])
+                        || !is_string($step['kind'])
+                        || !is_string($step['target'])
+                        || !is_array($step['inputs'])
+                        || !is_array($step['parameters'])
+                    ) {
+                        throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-step');
+                    }
                 }
                 indexFlow($indexedFlows, $flow);
             }

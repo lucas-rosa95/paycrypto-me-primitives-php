@@ -705,7 +705,7 @@ function providerLabel(object $provider): string
  * @param array<int|string, mixed> $input
  * @return array<int|string, mixed>
  */
-function detachArrayDeep(array $input): array
+function detachArrayDeep(#[\SensitiveParameter] array $input): array
 {
     $out = [];
     foreach ($input as $k => $v) {
@@ -720,39 +720,64 @@ function detachArrayDeep(array $input): array
     return $out;
 }
 
-/** Checks whether a value is strictly a readonly C2 resolved origin object. */
-function isImmutableC2Origin(mixed $value): bool
+/**
+ * Validates and deeply detaches a readonly C2 resolved origin object.
+ * - ProbeRootInput / ProbeRootParameter: returned as-is (readonly scalar string properties only).
+ * - ProbeOutputOrigin: validates non-empty list of non-empty strings without '/' or NUL and rebuilds
+ *   the path by value (stripping `&`-aliases and rejecting nested objects/resources/arrays).
+ * - ProbeFieldProjection: recursively validates & rebuilds $from (rejecting array/non-origin $from).
+ * Returns null if $value is not one of the four C2 origin classes.
+ */
+function detachImmutableC2Origin(mixed $value): ProbeRootInput|ProbeRootParameter|ProbeOutputOrigin|ProbeFieldProjection|null
 {
-    if ($value instanceof ProbeRootInput
-        || $value instanceof ProbeRootParameter
-        || $value instanceof ProbeOutputOrigin
-    ) {
-        return true;
+    if ($value instanceof ProbeRootInput || $value instanceof ProbeRootParameter) {
+        return $value;
+    }
+    if ($value instanceof ProbeOutputOrigin) {
+        if (!is_array($value->path) || $value->path === [] || !array_is_list($value->path)) {
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+        }
+        $detachedPath = [];
+        foreach ($value->path as $seg) {
+            if (!is_string($seg) || $seg === '' || str_contains($seg, "\0") || str_contains($seg, '/')) {
+                throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+            }
+            $detachedPath[] = '' . $seg;
+        }
+        return new ProbeOutputOrigin($detachedPath, '' . $value->port);
     }
     if ($value instanceof ProbeFieldProjection) {
-        return isImmutableC2Origin($value->from);
+        $detachedFrom = detachImmutableC2Origin($value->from);
+        if ($detachedFrom === null) {
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+        }
+        return new ProbeFieldProjection($detachedFrom, '' . $value->field);
     }
-    return false;
+    return null;
 }
 
 /**
  * Deeply detaches caller-supplied outputs for BoundRoutePlan::unoptedZeroNodeControl(),
- * stripping PHP `&` reference slots while allowing ONLY readonly C2 origin objects,
+ * stripping PHP `&` reference slots while allowing ONLY validated & rebuilt readonly C2 origin objects,
  * scalars, null, or nested arrays thereof — rejecting arbitrary objects (e.g. \stdClass) and resources.
  *
  * @param array<int|string, mixed> $input
  * @return array<int|string, mixed>
  */
-function detachUnoptedControlOutputs(array $input): array
+function detachUnoptedControlOutputs(#[\SensitiveParameter] array $input): array
 {
     $out = [];
     foreach ($input as $k => $v) {
         if (is_array($v)) {
             $out[$k] = detachUnoptedControlOutputs($v);
-        } elseif ($v === null || is_scalar($v) || isImmutableC2Origin($v)) {
+        } elseif ($v === null || is_scalar($v)) {
             $out[$k] = $v;
         } else {
-            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+            $detachedOrigin = detachImmutableC2Origin($v);
+            if ($detachedOrigin === null) {
+                throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+            }
+            $out[$k] = $detachedOrigin;
         }
     }
     return $out;
@@ -810,8 +835,8 @@ final readonly class StepInspectionView
         mixed $providerContracts,
         mixed $providerLabels,
         mixed $tier2DoubleLabel,
-        mixed $inputs,
-        mixed $parameters,
+        #[\SensitiveParameter] mixed $inputs,
+        #[\SensitiveParameter] mixed $parameters,
     ) {
         if (!is_int($index) || $index < 0
             || !is_array($occurrencePath) || !array_is_list($occurrencePath)
@@ -917,7 +942,7 @@ final readonly class RouteInspectionView
         mixed $targetsDigest,
         mixed $occurrenceCompositionMap,
         mixed $steps,
-        mixed $exports,
+        #[\SensitiveParameter] mixed $exports,
     ) {
         if (!is_string($routeKey) || $routeKey === ''
             || !is_string($networkId) || $networkId === ''
@@ -1840,7 +1865,7 @@ final readonly class BoundRoutePlan
     public static function unoptedZeroNodeControl(
         Network $network,
         mixed $policy,
-        mixed $outputs,
+        #[\SensitiveParameter] mixed $outputs,
         mixed $executionMode = '1A',
     ): self {
         if (!is_string($policy) || $policy === '' || !is_array($outputs)) {

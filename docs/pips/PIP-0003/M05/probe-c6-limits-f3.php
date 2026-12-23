@@ -770,7 +770,58 @@ foreach ([
             '1A',
         ), 'duplicate-occurrence-binding');
 }
-unset($custom1StepC2, $custom1StepC3, $custom1StepFlows, $custom1StepIndexed, $threeNodeFlow, $badResolveFlow, $depthChainCap, $depthChainZero, $dupTargetFlows);
+
+// PR #72 blind-review NB #1: C2 identifier() validation inside validateAndIndexTargets() / enforceExpansionLimits()!
+foreach ([
+    'space-in-at' => [['at' => ['a b'], 'composition' => 'left']],
+    'slash-in-composition' => [['at' => ['pick'], 'composition' => 'bad/comp']],
+    'invalid-utf8-in-at' => [['at' => ["\xff"], 'composition' => 'left']],
+    'invalid-utf8-in-composition' => [['at' => ['pick'], 'composition' => "\xff"]],
+    'nul-in-composition' => [['at' => ['pick'], 'composition' => "bad\0comp"]],
+] as $idLbl => $badIdTargets) {
+    $rejectsC6('area4_limits_stress', "4.2e-pr72-nb1-enforceExpansionLimits-identifier-$idLbl", C6FailureReason::INVALID_DEFINITION,
+        static function () use ($custom1StepIndexed, $badIdTargets): void {
+            $b = 0;
+            enforceExpansionLimits($custom1StepIndexed, 'c1', $badIdTargets, AssemblyLimits::defaultLimits(), $b);
+        }, 'invalid-identifier');
+}
+
+// PR #72 blind-review NB #2: Malformed step missing/non-array inputs or parameters in expandFlowWithLimits() / fromVerifiedCustomRoute()!
+$nb2Warnings = [];
+set_error_handler(static function (int $errno, string $errstr) use (&$nb2Warnings): bool {
+    $nb2Warnings[] = "$errno:$errstr";
+    return true;
+});
+try {
+    foreach ([
+        'missing-inputs' => ['id' => 'h', 'kind' => 'capability', 'target' => 'sha256', 'parameters' => []],
+        'missing-parameters' => ['id' => 'h', 'kind' => 'capability', 'target' => 'sha256', 'inputs' => [['port' => 'bytes', 'source' => ['input', 'bytes']]]],
+        'non-array-inputs' => ['id' => 'h', 'kind' => 'capability', 'target' => 'sha256', 'inputs' => 'not-array', 'parameters' => []],
+        'non-array-parameters' => ['id' => 'h', 'kind' => 'capability', 'target' => 'sha256', 'inputs' => [['port' => 'bytes', 'source' => ['input', 'bytes']]], 'parameters' => 'not-array'],
+    ] as $stepLbl => $badStep) {
+        $badStepFlows = [[
+            'id' => 'c1',
+            'contract' => 'issue70-custom',
+            'inputs' => ['bytes' => 'bytes'],
+            'parameters' => [],
+            'steps' => [$badStep],
+            'outputs' => [['port' => 'digest', 'source' => ['output', 'h', 'digest']]],
+        ]];
+        $rejectsC6('area4_limits_stress', "4.2e-pr72-nb2-expandFlowWithLimits-$stepLbl", C6FailureReason::INVALID_DEFINITION,
+            static function () use ($badStepFlows, $custom1StepC2): void {
+                $b = 0;
+                expandFlowWithLimits($badStepFlows, 'c1', [], 'synthetic', AssemblyLimits::defaultLimits(), $b, $custom1StepC2);
+            }, 'invalid-step');
+        $rejectsC6('area4_limits_stress', "4.2e-pr72-nb2-fromVerifiedCustomRoute-$stepLbl", C6FailureReason::INVALID_DEFINITION,
+            static fn () => BoundRoutePlan::fromVerifiedCustomRoute(
+                $badStepFlows, 'c1', [], $syntheticNet, 'nb2-bad-step', $custom1StepC2, $custom1StepC3, '1A'
+            ), 'invalid-step');
+    }
+} finally {
+    restore_error_handler();
+}
+$check('area4_limits_stress', '4.2e-pr72-nb2-malformed-steps-zero-php-warnings', $nb2Warnings === []);
+unset($custom1StepC2, $custom1StepC3, $custom1StepFlows, $custom1StepIndexed, $threeNodeFlow, $badResolveFlow, $depthChainCap, $depthChainZero, $dupTargetFlows, $badStepFlows, $nb2Warnings);
 
 // =========================================================================
 // AREA 5 — Final F3 Weak-Caller (declare(strict_types=0)) Replay

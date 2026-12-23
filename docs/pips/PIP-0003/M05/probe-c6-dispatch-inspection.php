@@ -714,6 +714,40 @@ $check('area2_inspection', '2.6-issue70-7-unoptedZeroNodeControl-accepts-readonl
     $validProjControl->outputs['publicKey'] instanceof ProbeFieldProjection
     && !$validProjControl->zeroNodeOptIn
 );
+// PR #72 blind-review Blocking fix: ProbeOutputOrigin & ProbeFieldProjection deep validation & `&`-alias rebuild across 1A/1B/1C!
+foreach (['1A', '1B', '1C'] as $unoptedMode) {
+    foreach ([
+        'origin-stdClass' => new ProbeOutputOrigin([new \stdClass()], 'out'),
+        'origin-resource' => new ProbeOutputOrigin([$openRes], 'out'),
+        'origin-nested-array' => new ProbeOutputOrigin([['a']], 'out'),
+        'origin-empty-path' => new ProbeOutputOrigin([], 'out'),
+        'projection-origin-stdClass' => new ProbeFieldProjection(new ProbeOutputOrigin([new \stdClass()], 'out'), 'f'),
+        'projection-raw-array-from' => new ProbeFieldProjection(['raw'], 'f'),
+    ] as $originLbl => $badOrigin) {
+        $rejectsC6('area2_inspection', "2.6-pr72-unoptedZeroNodeControl-$unoptedMode-rejects-$originLbl", C6FailureReason::MALFORMED_INPUT,
+            static fn () => BoundRoutePlan::unoptedZeroNodeControl($mainnet, 'p2pkh', ['address' => $badOrigin], $unoptedMode));
+    }
+}
+foreach (['1A', '1C'] as $detachMode) {
+    $aliasedSeg = 'orig-step';
+    $aliasedOrigin = new ProbeOutputOrigin([&$aliasedSeg], 'out');
+    $aliasedProj = new ProbeFieldProjection(new ProbeOutputOrigin([&$aliasedSeg], 'out'), 'f');
+    $detachedPlan = BoundRoutePlan::unoptedZeroNodeControl(
+        $mainnet,
+        'p2pkh',
+        ['address' => $aliasedOrigin, 'proj' => $aliasedProj],
+        $detachMode,
+    );
+    $aliasedSeg = 'TAMPERED';
+    $check('area2_inspection', "2.6-pr72-unoptedZeroNodeControl-$detachMode-detaches-ProbeOutputOrigin-path-ref",
+        $detachedPlan->outputs['address'] instanceof ProbeOutputOrigin
+        && $detachedPlan->outputs['address'] !== $aliasedOrigin
+        && $detachedPlan->outputs['address']->path === ['orig-step']
+        && $detachedPlan->outputs['proj'] instanceof ProbeFieldProjection
+        && $detachedPlan->outputs['proj']->from instanceof ProbeOutputOrigin
+        && $detachedPlan->outputs['proj']->from->path === ['orig-step']
+    );
+}
 if (is_resource($openRes)) {
     fclose($openRes);
 }
@@ -1567,6 +1601,12 @@ $reflectionTargets5b = [
     'invokeCapabilityStep#parameters' => [new \ReflectionFunction(__NAMESPACE__ . '\\invokeCapabilityStep'), 'parameters'],
     'QualificationAssemblyV6::executeSyntheticRoute#address' => [new \ReflectionMethod(QualificationAssemblyV6::class, 'executeSyntheticRoute'), 'address'],
     'C6PublicAddressResult::__construct#address' => [new \ReflectionMethod(C6PublicAddressResult::class, '__construct'), 'address'],
+    'detachArrayDeep#input' => [new \ReflectionFunction(__NAMESPACE__ . '\\detachArrayDeep'), 'input'],
+    'detachUnoptedControlOutputs#input' => [new \ReflectionFunction(__NAMESPACE__ . '\\detachUnoptedControlOutputs'), 'input'],
+    'StepInspectionView::__construct#inputs' => [new \ReflectionMethod(StepInspectionView::class, '__construct'), 'inputs'],
+    'StepInspectionView::__construct#parameters' => [new \ReflectionMethod(StepInspectionView::class, '__construct'), 'parameters'],
+    'RouteInspectionView::__construct#exports' => [new \ReflectionMethod(RouteInspectionView::class, '__construct'), 'exports'],
+    'BoundRoutePlan::unoptedZeroNodeControl#outputs' => [new \ReflectionMethod(BoundRoutePlan::class, 'unoptedZeroNodeControl'), 'outputs'],
 ];
 $all5bMarked = true;
 foreach ($reflectionTargets5b as $reflLabel => [$reflFn, $paramName]) {
@@ -1576,6 +1616,51 @@ foreach ($reflectionTargets5b as $reflLabel => [$reflFn, $paramName]) {
     }
 }
 $check('area3_failures', '3.5-issue70-5b-reflection-all-executors-and-synthetic-marked-sensitive', $all5bMarked);
+
+// PR #72 blind-review NB #4: malformed StepInspectionView / RouteInspectionView with canary + \stdClass
+// MUST NOT leak the canary in json_encode($e->getTrace()) or $e->getTraceAsString()!
+$canaryDtoSecret = 'CANARY_DTO_DETACH_SECRET_PR72_NB4';
+$dtoInputsCanaryEx = $assertTraceClean(
+    'pr72-nb4-stepDto-inputs-canary-redacted',
+    C6FailureReason::MALFORMED_INPUT,
+    static fn () => new StepInspectionView(
+        0, ['s'], 'sha256', 'owned', null, null, [], [], null,
+        ['bytes' => ['secret' => $canaryDtoSecret, 'bad' => new \stdClass()]],
+        [],
+    ),
+    [$canaryDtoSecret],
+);
+$dtoInputsJson = json_encode($dtoInputsCanaryEx->getTrace(), JSON_PARTIAL_OUTPUT_ON_ERROR);
+$check('area3_failures', '3.5-pr72-nb4-stepDto-inputs-trace-json-zero-canary',
+    is_string($dtoInputsJson) && !str_contains($dtoInputsJson, $canaryDtoSecret)
+);
+$dtoParamsCanaryEx = $assertTraceClean(
+    'pr72-nb4-stepDto-parameters-canary-redacted',
+    C6FailureReason::MALFORMED_INPUT,
+    static fn () => new StepInspectionView(
+        0, ['s'], 'sha256', 'owned', null, null, [], [], null,
+        [],
+        ['ver' => ['secret' => $canaryDtoSecret, 'bad' => new \stdClass()]],
+    ),
+    [$canaryDtoSecret],
+);
+$dtoParamsJson = json_encode($dtoParamsCanaryEx->getTrace(), JSON_PARTIAL_OUTPUT_ON_ERROR);
+$check('area3_failures', '3.5-pr72-nb4-stepDto-parameters-trace-json-zero-canary',
+    is_string($dtoParamsJson) && !str_contains($dtoParamsJson, $canaryDtoSecret)
+);
+$dtoExportsCanaryEx = $assertTraceClean(
+    'pr72-nb4-routeDto-exports-canary-redacted',
+    C6FailureReason::MALFORMED_INPUT,
+    static fn () => new RouteInspectionView(
+        'mainnet/p2pkh', 'mainnet', 'p2pkh', 'root', 'set', 'digest', [], [],
+        ['result' => ['secret' => $canaryDtoSecret, 'bad' => new \stdClass()]],
+    ),
+    [$canaryDtoSecret],
+);
+$dtoExportsJson = json_encode($dtoExportsCanaryEx->getTrace(), JSON_PARTIAL_OUTPUT_ON_ERROR);
+$check('area3_failures', '3.5-pr72-nb4-routeDto-exports-trace-json-zero-canary',
+    is_string($dtoExportsJson) && !str_contains($dtoExportsJson, $canaryDtoSecret)
+);
 
 // =========================================================================
 // BENCHMARKS — 10,000-op Runtime derivePublic() (1A vs 1B vs 1C)
