@@ -25,7 +25,9 @@ use PayCryptoMe\FitnessLab\Packs\Secp256k1PointProvider;
 use PayCryptoMe\FitnessLab\Packs\SegwitV0EncoderProvider;
 use PayCryptoMe\FitnessLab\Packs\Sha256Provider;
 use const PayCryptoMe\FitnessLab\Packs\SECP256K1_N_BIN;
+use function PayCryptoMe\FitnessLab\CandidateA\detachDataDeep;
 use function PayCryptoMe\FitnessLab\CandidateA\providerLabel;
+use function PayCryptoMe\FitnessLab\CandidateA\validateIdentifier;
 use function PayCryptoMe\FitnessLab\Packs\bitcoinM07Flows;
 
 require_once __DIR__ . '/protocol-packs-fitness.php';
@@ -281,16 +283,22 @@ final readonly class BitcoinProviderWiring
 
 final readonly class BitcoinStepInspectionView
 {
+    public array $at;
+    public array $providerContracts;
+
     /**
      * @param list<string> $at
      * @param list<string> $providerContracts
      */
     public function __construct(
-        public array $at,
+        array $at,
         public string $capability,
         public string $ownership,
-        public array $providerContracts,
-    ) {}
+        array $providerContracts,
+    ) {
+        $this->at = detachDataDeep($at);
+        $this->providerContracts = detachDataDeep($providerContracts);
+    }
 
     public function __serialize(): array
     {
@@ -305,14 +313,25 @@ final readonly class BitcoinStepInspectionView
 
 final readonly class BitcoinRouteInspectionView
 {
+    public array $steps;
+
     /** @param list<BitcoinStepInspectionView> $steps */
     public function __construct(
         public string $routeKey,
         public string $networkId,
         public string $policy,
         public int $stepCount,
-        public array $steps,
-    ) {}
+        #[\SensitiveParameter] array $steps,
+    ) {
+        $stepList = [];
+        foreach ($steps as $stepView) {
+            if (!$stepView instanceof BitcoinStepInspectionView) {
+                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-step-inspection-view');
+            }
+            $stepList[] = $stepView;
+        }
+        $this->steps = $stepList;
+    }
 
     public function __serialize(): array
     {
@@ -327,6 +346,10 @@ final readonly class BitcoinRouteInspectionView
 
 final readonly class BitcoinAssemblyInspectionView
 {
+    public array $supportedRoutes;
+    public array $providerBindings;
+    public array $routes;
+
     /**
      * @param list<string> $supportedRoutes
      * @param array<string, string> $providerBindings
@@ -335,10 +358,21 @@ final readonly class BitcoinAssemblyInspectionView
     public function __construct(
         public string $revisionId,
         public string $catalogueDigest,
-        public array $supportedRoutes,
-        public array $providerBindings,
-        public array $routes,
-    ) {}
+        #[\SensitiveParameter] array $supportedRoutes,
+        #[\SensitiveParameter] array $providerBindings,
+        #[\SensitiveParameter] array $routes,
+    ) {
+        $this->supportedRoutes = detachDataDeep($supportedRoutes);
+        $this->providerBindings = detachDataDeep($providerBindings);
+        $routeMap = [];
+        foreach ($routes as $rk => $routeView) {
+            if (!$routeView instanceof BitcoinRouteInspectionView) {
+                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-route-inspection-view');
+            }
+            $routeMap[$rk] = $routeView;
+        }
+        $this->routes = $routeMap;
+    }
 
     public function __serialize(): array
     {
@@ -699,10 +733,11 @@ final readonly class BitcoinPublicAddressAssembly
 
             if (isset($verifiedTemplates[$templateKey])) {
                 $lowered = $verifiedTemplates[$templateKey];
-                $totalNodesBudget += count($lowered);
-                if ($totalNodesBudget > $limits->maxTotalExpandedNodes) {
+                $cachedCount = count($lowered);
+                if ($cachedCount > $limits->maxTotalExpandedNodes - $totalNodesBudget) {
                     throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'resource-limit-exceeded');
                 }
+                $totalNodesBudget += $cachedCount;
                 $routes[$routeKey] = [
                     'network' => $net,
                     'policy' => $policy,
@@ -711,10 +746,11 @@ final readonly class BitcoinPublicAddressAssembly
                 continue;
             }
 
-            // Pre-allocation AssemblyLimits walk.
+            // Pre-allocation AssemblyLimits walk (atomic per route: commit budget only after full route verification).
             $routeNodes = 0;
+            $workingBudget = $totalNodesBudget;
             $limitStack = [];
-            self::enforceLimitsWalk($indexedFlows, $root, [], 0, $bindings, $limits, $routeNodes, $totalNodesBudget, $limitStack);
+            self::enforceLimitsWalk($indexedFlows, $root, [], 0, $bindings, $limits, $routeNodes, $workingBudget, $limitStack);
             unset($limitStack);
 
             // C2 recursive expansion.
@@ -796,6 +832,7 @@ final readonly class BitcoinPublicAddressAssembly
                 'policy' => $policy,
                 'steps' => $lowered,
             ];
+            $totalNodesBudget = $workingBudget;
             unset($expandedNodes, $exports, $usedBindings, $reachedSubs, $bindings);
         }
 
@@ -811,11 +848,11 @@ final readonly class BitcoinPublicAddressAssembly
      */
     private static function parseBitcoinFlow(mixed $rawFlow, array $contracts, int $maxSteps): array
     {
-        if (!is_array($rawFlow) || !is_string($rawFlow['id'] ?? null) || !is_string($rawFlow['contract'] ?? null)) {
+        if (!is_array($rawFlow)) {
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'malformed-flow');
         }
-        $id = $rawFlow['id'];
-        $contract = $rawFlow['contract'];
+        $id = validateIdentifier($rawFlow['id'] ?? null, 'invalid-flow-id');
+        $contract = validateIdentifier($rawFlow['contract'] ?? null, 'invalid-contract-id');
         if (!isset($contracts[$contract])) {
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unknown-contract');
         }
@@ -826,10 +863,13 @@ final readonly class BitcoinPublicAddressAssembly
         $parsedSteps = [];
         $seen = [];
         foreach ($steps as $rawStep) {
-            if (!is_array($rawStep) || !is_string($rawStep['id'] ?? null) || $rawStep['id'] === '') {
+            if (!is_array($rawStep)
+                || !array_key_exists('inputs', $rawStep) || !is_array($rawStep['inputs'])
+                || !array_key_exists('parameters', $rawStep) || !is_array($rawStep['parameters'])
+            ) {
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-step');
             }
-            $sid = $rawStep['id'];
+            $sid = validateIdentifier($rawStep['id'] ?? null, 'invalid-step-id');
             if (isset($seen[$sid])) {
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'duplicate-step');
             }
@@ -838,10 +878,10 @@ final readonly class BitcoinPublicAddressAssembly
             $target = '';
             $kinds = 0;
             foreach (['capability', 'composition', 'intent'] as $k) {
-                if (array_key_exists($k, $rawStep) && is_string($rawStep[$k]) && $rawStep[$k] !== '') {
+                if (array_key_exists($k, $rawStep)) {
                     ++$kinds;
                     $kind = $k;
-                    $target = $rawStep[$k];
+                    $target = validateIdentifier($rawStep[$k], 'invalid-step-target');
                 }
             }
             if ($kinds !== 1) {
@@ -851,8 +891,8 @@ final readonly class BitcoinPublicAddressAssembly
                 'id' => $sid,
                 'kind' => $kind,
                 'target' => $target,
-                'inputs' => self::parseBindings($rawStep['inputs'] ?? []),
-                'parameters' => self::parseBindings($rawStep['parameters'] ?? []),
+                'inputs' => self::parseBindings($rawStep['inputs']),
+                'parameters' => self::parseBindings($rawStep['parameters']),
             ];
         }
         $outputs = self::parseBindings($rawFlow['outputs'] ?? null);
@@ -870,10 +910,11 @@ final readonly class BitcoinPublicAddressAssembly
         }
         $out = [];
         foreach ($raw as $port => $ref) {
-            if (!is_string($port) || $port === '') {
-                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-port');
+            $pName = validateIdentifier($port, 'invalid-port');
+            if (isset($out[$pName])) {
+                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'duplicate-port-binding');
             }
-            $out[$port] = self::parseRef($ref);
+            $out[$pName] = self::parseRef($ref);
         }
         return $out;
     }
@@ -884,21 +925,25 @@ final readonly class BitcoinPublicAddressAssembly
         if (!is_array($ref)) {
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-ref');
         }
-        if (isset($ref['input']) && is_string($ref['input']) && count($ref) === 1) {
-            return ['kind' => 'input', 'port' => $ref['input']];
+        if (isset($ref['input']) && count($ref) === 1) {
+            return ['kind' => 'input', 'port' => validateIdentifier($ref['input'], 'invalid-port')];
         }
-        if (isset($ref['parameter']) && is_string($ref['parameter']) && count($ref) === 1) {
-            return ['kind' => 'parameter', 'port' => $ref['parameter']];
+        if (isset($ref['parameter']) && count($ref) === 1) {
+            return ['kind' => 'parameter', 'port' => validateIdentifier($ref['parameter'], 'invalid-port')];
         }
-        if (isset($ref['step'], $ref['output']) && is_string($ref['step']) && is_string($ref['output']) && count($ref) === 2) {
-            return ['kind' => 'output', 'step' => $ref['step'], 'output' => $ref['output']];
+        if (isset($ref['step'], $ref['output']) && count($ref) === 2) {
+            return [
+                'kind' => 'output',
+                'step' => validateIdentifier($ref['step'], 'invalid-step-id'),
+                'output' => validateIdentifier($ref['output'], 'invalid-port'),
+            ];
         }
-        if (isset($ref['from'], $ref['field']) && is_string($ref['field']) && count($ref) === 2) {
+        if (isset($ref['from'], $ref['field']) && count($ref) === 2) {
             $inner = self::parseRef($ref['from']);
             if ($inner['kind'] === 'field') {
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'nested-projection');
             }
-            return ['kind' => 'field', 'from' => $inner, 'field' => $ref['field']];
+            return ['kind' => 'field', 'from' => $inner, 'field' => validateIdentifier($ref['field'], 'invalid-port')];
         }
         throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unknown-ref');
     }
@@ -907,15 +952,32 @@ final readonly class BitcoinPublicAddressAssembly
      * @param list<array{at: list<string>, composition: string}> $targets
      * @return array<string, string>
      */
-    private static function normalizeTargets(array $targets): array
+    private static function normalizeTargets(mixed $targets): array
     {
+        if (!is_array($targets) || !array_is_list($targets)) {
+            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-targets');
+        }
         $map = [];
         foreach ($targets as $entry) {
-            $key = implode("\0", $entry['at']);
+            if (!is_array($entry)
+                || count($entry) !== 2
+                || !array_key_exists('at', $entry)
+                || !array_key_exists('composition', $entry)
+                || !is_array($entry['at'])
+                || $entry['at'] === []
+                || !array_is_list($entry['at'])
+            ) {
+                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-target-entry');
+            }
+            $parts = [];
+            foreach ($entry['at'] as $seg) {
+                $parts[] = validateIdentifier($seg, 'invalid-occurrence-segment');
+            }
+            $key = implode("\0", $parts);
             if (isset($map[$key])) {
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'duplicate-target');
             }
-            $map[$key] = $entry['composition'];
+            $map[$key] = validateIdentifier($entry['composition'], 'invalid-composition-id');
         }
         return $map;
     }
@@ -943,7 +1005,10 @@ final readonly class BitcoinPublicAddressAssembly
         if (isset($stack[$flowId])) {
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'composition-cycle');
         }
-        $steps = $flows[$flowId]['steps'];
+        $steps = $flows[$flowId]['steps'] ?? null;
+        if (!is_array($steps)) {
+            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'malformed-flow');
+        }
         if (count($steps) > $limits->maxStepsPerFlow) {
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'resource-limit-exceeded');
         }
@@ -953,18 +1018,28 @@ final readonly class BitcoinPublicAddressAssembly
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'resource-limit-exceeded');
         }
         foreach ($steps as $step) {
+            if (!is_array($step) || !isset($step['kind']) || !is_string($step['kind'])) {
+                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-step');
+            }
             if ($step['kind'] === 'capability') {
-                ++$routeNodes;
-                ++$totalNodes;
-                if ($routeNodes > $limits->maxExpandedNodesPerRoute || $totalNodes > $limits->maxTotalExpandedNodes) {
+                if ($routeNodes >= $limits->maxExpandedNodesPerRoute || $totalNodes >= $limits->maxTotalExpandedNodes) {
                     throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'resource-limit-exceeded');
                 }
+                ++$routeNodes;
+                ++$totalNodes;
                 continue;
             }
+            if (!isset($step['id']) || !is_string($step['id']) || $step['id'] === '') {
+                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-step');
+            }
             $childAt = [...$prefix, $step['id']];
-            $childId = $step['kind'] === 'intent'
-                ? ($bindings[implode("\0", $childAt)] ?? throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'missing-occurrence-binding'))
-                : $step['target'];
+            if ($step['kind'] === 'intent') {
+                $childId = $bindings[implode("\0", $childAt)] ?? throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'missing-occurrence-binding');
+            } elseif ($step['kind'] === 'composition' && isset($step['target']) && is_string($step['target'])) {
+                $childId = $step['target'];
+            } else {
+                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-step-kind');
+            }
             self::enforceLimitsWalk($flows, $childId, $childAt, $childDepth, $bindings, $limits, $routeNodes, $totalNodes, $stack);
         }
         unset($stack[$flowId]);

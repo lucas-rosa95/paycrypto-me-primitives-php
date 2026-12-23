@@ -16,6 +16,8 @@ use M05C6Lab\ShippedAssemblyV6;
 use PayCryptoMe\FitnessLab\CandidateA\AssemblyInspectionView;
 use PayCryptoMe\FitnessLab\CandidateA\AssemblyLimits;
 use PayCryptoMe\FitnessLab\CandidateA\BoundRoute;
+use PayCryptoMe\FitnessLab\CandidateA\ContractSpec;
+use PayCryptoMe\FitnessLab\CandidateA\LineageFact;
 use PayCryptoMe\FitnessLab\CandidateA\CoreException;
 use PayCryptoMe\FitnessLab\CandidateA\CoreFailureReason;
 use PayCryptoMe\FitnessLab\CandidateA\DirectFrameExecutor;
@@ -23,14 +25,20 @@ use PayCryptoMe\FitnessLab\CandidateA\EnvironmentCheck;
 use PayCryptoMe\FitnessLab\CandidateA\GenericProviderWiring;
 use PayCryptoMe\FitnessLab\CandidateA\ProtocolAssembly;
 use PayCryptoMe\FitnessLab\CandidateA\ProtocolNetworkDefinition;
+use PayCryptoMe\FitnessLab\CandidateA\ProtocolPack;
+use PayCryptoMe\FitnessLab\CandidateA\RouteRuntimeContext;
+use PayCryptoMe\FitnessLab\CandidateA\RouteSpec;
 use PayCryptoMe\FitnessLab\CandidateA\RouteInspectionView;
 use PayCryptoMe\FitnessLab\CandidateA\SecurityTier;
+use PayCryptoMe\FitnessLab\CandidateA\StepInspectionView;
 use PayCryptoMe\FitnessLab\CandidateA\VerifiedFlowCatalogue;
 use PayCryptoMe\FitnessLab\CandidateB\BitcoinAssemblyInspectionView;
 use PayCryptoMe\FitnessLab\CandidateB\BitcoinNetworkDefinitions;
 use PayCryptoMe\FitnessLab\CandidateB\BitcoinProviderWiring;
 use PayCryptoMe\FitnessLab\CandidateB\BitcoinPublicAddressAssembly;
 use PayCryptoMe\FitnessLab\CandidateB\BitcoinRouteInspectionView;
+use PayCryptoMe\FitnessLab\CandidateB\BitcoinStepInspectionView;
+use PayCryptoMe\FitnessLab\Packs\BitcoinAdmittedRequest;
 use PayCryptoMe\FitnessLab\Packs\BitcoinPublicAddressResult;
 use PayCryptoMe\FitnessLab\Packs\LabBase58CheckProvider;
 use PayCryptoMe\FitnessLab\Packs\LabBech32mEncoderProvider;
@@ -86,6 +94,7 @@ $counts = [
     'candidate_b_parity' => 0,
     'inspection_2a' => 0,
     'f3_weak_caller' => 0,
+    'hardening' => 0,
     'structural_sealing' => 0,
     'benchmarks' => 0,
 ];
@@ -652,6 +661,637 @@ $expectCore('f3_weak_caller', 'candB-derivePublic-rejects-numeric-string-coord',
     static fn () => ($weak['candidateBDerivePublic'])($candBBtcAsm, 'xpub-1', ['0'], 'mainnet', 'p2pkh'));
 $expectCore('f3_weak_caller', 'candB-inspectRoute-rejects-Stringable-routeKey', CoreFailureReason::MALFORMED_INPUT,
     static fn () => ($weak['candidateBInspectRoute'])($candBBtcAsm, $stringableRoute));
+
+// =========================================================================
+// 8B. Issue #70 & PR #72 Symmetric Hardening Regressions (#1, #2, #3, #4, #5b, #7, NB2, NB4)
+// =========================================================================
+
+$hArea = 'hardening';
+$zeroWarnings = static function (string $label, callable $fn) use ($hArea, $check): mixed {
+    $warnings = [];
+    set_error_handler(static function (int $errno, string $errstr) use (&$warnings): bool {
+        $warnings[] = "$errno:$errstr";
+        return true;
+    });
+    try {
+        $out = $fn();
+    } finally {
+        restore_error_handler();
+    }
+    $check($hArea, 'zero-php-warnings-' . $label, $warnings === []);
+    return $out;
+};
+
+$assertTraceCleanFor = static function (CoreException $e, array $needles, string $label) use ($check, $hArea): void {
+    $json = json_encode($e->getTrace(), JSON_PARTIAL_OUTPUT_ON_ERROR);
+    $str = $e->getTraceAsString();
+    $leak = false;
+    $scan = static function (mixed $val, array &$seen) use (&$scan, $needles, &$leak): void {
+        if ($leak) {
+            return;
+        }
+        if (is_string($val)) {
+            foreach ($needles as $n) {
+                if (str_contains($val, $n) || str_contains($val, substr($n, 0, 14))) {
+                    $leak = true;
+                    return;
+                }
+            }
+            return;
+        }
+        if (is_array($val) || is_object($val)) {
+            if (is_object($val)) {
+                $oid = spl_object_id($val);
+                if (isset($seen[$oid])) {
+                    return;
+                }
+                $seen[$oid] = true;
+                $val = (array) $val;
+            }
+            foreach ($val as $k => $v) {
+                if (is_string($k)) {
+                    $scan($k, $seen);
+                }
+                $scan($v, $seen);
+            }
+        }
+    };
+    $seen = [];
+    $scan($e->getTrace(), $seen);
+    $strLeak = false;
+    foreach ($needles as $n) {
+        if (($json !== false && str_contains($json, $n)) || str_contains($str, $n) || str_contains($str, substr($n, 0, 14))) {
+            $strLeak = true;
+            break;
+        }
+    }
+    $check($hArea, $label, !$leak && !$strLeak);
+};
+
+// --- #1 / #4: Strict $targets validation, identifier profile, and duplicate fail-fast ---
+$hardCatalogue = VerifiedFlowCatalogue::fromPack(buildBitcoinM07Pack());
+$hardWiring = defaultBitcoinM07Wiring();
+$hardBind = static function (array $targets) use ($hardCatalogue, $hardWiring): BoundRoute {
+    $spec = new RouteSpec('mainnet', 'p2pkh', 'public-address', 'public-address', $targets);
+    $budget = 0;
+    return BoundRoute::fromVerifiedCatalogue($hardCatalogue, $spec, $hardWiring, AssemblyLimits::defaultLimits(), $budget);
+};
+$normTargetsA = (new \ReflectionClass(BoundRoute::class))->getMethod('normalizeTargets');
+$normTargetsB = (new \ReflectionClass(BitcoinPublicAddressAssembly::class))->getMethod('normalizeTargets');
+
+$badTargetsMatrix = [
+    'non-array-entry' => ['bad'],
+    'missing-at' => [['composition' => 'p2pkh-address']],
+    'missing-composition' => [['at' => ['encode']]],
+    'null-at' => [['at' => null, 'composition' => 'p2pkh-address']],
+    'null-composition' => [['at' => ['encode'], 'composition' => null]],
+    'scalar-at' => [['at' => 'encode', 'composition' => 'p2pkh-address']],
+    'empty-at' => [['at' => [], 'composition' => 'p2pkh-address']],
+    'assoc-at' => [['at' => ['seg' => 'encode'], 'composition' => 'p2pkh-address']],
+    'int-segment' => [['at' => [7], 'composition' => 'p2pkh-address']],
+    'array-segment' => [['at' => [['x']], 'composition' => 'p2pkh-address']],
+    'object-segment' => [['at' => [new \stdClass()], 'composition' => 'p2pkh-address']],
+    'empty-composition' => [['at' => ['encode'], 'composition' => '']],
+    'int-composition' => [['at' => ['encode'], 'composition' => 5]],
+    'extra-entry-key' => [['at' => ['encode'], 'composition' => 'p2pkh-address', 'extra' => true]],
+    'assoc-outer-targets' => ['x' => ['at' => ['encode'], 'composition' => 'p2pkh-address']],
+    'space-in-at' => [['at' => ['a b'], 'composition' => 'p2pkh-address']],
+    'slash-in-at' => [['at' => ['bad/comp'], 'composition' => 'p2pkh-address']],
+    'nul-in-at' => [['at' => ["bad\0seg"], 'composition' => 'p2pkh-address']],
+    'utf8-in-at' => [['at' => ["\xff"], 'composition' => 'p2pkh-address']],
+    'bad-comp-id' => [['at' => ['encode'], 'composition' => 'bad/comp']],
+    'bad-utf8-comp' => [['at' => ['encode'], 'composition' => "\xff"]],
+];
+$zeroWarnings('targets-malformed-matrix', static function () use ($badTargetsMatrix, $expectCore, $hArea, $hardBind, $normTargetsA, $normTargetsB): void {
+    foreach ($badTargetsMatrix as $tLabel => $badT) {
+        $expectCore($hArea, "h1-candA-boundRoute-rejects-$tLabel", CoreFailureReason::INVALID_DEFINITION,
+            static fn () => $hardBind($badT));
+        $expectCore($hArea, "h1-candA-normalizeTargets-rejects-$tLabel", CoreFailureReason::INVALID_DEFINITION,
+            static fn () => $normTargetsA->invoke(null, $badT));
+        $expectCore($hArea, "h1-candB-normalizeTargets-rejects-$tLabel", CoreFailureReason::INVALID_DEFINITION,
+            static fn () => $normTargetsB->invoke(null, $badT));
+    }
+    foreach (['not-array', 123, new \stdClass()] as $idx => $nonArrTargets) {
+        $expectCore($hArea, "h1-candA-normalizeTargets-nonarray-$idx", CoreFailureReason::INVALID_DEFINITION,
+            static fn () => $normTargetsA->invoke(null, $nonArrTargets));
+        $expectCore($hArea, "h1-candB-normalizeTargets-nonarray-$idx", CoreFailureReason::INVALID_DEFINITION,
+            static fn () => $normTargetsB->invoke(null, $nonArrTargets));
+    }
+});
+$packWithTargets = static function (array $targets): ProtocolPack {
+    $base = buildBitcoinM07Pack();
+    $specs = $base->routeSpecs;
+    $specs[0] = new RouteSpec($specs[0]->networkId, $specs[0]->policy, $specs[0]->rootFlow, $specs[0]->expectedBodyContract, $targets, $specs[0]->entryAdapter, $specs[0]->resultAdapter);
+    return new ProtocolPack(
+        $base->protocolId, $base->revisionId, $base->maxSecurityTier, $base->networkSchema, $base->networks,
+        $base->capabilities, $base->contracts, $base->projections, $base->flows, $specs, $base->requiredProviderContracts, $base->preludeLabel,
+    );
+};
+foreach (['extra-key' => [['at' => ['encode'], 'composition' => 'p2pkh-address', 'x' => 1]], 'bad-seg' => [['at' => ['a/b'], 'composition' => 'p2pkh-address']]] as $lbl => $bt) {
+    $expectCore($hArea, "h1-fromPack-public-rejects-$lbl", CoreFailureReason::INVALID_DEFINITION,
+        static fn () => ProtocolAssembly::fromPack($packWithTargets($bt), defaultBitcoinM07Wiring()));
+}
+foreach ([
+    'ok-then-alt' => [['at' => ['encode'], 'composition' => 'p2pkh-address'], ['at' => ['encode'], 'composition' => 'native-witness-address']],
+    'alt-then-ok' => [['at' => ['encode'], 'composition' => 'native-witness-address'], ['at' => ['encode'], 'composition' => 'p2pkh-address']],
+] as $dLbl => $dupT) {
+    $dupBudget = 4;
+    $expectCore($hArea, "h4-candA-duplicate-failfast-$dLbl", CoreFailureReason::INVALID_DEFINITION,
+        static function () use ($hardCatalogue, $hardWiring, $dupT, &$dupBudget): void {
+            $spec = new RouteSpec('mainnet', 'p2pkh', 'public-address', 'public-address', $dupT);
+            BoundRoute::fromVerifiedCatalogue($hardCatalogue, $spec, $hardWiring, AssemblyLimits::defaultLimits(), $dupBudget);
+        }, 'duplicate-occurrence-binding');
+    $check($hArea, "h4-candA-duplicate-budget-unchanged-$dLbl", $dupBudget === 4);
+    $expectCore($hArea, "h4-candB-duplicate-failfast-$dLbl", CoreFailureReason::INVALID_DEFINITION,
+        static fn () => $normTargetsB->invoke(null, $dupT));
+}
+$validTargetRoute = $hardBind([['at' => ['encode'], 'composition' => 'p2pkh-address']]);
+$check($hArea, 'h1-valid-occurrence-target-control-succeeds', count($validTargetRoute->nodes) === 7);
+
+// --- #2: Budget counter negative rejection, atomic rollback on failure, PHP_INT_MAX overflow safety ---
+foreach ([-100, -1] as $negVal) {
+    $negB = $negVal;
+    $expectCore($hArea, "h2-negative-budget-$negVal-malformed-input", CoreFailureReason::MALFORMED_INPUT,
+        static function () use ($hardCatalogue, $hardWiring, &$negB): void {
+            $spec = new RouteSpec('mainnet', 'p2pkh', 'public-address', 'public-address', [['at' => ['encode'], 'composition' => 'p2pkh-address']]);
+            BoundRoute::fromVerifiedCatalogue($hardCatalogue, $spec, $hardWiring, AssemblyLimits::defaultLimits(), $negB);
+        }, 'negative-total-budget');
+    $check($hArea, "h2-negative-budget-$negVal-unchanged", $negB === $negVal);
+}
+$rbWalkLimits = AssemblyLimits::fromValues(32, 64, 10, 10, 16);
+$rbWalkB = 5;
+$rbSpec = new RouteSpec('mainnet', 'p2pkh', 'public-address', 'public-address', [['at' => ['encode'], 'composition' => 'p2pkh-address']]);
+$expectCore($hArea, 'h2-walk-limit-failure-owned', CoreFailureReason::INVALID_DEFINITION,
+    static function () use ($hardCatalogue, $hardWiring, $rbSpec, $rbWalkLimits, &$rbWalkB): void {
+        BoundRoute::fromVerifiedCatalogue($hardCatalogue, $rbSpec, $hardWiring, $rbWalkLimits, $rbWalkB);
+    }, 'resource-limit-exceeded');
+$check($hArea, 'h2-walk-limit-failure-budget-rollback-stays-5', $rbWalkB === 5);
+
+$rbUnusedB = 3;
+$unusedSpec = new RouteSpec('mainnet', 'p2pkh', 'public-address', 'public-address', [
+    ['at' => ['encode'], 'composition' => 'p2pkh-address'],
+    ['at' => ['nonexistent'], 'composition' => 'p2pkh-address'],
+]);
+$expectCore($hArea, 'h2-post-walk-expansion-failure-owned', CoreFailureReason::INVALID_DEFINITION,
+    static function () use ($hardCatalogue, $hardWiring, $unusedSpec, &$rbUnusedB): void {
+        BoundRoute::fromVerifiedCatalogue($hardCatalogue, $unusedSpec, $hardWiring, AssemblyLimits::defaultLimits(), $rbUnusedB);
+    });
+$check($hArea, 'h2-post-walk-expansion-failure-budget-rollback', $rbUnusedB === 3);
+
+$partialWiring = GenericProviderWiring::fromMap(['sha256' => new LabSha256Provider()], ['sha256' => Packs\Sha256Provider::class]);
+$rbWiringB = 7;
+$expectCore($hArea, 'h2-post-walk-provider-check-failure-owned', CoreFailureReason::INVALID_DEFINITION,
+    static function () use ($hardCatalogue, $partialWiring, $rbSpec, &$rbWiringB): void {
+        BoundRoute::fromVerifiedCatalogue($hardCatalogue, $rbSpec, $partialWiring, AssemblyLimits::defaultLimits(), $rbWiringB);
+    }, 'unknown-provider-contract');
+$check($hArea, 'h2-post-walk-provider-check-failure-budget-rollback-stays-7', $rbWiringB === 7);
+
+$accB = 0;
+$rAcc1 = BoundRoute::fromVerifiedCatalogue($hardCatalogue, $rbSpec, $hardWiring, AssemblyLimits::defaultLimits(), $accB);
+$countAfter1 = $accB;
+$rAcc2 = BoundRoute::fromVerifiedCatalogue($hardCatalogue, $rbSpec, $hardWiring, AssemblyLimits::defaultLimits(), $accB);
+$check($hArea, 'h2-successful-routes-accumulate-exact-node-budget',
+    $countAfter1 === count($rAcc1->nodes) && $accB === 2 * count($rAcc2->nodes) && $countAfter1 > 0);
+
+// Cached template branch atomic budget rejection on a second route sharing the template.
+$exactNodeCount = count($rAcc1->nodes);
+$cachedLimits = AssemblyLimits::fromValues(32, 64, $exactNodeCount, $exactNodeCount, 16);
+$vcCache = [];
+$tcCache = [];
+$bFirst = 0;
+BoundRoute::fromVerifiedCatalogue($hardCatalogue, $rbSpec, $hardWiring, $cachedLimits, $bFirst, $vcCache, $tcCache);
+$bCacheSecond = $bFirst;
+$specTestnetSameTemplate = new RouteSpec('testnet', 'p2pkh', 'public-address', 'public-address', [['at' => ['encode'], 'composition' => 'p2pkh-address']]);
+$expectCore($hArea, 'h2-cached-branch-budget-overflow-owned', CoreFailureReason::INVALID_DEFINITION,
+    static function () use ($hardCatalogue, $specTestnetSameTemplate, $hardWiring, $cachedLimits, &$bCacheSecond, $vcCache, $tcCache): void {
+        BoundRoute::fromVerifiedCatalogue($hardCatalogue, $specTestnetSameTemplate, $hardWiring, $cachedLimits, $bCacheSecond, $vcCache, $tcCache);
+    }, 'resource-limit-exceeded');
+$check($hArea, 'h2-cached-branch-budget-rollback-unchanged', $bCacheSecond === $exactNodeCount && $bFirst === $exactNodeCount);
+
+$maxIntLimits = AssemblyLimits::fromValues(32, 64, 128, PHP_INT_MAX, 16);
+foreach ([PHP_INT_MAX - 1, PHP_INT_MAX] as $startVal) {
+    $bUncached = $startVal;
+    for ($callIdx = 1; $callIdx <= 2; ++$callIdx) {
+        $expectCore($hArea, "h2-overflow-uncached-$startVal-call$callIdx-owned-no-TypeError", CoreFailureReason::INVALID_DEFINITION,
+            static function () use ($hardCatalogue, $rbSpec, $hardWiring, $maxIntLimits, &$bUncached): void {
+                BoundRoute::fromVerifiedCatalogue($hardCatalogue, $rbSpec, $hardWiring, $maxIntLimits, $bUncached);
+            }, 'resource-limit-exceeded');
+        $check($hArea, "h2-overflow-uncached-$startVal-call$callIdx-budget-stays-int", is_int($bUncached) && $bUncached === $startVal);
+    }
+    $bCached = $startVal;
+    $vc2 = [];
+    $tc2 = [];
+    $bWarm = 0;
+    BoundRoute::fromVerifiedCatalogue($hardCatalogue, $rbSpec, $hardWiring, $maxIntLimits, $bWarm, $vc2, $tc2);
+    for ($callIdx = 1; $callIdx <= 2; ++$callIdx) {
+        $expectCore($hArea, "h2-overflow-cached-$startVal-call$callIdx-owned-no-TypeError", CoreFailureReason::INVALID_DEFINITION,
+            static function () use ($hardCatalogue, $rbSpec, $hardWiring, $maxIntLimits, &$bCached, $vc2, $tc2): void {
+                BoundRoute::fromVerifiedCatalogue($hardCatalogue, $rbSpec, $hardWiring, $maxIntLimits, $bCached, $vc2, $tc2);
+            }, 'resource-limit-exceeded');
+        $check($hArea, "h2-overflow-cached-$startVal-call$callIdx-budget-stays-int", is_int($bCached) && $bCached === $startVal);
+    }
+}
+$candBHighLimit = BitcoinPublicAddressAssembly::buildM07(BitcoinProviderWiring::defaultLabM07(), AssemblyLimits::fromValues(32, 64, 128, PHP_INT_MAX, 16));
+$check($hArea, 'h2-candB-high-maxTotal-build-succeeds', count($candBHighLimit->supportedRoutes()) === 6);
+
+// --- #3: Unconditional maxOccurrenceDepth guard including zero-step leaf flows ---
+$zeroLeafPack = (static function (): ProtocolPack {
+    $schema = bitcoinM07NetworkSchema();
+    $net = ProtocolNetworkDefinition::fromSchema($schema, 'mainnet', ['p2pkhVersion' => '00', 'p2shVersion' => '05', 'segwitHrp' => 'bc']);
+    $leafC = new ContractSpec('leaf-c', ['x' => 'bytes'], [], ['y' => 'bytes'], [], [], [], null, true);
+    $rootC = new ContractSpec('root-c', ['x' => 'bytes'], [], ['out' => 'bytes'], [], [], [], null, true);
+    return new ProtocolPack(
+        'depthtest', 'r1', SecurityTier::PUBLIC_ONLY, $schema, [$net], [],
+        ['leaf-c' => $leafC, 'root-c' => $rootC], [],
+        [
+            ['id' => 'leaf-f', 'contract' => 'leaf-c', 'steps' => [], 'outputs' => ['y' => ['input' => 'x']]],
+            ['id' => 'mid-f', 'contract' => 'root-c', 'steps' => [['id' => 'l', 'composition' => 'leaf-f', 'inputs' => ['x' => ['input' => 'x']], 'parameters' => []]], 'outputs' => ['out' => ['step' => 'l', 'output' => 'y']]],
+            ['id' => 'root-f', 'contract' => 'root-c', 'steps' => [['id' => 'm', 'composition' => 'mid-f', 'inputs' => ['x' => ['input' => 'x']], 'parameters' => []]], 'outputs' => ['out' => ['step' => 'm', 'output' => 'out']]],
+        ],
+        [new RouteSpec('mainnet', 'p2pkh', 'root-f', 'root-c')],
+        ['sha256' => Packs\Sha256Provider::class],
+    );
+})();
+$depthOnlyWiring = GenericProviderWiring::fromMap(['sha256' => new LabSha256Provider()], ['sha256' => Packs\Sha256Provider::class]);
+$expectCore($hArea, 'h3-zero-step-leaf-at-depth3-rejected-by-maxDepth2', CoreFailureReason::INVALID_DEFINITION,
+    static fn () => ProtocolAssembly::fromPack($zeroLeafPack, $depthOnlyWiring, AssemblyLimits::fromValues(10, 10, 10, 10, 2)),
+    'resource-limit-exceeded');
+$depth3Asm = ProtocolAssembly::fromPack($zeroLeafPack, $depthOnlyWiring, AssemblyLimits::fromValues(10, 10, 10, 10, 3));
+$check($hArea, 'h3-zero-step-leaf-at-depth3-accepted-by-maxDepth3',
+    $depth3Asm->inspectRoute('mainnet/p2pkh')->stepCount === 0);
+$expectCore($hArea, 'h3-candB-nested-composition-depth-enforced', CoreFailureReason::INVALID_DEFINITION,
+    static fn () => BitcoinPublicAddressAssembly::buildM07(BitcoinProviderWiring::defaultLabM07(), AssemblyLimits::fromValues(32, 64, 128, 512, 1)),
+    'resource-limit-exceeded');
+
+// --- PR72-R1-NB2: Malformed flow step shapes & sibling parser fields (zero warnings, owned failures) ---
+$stepMatrixPack = static function (callable $mutator): ProtocolPack {
+    $base = buildBitcoinM07Pack();
+    $flows = $mutator($base->flows);
+    return new ProtocolPack(
+        $base->protocolId, $base->revisionId, $base->maxSecurityTier, $base->networkSchema, $base->networks,
+        $base->capabilities, $base->contracts, $base->projections, $flows, $base->routeSpecs, $base->requiredProviderContracts, $base->preludeLabel,
+    );
+};
+$editHash160 = static function (callable $edit): callable {
+    return static function (array $flows) use ($edit): array {
+        foreach ($flows as &$f) {
+            if ($f['id'] === 'hash160') {
+                $f = $edit($f);
+            }
+        }
+        unset($f);
+        return $flows;
+    };
+};
+$badStepCasesA = [
+    'missing-inputs' => $editHash160(static function (array $fl): array { unset($fl['steps'][0]['inputs']); return $fl; }),
+    'missing-parameters' => $editHash160(static function (array $fl): array { unset($fl['steps'][0]['parameters']); return $fl; }),
+    'non-array-inputs' => $editHash160(static function (array $fl): array { $fl['steps'][0]['inputs'] = 'bad'; return $fl; }),
+    'non-array-parameters' => $editHash160(static function (array $fl): array { $fl['steps'][0]['parameters'] = 123; return $fl; }),
+    'step-not-array' => $editHash160(static function (array $fl): array { $fl['steps'][0] = 'bad-step'; return $fl; }),
+    'assoc-steps' => $editHash160(static function (array $fl): array { $fl['steps'] = ['k' => $fl['steps'][0]]; return $fl; }),
+    'missing-step-id' => $editHash160(static function (array $fl): array { unset($fl['steps'][0]['id']); return $fl; }),
+    'bad-step-id-charset' => $editHash160(static function (array $fl): array { $fl['steps'][0]['id'] = 'bad id'; return $fl; }),
+    'multiple-kind-keys' => $editHash160(static function (array $fl): array { $fl['steps'][0]['intent'] = 'hash160'; return $fl; }),
+    'non-string-kind-value' => $editHash160(static function (array $fl): array { $fl['steps'][0]['capability'] = 99; return $fl; }),
+    'non-array-flow-outputs' => $editHash160(static function (array $fl): array { $fl['outputs'] = 'bad'; return $fl; }),
+    'extra-ref-key' => $editHash160(static function (array $fl): array { $fl['steps'][0]['inputs'] = ['bytes' => ['input' => 'bytes', 'extra' => 1]]; return $fl; }),
+    'nested-field-projection' => $editHash160(static function (array $fl): array { $fl['steps'][0]['inputs'] = ['bytes' => ['from' => ['from' => ['input' => 'bytes'], 'field' => 'x'], 'field' => 'y']]; return $fl; }),
+];
+$zeroWarnings('step-shapes-candA', static function () use ($stepMatrixPack, $badStepCasesA, $expectCore, $hArea, $hardWiring): void {
+    foreach ($badStepCasesA as $lbl => $mut) {
+        $expectCore($hArea, "nb2-candA-malformed-step-$lbl", CoreFailureReason::INVALID_DEFINITION,
+            static fn () => ProtocolAssembly::fromPack($stepMatrixPack($mut), $hardWiring));
+    }
+});
+
+$parseFlowB = (new \ReflectionClass(BitcoinPublicAddressAssembly::class))->getMethod('parseBitcoinFlow');
+$walkB = (new \ReflectionClass(BitcoinPublicAddressAssembly::class))->getMethod('enforceLimitsWalk');
+$walkA = (new \ReflectionClass(BoundRoute::class))->getMethod('enforceLimitsWalk');
+$bFlowBase = Packs\bitcoinM07Flows()[0];
+$badBFlows = [
+    'missing-inputs' => ['id' => 'sha', 'capability' => 'sha256', 'parameters' => []],
+    'missing-parameters' => ['id' => 'sha', 'capability' => 'sha256', 'inputs' => ['bytes' => ['input' => 'bytes']]],
+    'non-array-inputs' => ['id' => 'sha', 'capability' => 'sha256', 'inputs' => 'bad', 'parameters' => []],
+    'non-array-parameters' => ['id' => 'sha', 'capability' => 'sha256', 'inputs' => ['bytes' => ['input' => 'bytes']], 'parameters' => 'bad'],
+    'cap-int-with-intent' => ['id' => 'sha', 'capability' => 123, 'intent' => 'key-hash-address', 'inputs' => [], 'parameters' => []],
+];
+$zeroWarnings('step-shapes-candB-and-walks', static function () use ($parseFlowB, $walkB, $walkA, $bFlowBase, $badBFlows, $expectCore, $hArea): void {
+    foreach ($badBFlows as $lbl => $step) {
+        $fl = $bFlowBase;
+        $fl['steps'][0] = $step;
+        $expectCore($hArea, "nb2-candB-parseBitcoinFlow-$lbl", CoreFailureReason::INVALID_DEFINITION,
+            static fn () => $parseFlowB->invoke(null, $fl, ['hash160' => 1, 'bytes' => 1], 10));
+    }
+    $flAssoc = $bFlowBase;
+    $flAssoc['steps'] = ['x' => $flAssoc['steps'][0]];
+    $expectCore($hArea, 'nb2-candB-assoc-steps-rejected', CoreFailureReason::INVALID_DEFINITION,
+        static fn () => $parseFlowB->invoke(null, $flAssoc, ['hash160' => 1], 10));
+
+    foreach ([
+        'missing-steps' => ['f' => ['id' => 'f']],
+        'non-array-steps' => ['f' => ['id' => 'f', 'steps' => 'bad']],
+        'bad-step-entry' => ['f' => ['id' => 'f', 'steps' => ['not-array']]],
+        'missing-kind' => ['f' => ['id' => 'f', 'steps' => [['id' => 's']]]],
+        'non-string-kind' => ['f' => ['id' => 'f', 'steps' => [['id' => 's', 'kind' => []]]]],
+        'bad-noncap-kind' => ['f' => ['id' => 'f', 'steps' => [['id' => 's', 'kind' => 'weird']]]],
+    ] as $wLbl => $wFlows) {
+        $rn = 0;
+        $tn = 0;
+        $st = [];
+        $expectCore($hArea, "nb2-candA-walk-defensive-$wLbl", CoreFailureReason::INVALID_DEFINITION,
+            static fn () => $walkA->invokeArgs(null, [$wFlows, 'f', [], 0, [], AssemblyLimits::defaultLimits(), &$rn, &$tn, &$st]));
+        $rn2 = 0;
+        $tn2 = 0;
+        $st2 = [];
+        $expectCore($hArea, "nb2-candB-walk-defensive-$wLbl", CoreFailureReason::INVALID_DEFINITION,
+            static fn () => $walkB->invokeArgs(null, [$wFlows, 'f', [], 0, [], AssemblyLimits::defaultLimits(), &$rn2, &$tn2, &$st2]));
+    }
+    $oneCapFlows = ['f' => ['id' => 'f', 'steps' => [['id' => 'a', 'kind' => 'capability'], ['id' => 'b', 'kind' => 'capability']]]];
+    $maxCapLimits = AssemblyLimits::fromValues(10, 10, PHP_INT_MAX, PHP_INT_MAX, 10);
+    foreach ([$walkA, $walkB] as $wIdx => $wm) {
+        $rn = PHP_INT_MAX - 1;
+        $tn = PHP_INT_MAX - 1;
+        $st = [];
+        $expectCore($hArea, "h2-walk-counter-overflow-safe-$wIdx", CoreFailureReason::INVALID_DEFINITION,
+            static fn () => $wm->invokeArgs(null, [$oneCapFlows, 'f', [], 0, [], $maxCapLimits, &$rn, &$tn, &$st]));
+    }
+});
+
+$expectCore($hArea, 'nb2-contractSpec-inputRequiredSubjects-array-value-owned', CoreFailureReason::INVALID_DEFINITION,
+    static fn () => new ContractSpec('c1', ['p' => 'bytes'], [], ['o' => 'bytes'], [], [], ['p' => ['bad']]));
+$expectCore($hArea, 'nb2-contractSpec-inputRequiredSubjects-unknown-port-owned', CoreFailureReason::INVALID_DEFINITION,
+    static fn () => new ContractSpec('c1', ['p' => 'bytes'], [], ['o' => 'bytes'], [], [], ['other' => 'bytes']));
+
+// --- #5b & PR72-NB4: SensitiveParameter trace redaction + fromSchema validator normalization ---
+$secretParam = 'CANARY_ROOT_PARAMS_FITNESS_70_ABCDEF123456';
+$refAsmRoutes = new \ReflectionProperty(ProtocolAssembly::class, 'routes');
+$refAsmCaps = new \ReflectionProperty(ProtocolAssembly::class, 'capabilities');
+$boundBtcRoute = $refAsmRoutes->getValue($candABtcAsm)['mainnet/p2pkh'];
+$runtimeCapsBtc = $refAsmCaps->getValue($candABtcAsm);
+$exRootParams = $expectCore($hArea, 's5b-directExecutor-rootParams-failure-owned', CoreFailureReason::INTERNAL_FAILURE,
+    static fn () => DirectFrameExecutor::execute(
+        $boundBtcRoute, $runtimeCapsBtc, ['request' => new \stdClass()], ['secret' => $secretParam], defaultBitcoinM07Wiring(), ['mainnet' => buildBitcoinM07Pack()->networks[0]],
+    ));
+$assertTraceCleanFor($exRootParams, [$secretParam], 's5b-directExecutor-rootParams-trace-and-raw-args-clean');
+
+$exBytes32 = $expectCore($hArea, 's5b-bytes32-validator-bad-value-owned', CoreFailureReason::PROVIDER_FAILURE,
+    static fn () => Packs\PackValidators::bytes32('digest', $secretParam));
+$assertTraceCleanFor($exBytes32, [$secretParam], 's5b-bytes32-validator-trace-and-raw-args-clean');
+
+$exHandlerIn = $expectCore($hArea, 's5b-p2pkhPayload-handler-bad-in-owned', CoreFailureReason::INTERNAL_FAILURE,
+    static function () use ($secretParam): void {
+        $net = ProtocolNetworkDefinition::fromSchema(bitcoinM07NetworkSchema(), 'mainnet', ['p2pkhVersion' => '00', 'p2shVersion' => '05', 'segwitHrp' => 'bc']);
+        Packs\BitcoinPackOps::p2pkhPayload(['keyHash' => 'short', 'canary' => $secretParam], ['version' => "\x00"], defaultBitcoinM07Wiring(), new RouteRuntimeContext($net, 'p2pkh', ['mainnet' => $net]));
+    });
+$assertTraceCleanFor($exHandlerIn, [$secretParam], 's5b-p2pkhPayload-handler-trace-and-raw-args-clean');
+
+$exFromSchema = $expectCore($hArea, 's5b-fromSchema-bad-param-owned', CoreFailureReason::INVALID_DEFINITION,
+    static fn () => ProtocolNetworkDefinition::fromSchema(bitcoinM07NetworkSchema(), 'mainnet', ['p2pkhVersion' => $secretParam, 'p2shVersion' => '05', 'segwitHrp' => 'bc']));
+$assertTraceCleanFor($exFromSchema, [$secretParam], 's5b-fromSchema-parameters-trace-and-raw-args-clean');
+
+$foreignSchema = new CandidateA\NetworkSchema(
+    ['x' => static fn ($v) => throw new \RuntimeException('vendor-secret-' . $v)],
+    ['p' => true],
+    [],
+);
+$exForeignVal = $expectCore($hArea, 's5b-fromSchema-foreign-validator-throw-normalized', CoreFailureReason::INVALID_DEFINITION,
+    static fn () => ProtocolNetworkDefinition::fromSchema($foreignSchema, 'net1', ['x' => $secretParam]));
+$assertTraceCleanFor($exForeignVal, [$secretParam], 's5b-fromSchema-normalized-validator-exception-trace-clean');
+
+$metaForeignSchema = new CandidateA\NetworkSchema(
+    ['x' => [Packs\PackValidators::class, 'hexByte']],
+    ['p' => true],
+    [],
+    static fn ($pol, $m) => throw new \RuntimeException('meta-boom-' . $pol),
+);
+$exForeignMeta = $expectCore($hArea, 's5b-fromSchema-foreign-meta-validator-throw-normalized', CoreFailureReason::INVALID_DEFINITION,
+    static fn () => ProtocolNetworkDefinition::fromSchema($metaForeignSchema, 'net1', ['x' => '00'], ['p' => ['canary' => $secretParam]]));
+$assertTraceCleanFor($exForeignMeta, [$secretParam], 's5b-fromSchema-normalized-meta-exception-trace-clean');
+
+foreach ([
+    'inputs' => ['inputs' => ['k' => $secretParam, 'bad' => new \stdClass()], 'params' => [], 'outputs' => []],
+    'parameters' => ['inputs' => [], 'params' => ['k' => $secretParam, 'bad' => new \stdClass()], 'outputs' => []],
+    'outputs' => ['inputs' => [], 'params' => [], 'outputs' => ['k' => $secretParam, 'bad' => new \stdClass()]],
+] as $field => $parts) {
+    $exDto = $expectCore($hArea, "pr72-nb4-stepView-$field-rejects-with-canary-owned", CoreFailureReason::INVALID_DEFINITION,
+        static fn () => new StepInspectionView(['s'], 'cap', 'owned', 'PUBLIC_ONLY', false, [], [], $parts['inputs'], $parts['params'], $parts['outputs']));
+    $assertTraceCleanFor($exDto, [$secretParam], "pr72-nb4-stepView-$field-trace-json-and-raw-args-clean");
+}
+$exRouteOut = $expectCore($hArea, 'pr72-nb4-routeView-outputs-canary-owned', CoreFailureReason::INVALID_DEFINITION,
+    static fn () => new RouteInspectionView('k', 'n', 'p', 'b', 'r', 0, [], ['k' => $secretParam, 'bad' => new \stdClass()]));
+$assertTraceCleanFor($exRouteOut, [$secretParam], 'pr72-nb4-routeView-outputs-trace-clean');
+
+$hasSensitiveAttr = static function (\ReflectionFunctionAbstract $fn, string $paramName): bool {
+    foreach ($fn->getParameters() as $param) {
+        if ($param->getName() === $paramName) {
+            return $param->getAttributes(\SensitiveParameter::class) !== [];
+        }
+    }
+    return false;
+};
+$sensitiveAttrTargets = [
+    [new \ReflectionFunction('PayCryptoMe\\FitnessLab\\CandidateA\\detachDataDeep'), 'value'],
+    [new \ReflectionMethod(DirectFrameExecutor::class, 'execute'), 'rootInputs'],
+    [new \ReflectionMethod(DirectFrameExecutor::class, 'execute'), 'rootParams'],
+    [new \ReflectionMethod(DirectFrameExecutor::class, 'readOrigin'), 'rootParams'],
+    [new \ReflectionMethod(DirectFrameExecutor::class, 'readOrigin'), 'frame'],
+    [new \ReflectionMethod(StepInspectionView::class, '__construct'), 'inputs'],
+    [new \ReflectionMethod(StepInspectionView::class, '__construct'), 'parameters'],
+    [new \ReflectionMethod(StepInspectionView::class, '__construct'), 'outputs'],
+    [new \ReflectionMethod(RouteInspectionView::class, '__construct'), 'outputs'],
+    [new \ReflectionMethod(RouteRuntimeContext::class, '__construct'), 'meta'],
+    [new \ReflectionMethod(ProtocolNetworkDefinition::class, 'fromSchema'), 'parameters'],
+    [new \ReflectionMethod(ProtocolNetworkDefinition::class, 'fromSchema'), 'policyMetadata'],
+    [new \ReflectionMethod(BitcoinAdmittedRequest::class, '__construct'), 'relativePath'],
+    [new \ReflectionMethod(BitcoinPublicAddressResult::class, '__construct'), 'address'],
+    [new \ReflectionMethod(BitcoinPublicAddressResult::class, '__construct'), 'relativePath'],
+    [new \ReflectionMethod(Packs\PackValidators::class, 'bytes32'), 'val'],
+    [new \ReflectionMethod(Packs\PackValidators::class, 'bytes20'), 'val'],
+    [new \ReflectionMethod(Packs\BitcoinPackOps::class, 'p2pkhPayload'), 'in'],
+    [new \ReflectionMethod(Packs\BitcoinPackOps::class, 'p2pkhPayload'), 'params'],
+    [new \ReflectionMethod(Packs\BitcoinPackOps::class, 'p2pkhPayload'), 'wiring'],
+    [new \ReflectionMethod(Packs\BitcoinPackOps::class, 'resultAdapter'), 'exports'],
+    [new \ReflectionMethod(Packs\MoneroPackOps::class, 'integratedPayload'), 'in'],
+    [new \ReflectionMethod(Packs\MoneroPackOps::class, 'integratedPayload'), 'params'],
+    [new \ReflectionMethod(Packs\MoneroPackOps::class, 'integratedPayload'), 'wiring'],
+    [new \ReflectionMethod(Packs\MoneroPackOps::class, 'resultAdapter'), 'exports'],
+    [new \ReflectionMethod(Packs\MoneroPackOps::class, 'verifyPolicyAndNetExport'), 'exports'],
+];
+$allAttrMarked = true;
+foreach ($sensitiveAttrTargets as [$rfn, $pname]) {
+    if (!$hasSensitiveAttr($rfn, $pname)) {
+        $allAttrMarked = false;
+        break;
+    }
+}
+$check($hArea, 's5b-reflection-all-sensitive-parameter-targets-marked', $allAttrMarked);
+
+// --- #7: Deep detachment of & aliases, rejection of objects/closures/resources, type-checked view children ---
+$openRes7 = fopen('php://memory', 'r');
+$closedRes7 = fopen('php://memory', 'r');
+if (is_resource($closedRes7)) {
+    fclose($closedRes7);
+}
+$zeroWarnings('dto-detach-object-rejections', static function () use ($openRes7, $closedRes7, $expectCore, $hArea, $boundBtcRoute): void {
+    foreach (['stdClass' => new \stdClass(), 'closure' => static fn () => 1, 'open-resource' => $openRes7, 'closed-resource' => $closedRes7] as $badKind => $badVal) {
+        $expectCore($hArea, "h7-detachDataDeep-rejects-$badKind", CoreFailureReason::INVALID_DEFINITION,
+            static fn () => CandidateA\detachDataDeep(['outer' => ['inner' => $badVal]]));
+
+        foreach (['inputs' => [$badVal], 'params' => [$badVal], 'outputs' => [$badVal]] as $slot => $valArr) {
+            $i = $slot === 'inputs' ? $valArr : [];
+            $p = $slot === 'params' ? $valArr : [];
+            $o = $slot === 'outputs' ? $valArr : [];
+            $expectCore($hArea, "h7-stepView-$slot-rejects-$badKind", CoreFailureReason::INVALID_DEFINITION,
+                static fn () => new StepInspectionView(['s'], 'cap', 'owned', 'PUBLIC_ONLY', false, [], [], $i, $p, $o));
+        }
+        $expectCore($hArea, "h7-routeView-outputs-rejects-$badKind", CoreFailureReason::INVALID_DEFINITION,
+            static fn () => new RouteInspectionView('k', 'n', 'p', 'b', 'r', 0, [], ['x' => $badVal]));
+        $expectCore($hArea, "h7-lineageFact-tags-rejects-$badKind", CoreFailureReason::INVALID_DEFINITION,
+            static fn () => new LineageFact('t', 'o', [], [], SecurityTier::PUBLIC_ONLY, null, null, ['t' => $badVal]));
+        $expectCore($hArea, "h7-candB-stepView-at-rejects-$badKind", CoreFailureReason::INVALID_DEFINITION,
+            static fn () => new BitcoinStepInspectionView([$badVal], 'cap', 'owned', []));
+    }
+    // Non-view elements in view child collections rejected cleanly.
+    $expectCore($hArea, 'h7-candA-routeView-non-step-element-rejected', CoreFailureReason::INVALID_DEFINITION,
+        static fn () => new RouteInspectionView('k', 'n', 'p', 'b', 'r', 1, [new \stdClass()], []));
+    $expectCore($hArea, 'h7-candA-asmView-non-route-element-rejected', CoreFailureReason::INVALID_DEFINITION,
+        static fn () => new AssemblyInspectionView('p', 'r', 'PUBLIC_ONLY', 'd', null, [], [], ['k' => new \stdClass()]));
+    $expectCore($hArea, 'h7-candB-routeView-non-step-element-rejected', CoreFailureReason::INVALID_DEFINITION,
+        static fn () => new BitcoinRouteInspectionView('k', 'n', 'p', 1, [new \stdClass()]));
+    $expectCore($hArea, 'h7-candB-asmView-non-route-element-rejected', CoreFailureReason::INVALID_DEFINITION,
+        static fn () => new BitcoinAssemblyInspectionView('r', 'd', [], [], ['k' => 'not-a-route-view']));
+
+    // RouteRuntimeContext meta rejects mutable object handles so caller cannot mutate ctx->meta->pub later.
+    $net = $boundBtcRoute->network;
+    $expectCore($hArea, 'h7-routeContext-meta-rejects-stdClass-object-handle', CoreFailureReason::INVALID_DEFINITION,
+        static fn () => new RouteRuntimeContext($net, 'p2pkh', [$net->identifier => $net], ['metaObj' => new \stdClass()]));
+});
+
+if (is_resource($openRes7)) {
+    fclose($openRes7);
+}
+
+// & reference-alias detachment proofs on all retained data arrays.
+$aliasScalar = 'orig-value';
+$stepViewAlias = new StepInspectionView(
+    [&$aliasScalar], 'cap', 'owned', 'PUBLIC_ONLY', false, [&$aliasScalar], [],
+    ['a' => ['b' => &$aliasScalar]], ['p' => &$aliasScalar], ['o' => &$aliasScalar],
+);
+$routeOutAlias = new RouteInspectionView('k', 'n', 'p', 'b', 'r', 0, [], ['x' => [&$aliasScalar]]);
+$asmRoutesAlias = new AssemblyInspectionView('p', 'r', 'PUBLIC_ONLY', 'd', null, [&$aliasScalar], ['c' => &$aliasScalar], []);
+$factAlias = new LineageFact('t', 'o', [&$aliasScalar], [&$aliasScalar], SecurityTier::PUBLIC_ONLY, null, null, ['k' => [&$aliasScalar]]);
+$bStepAlias = new BitcoinStepInspectionView([&$aliasScalar], 'cap', 'owned', [&$aliasScalar]);
+$pathCoord = 7;
+$btcReqAlias = new BitcoinAdmittedRequest('mainnet', 'p2pkh', 'xpub-key', [&$pathCoord]);
+$btcResAlias = new BitcoinPublicAddressResult('addr', 'mainnet', 'p2pkh', [&$pathCoord]);
+$aliasScalar = 'TAMPERED';
+$pathCoord = 99;
+$check($hArea, 'h7-stepView-all-arrays-strip-amp-references',
+    $stepViewAlias->at === ['orig-value'] && $stepViewAlias->providerContracts === ['orig-value']
+    && $stepViewAlias->inputs['a']['b'] === 'orig-value' && $stepViewAlias->parameters['p'] === 'orig-value'
+    && $stepViewAlias->outputs['o'] === 'orig-value'
+);
+$check($hArea, 'h7-routeView-and-asmView-outputs-strip-amp-references',
+    $routeOutAlias->outputs['x'][0] === 'orig-value' && $asmRoutesAlias->supportedRoutes[0] === 'orig-value' && $asmRoutesAlias->providerBindings['c'] === 'orig-value');
+$check($hArea, 'h7-lineageFact-and-candBStepView-strip-amp-references',
+    $factAlias->sourceOrigins[0] === 'orig-value' && $factAlias->networkOrigins[0] === 'orig-value' && $factAlias->tags['k'][0] === 'orig-value'
+    && $bStepAlias->at[0] === 'orig-value' && $bStepAlias->providerContracts[0] === 'orig-value');
+$check($hArea, 'h7-admittedRequest-and-result-relativePath-strip-amp-references',
+    $btcReqAlias->relativePath === [7] && $btcResAlias->relativePath === [7]);
+
+// Public inspect() produces fresh detached view instances on each call.
+$viewFresh1 = $candABtcAsm->inspect();
+$viewFresh2 = $candABtcAsm->inspect();
+$check($hArea, 'h7-candA-inspect-fresh-equal-but-distinct-dtos', $viewFresh1 !== $viewFresh2 && $viewFresh1 == $viewFresh2);
+$viewB1 = $candBBtcAsm->inspect();
+$viewB2 = $candBBtcAsm->inspect();
+$check($hArea, 'h7-candB-inspect-fresh-equal-but-distinct-dtos', $viewB1 !== $viewB2 && $viewB1 == $viewB2);
+
+// --- Weak-caller (declare(strict_types=0) via weak-caller-fitness.php, zero eval()) hardening matrix ---
+$weakCanary = 'WEAK_CALLER_SECRET_CANARY_99_ABCDEF12345';
+$hardBtcNet = $hardCatalogue->networksById['mainnet'];
+$weakErrors = [];
+$negWb = -12;
+$rbWb = 5;
+$maxWb = PHP_INT_MAX;
+
+$zeroWarnings('weak-callers-hardening-executed', static function () use ($weak, $hardBtcNet, $hardCatalogue, $hardWiring, $rbSpec, $rbWalkLimits, $maxIntLimits, $expectCore, $hArea, &$weakErrors, &$negWb, &$rbWb, &$maxWb): void {
+    $weakErrors['spec-extra-key'] = $expectCore($hArea, 'weak-routeSpec-extra-key-rejected-at-bound', CoreFailureReason::INVALID_DEFINITION,
+        static function () use ($weak, $hardCatalogue, $hardWiring): void {
+            $spec = ($weak['candidateARouteSpec'])('mainnet', 'p2pkh', 'public-address', 'public-address', [['at' => ['encode'], 'composition' => 'p2pkh-address', 'extra' => 1]]);
+            $b = 0;
+            ($weak['candidateABoundRouteBudget'])($hardCatalogue, $spec, $hardWiring, $b);
+        });
+    $weakErrors['neg-budget'] = $expectCore($hArea, 'weak-boundRoute-negative-budget-owned', CoreFailureReason::MALFORMED_INPUT,
+        static function () use ($weak, $hardCatalogue, $rbSpec, $hardWiring, &$negWb): void {
+            ($weak['candidateABoundRouteBudget'])($hardCatalogue, $rbSpec, $hardWiring, $negWb);
+        });
+    $weakErrors['rb-budget'] = $expectCore($hArea, 'weak-boundRoute-walk-rollback-owned', CoreFailureReason::INVALID_DEFINITION,
+        static function () use ($weak, $hardCatalogue, $rbSpec, $hardWiring, $rbWalkLimits, &$rbWb): void {
+            ($weak['candidateABoundRouteBudget'])($hardCatalogue, $rbSpec, $hardWiring, $rbWb, $rbWalkLimits);
+        });
+    $weakErrors['max-budget-1'] = $expectCore($hArea, 'weak-boundRoute-maxint-budget-call1-owned', CoreFailureReason::INVALID_DEFINITION,
+        static function () use ($weak, $hardCatalogue, $rbSpec, $hardWiring, $maxIntLimits, &$maxWb): void {
+            ($weak['candidateABoundRouteBudget'])($hardCatalogue, $rbSpec, $hardWiring, $maxWb, $maxIntLimits);
+        });
+    $weakErrors['max-budget-2'] = $expectCore($hArea, 'weak-boundRoute-maxint-budget-call2-owned', CoreFailureReason::INVALID_DEFINITION,
+        static function () use ($weak, $hardCatalogue, $rbSpec, $hardWiring, $maxIntLimits, &$maxWb): void {
+            ($weak['candidateABoundRouteBudget'])($hardCatalogue, $rbSpec, $hardWiring, $maxWb, $maxIntLimits);
+        });
+    $weakErrors['step-view'] = $expectCore($hArea, 'weak-stepView-stdClass-owned', CoreFailureReason::INVALID_DEFINITION,
+        static fn () => ($weak['candidateAStepView'])(['s'], ['x' => new \stdClass()], [], []));
+    $weakErrors['route-view'] = $expectCore($hArea, 'weak-routeView-non-array-output-object-owned', CoreFailureReason::INVALID_DEFINITION,
+        static fn () => ($weak['candidateARouteView'])(['o' => new \stdClass()]));
+    $weakErrors['asm-view'] = $expectCore($hArea, 'weak-asmView-stdClass-owned', CoreFailureReason::INVALID_DEFINITION,
+        static fn () => ($weak['candidateAAssemblyView'])([new \stdClass()]));
+    $weakErrors['b-step-view'] = $expectCore($hArea, 'weak-candB-stepView-stdClass-owned', CoreFailureReason::INVALID_DEFINITION,
+        static fn () => ($weak['candidateBStepView'])([new \stdClass()]));
+    $weakErrors['b-route-view'] = $expectCore($hArea, 'weak-candB-routeView-nonView-owned', CoreFailureReason::INVALID_DEFINITION,
+        static fn () => ($weak['candidateBRouteView'])(['not-a-step-view']));
+    $weakErrors['b-asm-view'] = $expectCore($hArea, 'weak-candB-asmView-stdClass-owned', CoreFailureReason::INVALID_DEFINITION,
+        static fn () => ($weak['candidateBAssemblyView'])(['r' => new \stdClass()]));
+    $weakErrors['route-ctx'] = $expectCore($hArea, 'weak-routeContext-meta-stdClass-owned', CoreFailureReason::INVALID_DEFINITION,
+        static fn () => ($weak['candidateARouteContextMeta'])($hardBtcNet, ['o' => new \stdClass()]));
+    $weakErrors['bytes32-array'] = $expectCore($hArea, 'weak-bytes32-array-val-owned-no-TypeError', CoreFailureReason::PROVIDER_FAILURE,
+        static fn () => ($weak['packBytes32Validator'])(['secret' => 'x']));
+    $weakErrors['p2pkh-payload'] = $expectCore($hArea, 'weak-p2pkhPayload-handler-bad-in-owned', CoreFailureReason::INTERNAL_FAILURE,
+        static fn () => ($weak['packP2pkhPayloadOp'])($hardBtcNet, ['keyHash' => 'short']));
+
+    // Canary-bearing rejection cases captured separately below.
+});
+
+// Canary redaction checks executed at top-level scope AFTER throws so test helper params never enter traces.
+$canaryErrorCases = [
+    'weak-detach-canary' => [CoreFailureReason::INVALID_DEFINITION, static fn () => ($weak['candidateADetachDataDeep'])(['c' => $weakCanary, 'x' => new \stdClass()])],
+    'weak-stepView-canary' => [CoreFailureReason::INVALID_DEFINITION, static fn () => ($weak['candidateAStepView'])(['s'], ['c' => $weakCanary, 'o' => new \stdClass()], [], [])],
+    'weak-routeCtx-canary' => [CoreFailureReason::INVALID_DEFINITION, static fn () => ($weak['candidateARouteContextMeta'])($hardBtcNet, ['c' => $weakCanary, 'o' => new \stdClass()])],
+    'weak-bytes32-canary-arr' => [CoreFailureReason::PROVIDER_FAILURE, static fn () => ($weak['packBytes32Validator'])(['secret' => $weakCanary])],
+    'weak-bytes32-canary-str' => [CoreFailureReason::PROVIDER_FAILURE, static fn () => ($weak['packBytes32Validator'])($weakCanary)],
+    'weak-p2pkh-canary' => [CoreFailureReason::INTERNAL_FAILURE, static fn () => ($weak['packP2pkhPayloadOp'])($hardBtcNet, ['keyHash' => 'short', 'c' => $weakCanary])],
+    'weak-fromSchema-canary' => [CoreFailureReason::INVALID_DEFINITION, static fn () => ($weak['candidateANetworkFromSchema'])(bitcoinM07NetworkSchema(), 'mainnet', ['p2pkhVersion' => $weakCanary, 'p2shVersion' => '05', 'segwitHrp' => 'bc'])],
+];
+foreach ($canaryErrorCases as $cLbl => [$cReason, $cFn]) {
+    $e = $expectCore($hArea, "weak-canary-case-owned-$cLbl", $cReason, $cFn);
+    $assertTraceCleanFor($e, [$weakCanary], "$cLbl-trace-json-str-args-clean");
+}
+foreach ($weakErrors as $wLbl => $wEx) {
+    $assertTraceCleanFor($wEx, [$weakCanary], "weak-noncanary-case-still-clean-$wLbl");
+}
+$check($hArea, 'weak-budgets-unchanged-after-rejections', $negWb === -12 && $rbWb === 5 && is_int($maxWb) && $maxWb === PHP_INT_MAX);
+
+// Weak-caller & reference-alias detachment proofs through mixed/array wrappers.
+$wCoord = 5;
+$wReq = ($weak['btcAdmittedRequestNew'])('xpub-key', [&$wCoord]);
+$wRes = ($weak['btcResultNew'])('addr-text', [&$wCoord]);
+$wSeg = 'seg-a';
+$wStepView = ($weak['candidateAStepView'])([&$wSeg], [], [], []);
+$wBStepView = ($weak['candidateBStepView'])([&$wSeg]);
+$wCoord = 99;
+$wSeg = 'tampered';
+$check($hArea, 'weak-dto-and-path-arrays-detached-from-refs',
+    $wReq->relativePath === [5] && $wRes->relativePath === [5] && $wStepView->at === ['seg-a'] && $wBStepView->at === ['seg-a']);
+
 
 // =========================================================================
 // 9. STRUCTURAL @internal & SEALED VISIBILITY AUDIT (ReflectionClass)

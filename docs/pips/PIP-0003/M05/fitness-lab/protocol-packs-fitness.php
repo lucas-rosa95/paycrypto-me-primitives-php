@@ -17,6 +17,7 @@ use PayCryptoMe\FitnessLab\CandidateA\ProtocolPack;
 use PayCryptoMe\FitnessLab\CandidateA\RouteRuntimeContext;
 use PayCryptoMe\FitnessLab\CandidateA\RouteSpec;
 use PayCryptoMe\FitnessLab\CandidateA\SecurityTier;
+use function PayCryptoMe\FitnessLab\CandidateA\detachDataDeep;
 use function PayCryptoMe\FitnessLab\CandidateA\mergeNetworkOrigins;
 use function PayCryptoMe\FitnessLab\CandidateA\mergeSourceOrigins;
 
@@ -155,22 +156,22 @@ interface Secp256k1PointProvider
 interface Base58CheckProvider
 {
     public function decode(#[\SensitiveParameter] string $text): string;
-    public function encode(string $payload): string;
+    public function encode(#[\SensitiveParameter] string $payload): string;
 }
 
 interface SegwitV0EncoderProvider
 {
-    public function encode(string $hrp, string $program): string;
+    public function encode(string $hrp, #[\SensitiveParameter] string $program): string;
 }
 
 interface Bech32mEncoderProvider
 {
-    public function encode(string $hrp, int $witnessVersion, string $program): string;
+    public function encode(string $hrp, int $witnessVersion, #[\SensitiveParameter] string $program): string;
 }
 
 interface CashAddrEncoderProvider
 {
-    public function encode(string $prefix, string $payload): string;
+    public function encode(string $prefix, #[\SensitiveParameter] string $payload): string;
 }
 
 interface Keccak256Provider
@@ -187,7 +188,7 @@ interface Ed25519PointProvider
 
 interface MoneroBase58Provider
 {
-    public function encode(string $payload, string $checksum4): string;
+    public function encode(#[\SensitiveParameter] string $payload, #[\SensitiveParameter] string $checksum4): string;
 }
 
 // --- Deterministic Laboratory Provider Doubles ---
@@ -351,7 +352,7 @@ final readonly class LabBase58CheckProvider implements Base58CheckProvider
         return 'decoded:' . $text;
     }
 
-    public function encode(string $payload): string
+    public function encode(#[\SensitiveParameter] string $payload): string
     {
         if ($this->faultOnEncode) {
             throw new \RuntimeException('vendor-b58-encode-failure');
@@ -367,7 +368,7 @@ final readonly class LabSegwitV0EncoderProvider implements SegwitV0EncoderProvid
         public bool $faultOnEncode = false,
     ) {}
 
-    public function encode(string $hrp, string $program): string
+    public function encode(string $hrp, #[\SensitiveParameter] string $program): string
     {
         if ($this->faultOnEncode) {
             throw new \RuntimeException('vendor-segwit-failure');
@@ -383,7 +384,7 @@ final readonly class LabBech32mEncoderProvider implements Bech32mEncoderProvider
         public bool $faultOnEncode = false,
     ) {}
 
-    public function encode(string $hrp, int $witnessVersion, string $program): string
+    public function encode(string $hrp, int $witnessVersion, #[\SensitiveParameter] string $program): string
     {
         if ($this->faultOnEncode) {
             throw new \RuntimeException('vendor-bech32m-failure');
@@ -399,7 +400,7 @@ final readonly class LabCashAddrEncoderProvider implements CashAddrEncoderProvid
         public bool $faultOnEncode = false,
     ) {}
 
-    public function encode(string $prefix, string $payload): string
+    public function encode(string $prefix, #[\SensitiveParameter] string $payload): string
     {
         if ($this->faultOnEncode) {
             throw new \RuntimeException('vendor-cashaddr-failure');
@@ -485,7 +486,7 @@ final readonly class LabMoneroBase58Provider implements MoneroBase58Provider
         public bool $faultOnEncode = false,
     ) {}
 
-    public function encode(string $payload, string $checksum4): string
+    public function encode(#[\SensitiveParameter] string $payload, #[\SensitiveParameter] string $checksum4): string
     {
         if ($this->faultOnEncode) {
             throw new \RuntimeException('vendor-monero-b58-failure');
@@ -516,7 +517,11 @@ final readonly class BitcoinAdmittedRequest implements FieldProjectable
         $this->networkId = '' . $networkId;
         $this->policy = '' . $policy;
         $this->extendedPublicKey = '' . $extendedPublicKey;
-        $this->relativePath = array_values($relativePath);
+        $ownedPath = [];
+        foreach ($relativePath as $coord) {
+            $ownedPath[] = $coord;
+        }
+        $this->relativePath = $ownedPath;
     }
 
     public function projectField(string $field): mixed
@@ -570,13 +575,21 @@ final readonly class BitcoinExtendedPublicNode implements FieldProjectable
 
 final readonly class BitcoinPublicAddressResult
 {
+    public array $relativePath;
+
     /** @param non-empty-list<int> $relativePath */
     public function __construct(
-        public string $address,
+        #[\SensitiveParameter] public string $address,
         public string $network,
         public string $policy,
-        public array $relativePath,
-    ) {}
+        #[\SensitiveParameter] array $relativePath,
+    ) {
+        $ownedPath = [];
+        foreach ($relativePath as $coord) {
+            $ownedPath[] = $coord;
+        }
+        $this->relativePath = $ownedPath;
+    }
 
     public function __serialize(): array
     {
@@ -592,7 +605,7 @@ final readonly class BitcoinPublicAddressResult
 final readonly class MoneroAddressResult
 {
     public function __construct(
-        public string $address,
+        #[\SensitiveParameter] public string $address,
         public string $network,
         public string $policy,
         public ?int $major = null,
@@ -617,7 +630,7 @@ final readonly class MoneroAddressResult
 
 final class PackValidators
 {
-    public static function hexByte(mixed $raw): string
+    public static function hexByte(#[\SensitiveParameter] mixed $raw): string
     {
         if (!is_string($raw) || preg_match('/\A[0-9a-f]{2}\z/', $raw) !== 1) {
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-hex-byte');
@@ -629,7 +642,7 @@ final class PackValidators
         return $bin;
     }
 
-    public static function hrpString(mixed $raw): string
+    public static function hrpString(#[\SensitiveParameter] mixed $raw): string
     {
         if (!is_string($raw) || preg_match('/\A[a-z0-9]{1,83}\z/', $raw) !== 1) {
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-hrp');
@@ -637,7 +650,7 @@ final class PackValidators
         return '' . $raw;
     }
 
-    public static function bip32PolicyMeta(string $policy, mixed $raw): array
+    public static function bip32PolicyMeta(string $policy, #[\SensitiveParameter] mixed $raw): array
     {
         if (!is_array($raw) || !isset($raw['publicVersion']) || !is_string($raw['publicVersion'])
             || preg_match('/\A[0-9a-f]{8}\z/', $raw['publicVersion']) !== 1
@@ -647,47 +660,47 @@ final class PackValidators
         return ['publicVersion' => '' . $raw['publicVersion']];
     }
 
-    public static function bytes32(string $port, mixed $val): string
+    public static function bytes32(string $port, #[\SensitiveParameter] mixed $val): string
     {
         return (is_string($val) && strlen($val) === 32) ? $val : throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
     }
 
-    public static function bytes20(string $port, mixed $val): string
+    public static function bytes20(string $port, #[\SensitiveParameter] mixed $val): string
     {
         return (is_string($val) && strlen($val) === 20) ? $val : throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
     }
 
-    public static function bytes21(string $port, mixed $val): string
+    public static function bytes21(string $port, #[\SensitiveParameter] mixed $val): string
     {
         return (is_string($val) && strlen($val) === 21) ? $val : throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
     }
 
-    public static function bytes22(string $port, mixed $val): string
+    public static function bytes22(string $port, #[\SensitiveParameter] mixed $val): string
     {
         return (is_string($val) && strlen($val) === 22) ? $val : throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
     }
 
-    public static function bytes65(string $port, mixed $val): string
+    public static function bytes65(string $port, #[\SensitiveParameter] mixed $val): string
     {
         return (is_string($val) && strlen($val) === 65) ? $val : throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
     }
 
-    public static function bytes73(string $port, mixed $val): string
+    public static function bytes73(string $port, #[\SensitiveParameter] mixed $val): string
     {
         return (is_string($val) && strlen($val) === 73) ? $val : throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
     }
 
-    public static function nonEmptyString(string $port, mixed $val): string
+    public static function nonEmptyString(string $port, #[\SensitiveParameter] mixed $val): string
     {
         return (is_string($val) && $val !== '') ? $val : throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
     }
 
-    public static function btcNode(string $port, mixed $val): BitcoinExtendedPublicNode
+    public static function btcNode(string $port, #[\SensitiveParameter] mixed $val): BitcoinExtendedPublicNode
     {
         return $val instanceof BitcoinExtendedPublicNode ? $val : throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
     }
 
-    public static function btcResult(string $port, mixed $val): BitcoinPublicAddressResult
+    public static function btcResult(string $port, #[\SensitiveParameter] mixed $val): BitcoinPublicAddressResult
     {
         return $val instanceof BitcoinPublicAddressResult ? $val : throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
     }
@@ -731,7 +744,7 @@ final class BitcoinPackOps
         ];
     }
 
-    public static function resultAdapter(array $exports, ProtocolNetworkDefinition $net, string $policy, array $meta): BitcoinPublicAddressResult
+    public static function resultAdapter(#[\SensitiveParameter] array $exports, ProtocolNetworkDefinition $net, string $policy, #[\SensitiveParameter] array $meta): BitcoinPublicAddressResult
     {
         $res = $exports['result'] ?? null;
         if (!$res instanceof BitcoinPublicAddressResult) {
@@ -742,9 +755,9 @@ final class BitcoinPackOps
 
     public static function admitKey(
         #[\SensitiveParameter] array $in,
-        array $params,
+        #[\SensitiveParameter] array $params,
         #[\SensitiveParameter] GenericProviderWiring $wiring,
-        RouteRuntimeContext $ctx,
+        #[\SensitiveParameter] RouteRuntimeContext $ctx,
     ): array {
         $req = $in['request'];
         $net = $params['network'];
@@ -859,9 +872,9 @@ final class BitcoinPackOps
 
     public static function ckdPath(
         #[\SensitiveParameter] array $in,
-        array $params,
+        #[\SensitiveParameter] array $params,
         #[\SensitiveParameter] GenericProviderWiring $wiring,
-        RouteRuntimeContext $ctx,
+        #[\SensitiveParameter] RouteRuntimeContext $ctx,
     ): array {
         $parent = $in['parent'];
         $path = $in['path'];
@@ -947,21 +960,21 @@ final class BitcoinPackOps
         return ['node' => new BitcoinExtendedPublicNode($parent->version, $curDepth, $parentFp, $lastChild, $curChainCode, $curPubKey)];
     }
 
-    public static function sha256(#[\SensitiveParameter] array $in, array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, RouteRuntimeContext $ctx): array
+    public static function sha256(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
     {
         /** @var Sha256Provider $sha */
         $sha = $wiring->get('sha256');
         return ['digest' => $sha->hash((string) $in['bytes'])];
     }
 
-    public static function ripemd160(#[\SensitiveParameter] array $in, array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, RouteRuntimeContext $ctx): array
+    public static function ripemd160(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
     {
         /** @var Ripemd160Provider $ripe */
         $ripe = $wiring->get('ripemd160');
         return ['digest' => $ripe->hash((string) $in['bytes'])];
     }
 
-    public static function p2pkhPayload(array $in, array $params, GenericProviderWiring $wiring, RouteRuntimeContext $ctx): array
+    public static function p2pkhPayload(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
     {
         $kh = $in['keyHash'];
         $ver = $params['version'];
@@ -971,7 +984,7 @@ final class BitcoinPackOps
         return ['payload' => $ver . $kh];
     }
 
-    public static function witnessV0Script(array $in, array $params, GenericProviderWiring $wiring, RouteRuntimeContext $ctx): array
+    public static function witnessV0Script(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
     {
         $kh = $in['keyHash'];
         if (!is_string($kh) || strlen($kh) !== 20) {
@@ -980,7 +993,7 @@ final class BitcoinPackOps
         return ['script' => "\x00\x14" . $kh];
     }
 
-    public static function p2shPayload(array $in, array $params, GenericProviderWiring $wiring, RouteRuntimeContext $ctx): array
+    public static function p2shPayload(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
     {
         $sh = $in['scriptHash'];
         $ver = $params['version'];
@@ -990,21 +1003,21 @@ final class BitcoinPackOps
         return ['payload' => $ver . $sh];
     }
 
-    public static function base58Encode(array $in, array $params, GenericProviderWiring $wiring, RouteRuntimeContext $ctx): array
+    public static function base58Encode(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
     {
         /** @var Base58CheckProvider $b58 */
         $b58 = $wiring->get('base58check');
         return ['address' => $b58->encode((string) $in['payload'])];
     }
 
-    public static function segwitV0Encode(array $in, array $params, GenericProviderWiring $wiring, RouteRuntimeContext $ctx): array
+    public static function segwitV0Encode(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
     {
         /** @var SegwitV0EncoderProvider $segwit */
         $segwit = $wiring->get('segwit-v0-keyhash-encoder');
         return ['address' => $segwit->encode((string) $params['hrp'], (string) $in['program'])];
     }
 
-    public static function publicAddressResult(#[\SensitiveParameter] array $in, array $params, GenericProviderWiring $wiring, RouteRuntimeContext $ctx): array
+    public static function publicAddressResult(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
     {
         $req = $in['request'];
         $addr = $in['address'];
@@ -1017,7 +1030,7 @@ final class BitcoinPackOps
         return ['result' => new BitcoinPublicAddressResult($addr, $req->networkId, $req->policy, $req->relativePath)];
     }
 
-    public static function taprootOutputKey(#[\SensitiveParameter] array $in, array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, RouteRuntimeContext $ctx): array
+    public static function taprootOutputKey(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
     {
         $pub = $in['publicKey'];
         if (!is_string($pub) || strlen($pub) !== 33) {
@@ -1042,14 +1055,14 @@ final class BitcoinPackOps
         return ['xOnlyKey' => $outcome->xOnlyKey()];
     }
 
-    public static function bech32mEncode(array $in, array $params, GenericProviderWiring $wiring, RouteRuntimeContext $ctx): array
+    public static function bech32mEncode(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
     {
         /** @var Bech32mEncoderProvider $enc */
         $enc = $wiring->get('bech32m-encoder');
         return ['address' => $enc->encode((string) $params['hrp'], 1, (string) $in['program'])];
     }
 
-    public static function cashAddrPayload(array $in, array $params, GenericProviderWiring $wiring, RouteRuntimeContext $ctx): array
+    public static function cashAddrPayload(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
     {
         $kh = $in['keyHash'];
         if (!is_string($kh) || strlen($kh) !== 20) {
@@ -1058,7 +1071,7 @@ final class BitcoinPackOps
         return ['payload' => "\x00" . $kh];
     }
 
-    public static function cashAddrEncode(array $in, array $params, GenericProviderWiring $wiring, RouteRuntimeContext $ctx): array
+    public static function cashAddrEncode(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
     {
         /** @var CashAddrEncoderProvider $enc */
         $enc = $wiring->get('cashaddr-encoder');
@@ -1302,14 +1315,14 @@ final class BitcoinPackOps
         ];
     }
 
-    public static function verifyHash160Export(array $exports, array $rootIn, array $rootParams, string $policy): void
+    public static function verifyHash160Export(#[\SensitiveParameter] array $exports, array $rootIn, array $rootParams, string $policy): void
     {
         if (($exports['digest']->tags['subjectOrigin'] ?? null) !== $rootIn['bytes']) {
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-hash160-lineage');
         }
     }
 
-    public static function verifyKeyHashAddressExport(array $exports, array $rootIn, array $rootParams, string $policy): void
+    public static function verifyKeyHashAddressExport(#[\SensitiveParameter] array $exports, array $rootIn, array $rootParams, string $policy): void
     {
         $fact = $exports['address'];
         if ($fact->networkOrigins !== [$rootParams['network']]) {
@@ -1320,7 +1333,7 @@ final class BitcoinPackOps
         }
     }
 
-    public static function verifyPublicAddressExport(array $exports, array $rootIn, array $rootParams, string $policy): void
+    public static function verifyPublicAddressExport(#[\SensitiveParameter] array $exports, array $rootIn, array $rootParams, string $policy): void
     {
         $fact = $exports['result'];
         if ($fact->networkOrigins !== [$rootParams['network']]) {
@@ -1337,7 +1350,7 @@ final class BitcoinPackOps
 
 final class MoneroPackOps
 {
-    public static function validateUint32(mixed $val): int
+    public static function validateUint32(#[\SensitiveParameter] mixed $val): int
     {
         if (!is_int($val) || $val < 0 || $val > 4294967295) {
             throw new CoreException(CoreFailureReason::BOUNDS_EXCEEDED, 'uint32-bounds');
@@ -1406,7 +1419,7 @@ final class MoneroPackOps
         ];
     }
 
-    public static function resultAdapter(array $exports, ProtocolNetworkDefinition $net, string $policy, array $meta): MoneroAddressResult
+    public static function resultAdapter(#[\SensitiveParameter] array $exports, ProtocolNetworkDefinition $net, string $policy, #[\SensitiveParameter] array $meta): MoneroAddressResult
     {
         $addr = $exports['address'] ?? null;
         if (!is_string($addr) || $addr === '') {
@@ -1422,7 +1435,7 @@ final class MoneroPackOps
         );
     }
 
-    public static function admitPoint(#[\SensitiveParameter] array $in, array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, RouteRuntimeContext $ctx): array
+    public static function admitPoint(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
     {
         $pt = $in['point'];
         if (!is_string($pt) || strlen($pt) !== 32) {
@@ -1437,7 +1450,7 @@ final class MoneroPackOps
         }
     }
 
-    public static function subaddrScalar(#[\SensitiveParameter] array $in, array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, RouteRuntimeContext $ctx): array
+    public static function subaddrScalar(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
     {
         $a = $in['privateViewKey'];
         $major = self::validateUint32($in['major']);
@@ -1450,7 +1463,7 @@ final class MoneroPackOps
         return ['scalar' => $keccak->hash("SubAddr\x00" . $a . pack('VV', $major, $minor))];
     }
 
-    public static function addScalar(#[\SensitiveParameter] array $in, array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, RouteRuntimeContext $ctx): array
+    public static function addScalar(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
     {
         /** @var Ed25519PointProvider $ed */
         $ed = $wiring->get('ed25519-point-ops');
@@ -1461,7 +1474,7 @@ final class MoneroPackOps
         }
     }
 
-    public static function scalarMult(#[\SensitiveParameter] array $in, array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, RouteRuntimeContext $ctx): array
+    public static function scalarMult(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
     {
         /** @var Ed25519PointProvider $ed */
         $ed = $wiring->get('ed25519-point-ops');
@@ -1472,7 +1485,7 @@ final class MoneroPackOps
         }
     }
 
-    public static function subaddrKeypair(#[\SensitiveParameter] array $in, array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, RouteRuntimeContext $ctx): array
+    public static function subaddrKeypair(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
     {
         /** @var Keccak256Provider $keccak */
         $keccak = $wiring->get('keccak256');
@@ -1492,12 +1505,12 @@ final class MoneroPackOps
         return ['spendPubKey' => $D, 'viewPubKey' => $C];
     }
 
-    public static function standardPayload(array $in, array $params, GenericProviderWiring $wiring, RouteRuntimeContext $ctx): array
+    public static function standardPayload(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
     {
         return ['payload' => (string) $params['prefix'] . (string) $in['spendKey'] . (string) $in['viewKey']];
     }
 
-    public static function integratedPayload(array $in, array $params, GenericProviderWiring $wiring, RouteRuntimeContext $ctx): array
+    public static function integratedPayload(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
     {
         $pid = $in['paymentId'];
         if (!is_string($pid) || strlen($pid) !== 8) {
@@ -1506,19 +1519,19 @@ final class MoneroPackOps
         return ['payload' => (string) $params['prefix'] . (string) $in['spendKey'] . (string) $in['viewKey'] . $pid];
     }
 
-    public static function subaddressPayload(array $in, array $params, GenericProviderWiring $wiring, RouteRuntimeContext $ctx): array
+    public static function subaddressPayload(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
     {
         return ['payload' => (string) $params['prefix'] . (string) $in['spendKey'] . (string) $in['viewKey']];
     }
 
-    public static function keccak256(array $in, array $params, GenericProviderWiring $wiring, RouteRuntimeContext $ctx): array
+    public static function keccak256(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
     {
         /** @var Keccak256Provider $k */
         $k = $wiring->get('keccak256');
         return ['digest' => $k->hash((string) $in['bytes'])];
     }
 
-    public static function moneroBase58Encode(array $in, array $params, GenericProviderWiring $wiring, RouteRuntimeContext $ctx): array
+    public static function moneroBase58Encode(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
     {
         /** @var MoneroBase58Provider $b58 */
         $b58 = $wiring->get('monero-base58');
@@ -1586,7 +1599,7 @@ final class MoneroPackOps
         ];
     }
 
-    public static function verifyPolicyAndNetExport(array $exports, array $rootIn, array $rootParams, string $policy): void
+    public static function verifyPolicyAndNetExport(#[\SensitiveParameter] array $exports, array $rootIn, array $rootParams, string $policy): void
     {
         $fact = $exports['address'];
         if ($fact->networkOrigins !== [$rootParams['network']]) {
@@ -1597,7 +1610,7 @@ final class MoneroPackOps
         }
     }
 
-    public static function verifySubaddressExport(array $exports, array $rootIn, array $rootParams, string $policy): void
+    public static function verifySubaddressExport(#[\SensitiveParameter] array $exports, array $rootIn, array $rootParams, string $policy): void
     {
         $fact = $exports['address'];
         if ($fact->networkOrigins !== [$rootParams['network']]) {
