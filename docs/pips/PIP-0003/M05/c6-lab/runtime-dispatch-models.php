@@ -338,10 +338,10 @@ final readonly class C6ExtendedPublicNode
     public string $publicKey;
 
     public function __construct(
-        mixed $version,
-        mixed $depth,
-        mixed $parentFingerprint,
-        mixed $childNumber,
+        #[\SensitiveParameter] mixed $version,
+        #[\SensitiveParameter] mixed $depth,
+        #[\SensitiveParameter] mixed $parentFingerprint,
+        #[\SensitiveParameter] mixed $childNumber,
         #[\SensitiveParameter] mixed $chainCode,
         #[\SensitiveParameter] mixed $publicKey,
     ) {

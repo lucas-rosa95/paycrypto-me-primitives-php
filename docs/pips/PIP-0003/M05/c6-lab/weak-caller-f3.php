@@ -17,9 +17,9 @@ use M05C5Lab\QualificationCatalogue;
 // Returns invoker closures compiled in PHP weak-typing mode so every C6 externally callable surface
 // is tested against genuine weak-mode caller coercion semantics.
 
-$weakIntCallee = static fn (int $n): int => $n;
-$weakStrCallee = static fn (string $s): string => $s;
-$weakBoolCallee = static fn (bool $b): bool => $b;
+$weakIntCallee = static fn (#[\SensitiveParameter] int $n): int => $n;
+$weakStrCallee = static fn (#[\SensitiveParameter] string $s): string => $s;
+$weakBoolCallee = static fn (#[\SensitiveParameter] bool $b): bool => $b;
 
 return [
     // Weak-coercion canary proofs confirming declare(strict_types=0) is genuinely active in this file.
@@ -30,55 +30,55 @@ return [
     // Surface 1: ShippedAssemblyV6::derivePublic() & QualificationAssemblyV6::derivePublic() (all 4 args + secondary $log)
     'shippedDerivePublic' => static fn (
         ShippedAssemblyV6 $asm,
-        mixed $extendedPublicKey,
-        mixed $relativePath,
-        mixed $network,
-        mixed $policy,
-        mixed $log = null,
+        #[\SensitiveParameter] mixed $extendedPublicKey,
+        #[\SensitiveParameter] mixed $relativePath,
+        #[\SensitiveParameter] mixed $network,
+        #[\SensitiveParameter] mixed $policy,
+        #[\SensitiveParameter] mixed $log = null,
     ): C6PublicAddressResult => $asm->derivePublic($extendedPublicKey, $relativePath, $network, $policy, $log),
 
     'qualDerivePublic' => static fn (
         QualificationAssemblyV6 $asm,
-        mixed $extendedPublicKey,
-        mixed $relativePath,
-        mixed $network,
-        mixed $policy,
-        mixed $log = null,
+        #[\SensitiveParameter] mixed $extendedPublicKey,
+        #[\SensitiveParameter] mixed $relativePath,
+        #[\SensitiveParameter] mixed $network,
+        #[\SensitiveParameter] mixed $policy,
+        #[\SensitiveParameter] mixed $log = null,
     ): C6PublicAddressResult => $asm->derivePublic($extendedPublicKey, $relativePath, $network, $policy, $log),
 
     // Surface 2: Inspection & route-key lookups (inspectRoute, inspectRouteAsArray, provenanceForRoute, admittedPlanRecord, select, selectionForRoute)
-    'shippedInspectRoute' => static fn (ShippedAssemblyV6 $asm, mixed $routeKey): RouteInspectionView =>
+    'shippedInspectRoute' => static fn (ShippedAssemblyV6 $asm, #[\SensitiveParameter] mixed $routeKey): RouteInspectionView =>
         $asm->inspectRoute($routeKey),
-    'shippedInspectRouteAsArray' => static fn (ShippedAssemblyV6 $asm, mixed $routeKey): array =>
+    'shippedInspectRouteAsArray' => static fn (ShippedAssemblyV6 $asm, #[\SensitiveParameter] mixed $routeKey): array =>
         $asm->inspectRouteAsArray($routeKey),
-    'shippedProvenanceForRoute' => static fn (ShippedAssemblyV6 $asm, mixed $routeKey): PlanProvenance =>
+    'shippedProvenanceForRoute' => static fn (ShippedAssemblyV6 $asm, #[\SensitiveParameter] mixed $routeKey): PlanProvenance =>
         $asm->provenanceForRoute($routeKey),
-    'shippedAdmittedPlanRecord' => static fn (ShippedAssemblyV6 $asm, mixed $routeKey): AdmittedPlanRecord =>
+    'shippedAdmittedPlanRecord' => static fn (ShippedAssemblyV6 $asm, #[\SensitiveParameter] mixed $routeKey): AdmittedPlanRecord =>
         $asm->admittedPlanRecord($routeKey),
-    'shippedSelect' => static fn (ShippedAssemblyV6 $asm, mixed $network, mixed $policy): NetworkPairedSelection =>
+    'shippedSelect' => static fn (ShippedAssemblyV6 $asm, #[\SensitiveParameter] mixed $network, #[\SensitiveParameter] mixed $policy): NetworkPairedSelection =>
         $asm->select($network, $policy),
-    'shippedSelectionForRoute' => static fn (ShippedAssemblyV6 $asm, mixed $routeKey): NetworkPairedSelection =>
+    'shippedSelectionForRoute' => static fn (ShippedAssemblyV6 $asm, #[\SensitiveParameter] mixed $routeKey): NetworkPairedSelection =>
         $asm->selectionForRoute($routeKey),
 
-    'qualInspectRoute' => static fn (QualificationAssemblyV6 $asm, mixed $routeKey): RouteInspectionView =>
+    'qualInspectRoute' => static fn (QualificationAssemblyV6 $asm, #[\SensitiveParameter] mixed $routeKey): RouteInspectionView =>
         $asm->inspectRoute($routeKey),
-    'qualInspectRouteAsArray' => static fn (QualificationAssemblyV6 $asm, mixed $routeKey): array =>
+    'qualInspectRouteAsArray' => static fn (QualificationAssemblyV6 $asm, #[\SensitiveParameter] mixed $routeKey): array =>
         $asm->inspectRouteAsArray($routeKey),
-    'qualProvenanceForRoute' => static fn (QualificationAssemblyV6 $asm, mixed $routeKey): PlanProvenance =>
+    'qualProvenanceForRoute' => static fn (QualificationAssemblyV6 $asm, #[\SensitiveParameter] mixed $routeKey): PlanProvenance =>
         $asm->provenanceForRoute($routeKey),
-    'qualAdmittedPlanRecord' => static fn (QualificationAssemblyV6 $asm, mixed $routeKey): AdmittedPlanRecord =>
+    'qualAdmittedPlanRecord' => static fn (QualificationAssemblyV6 $asm, #[\SensitiveParameter] mixed $routeKey): AdmittedPlanRecord =>
         $asm->admittedPlanRecord($routeKey),
 
     // Surface 3: Assembly factories ($executionMode — agreed default '1A')
     'buildShipped' => static fn (
         ProviderWiring $wiring,
-        mixed $executionMode = '1A',
+        #[\SensitiveParameter] mixed $executionMode = '1A',
         ?AssemblyLimits $limits = null,
     ): ShippedAssemblyV6 => ShippedAssemblyV6::buildShipped($wiring, $executionMode, $limits),
 
     'buildM06P2pkh' => static fn (
         ProviderWiring $wiring,
-        mixed $executionMode = '1A',
+        #[\SensitiveParameter] mixed $executionMode = '1A',
         ?AssemblyLimits $limits = null,
     ): ShippedAssemblyV6 => ShippedAssemblyV6::buildM06P2pkh($wiring, $executionMode, $limits),
 
@@ -86,8 +86,8 @@ return [
     'buildQualification' => static fn (
         QualificationCatalogue $catalogue,
         ProviderWiring $wiring,
-        array $doubles = [],
-        mixed $executionMode = '1A',
+        #[\SensitiveParameter] array $doubles = [],
+        #[\SensitiveParameter] mixed $executionMode = '1A',
         ?AssemblyLimits $limits = null,
         ?AuditSourceCapture $capture = null,
     ): QualificationAssemblyV6 => QualificationAssemblyV6::build(
@@ -100,16 +100,16 @@ return [
     ),
 
     // Surface 4: C6PointAdditionOutcome::finite()
-    'pointOutcomeFinite' => static fn (mixed $compressedPublicKey): C6PointAdditionOutcome =>
+    'pointOutcomeFinite' => static fn (#[\SensitiveParameter] mixed $compressedPublicKey): C6PointAdditionOutcome =>
         C6PointAdditionOutcome::finite($compressedPublicKey),
 
     // Surface 5: AssemblyLimits::fromValues() (all 5 limit arguments)
     'assemblyLimitsFromValues' => static fn (
-        mixed $maxFlows,
-        mixed $maxStepsPerFlow,
-        mixed $maxExpandedNodesPerRoute,
-        mixed $maxTotalExpandedNodes,
-        mixed $maxOccurrenceDepth,
+        #[\SensitiveParameter] mixed $maxFlows,
+        #[\SensitiveParameter] mixed $maxStepsPerFlow,
+        #[\SensitiveParameter] mixed $maxExpandedNodesPerRoute,
+        #[\SensitiveParameter] mixed $maxTotalExpandedNodes,
+        #[\SensitiveParameter] mixed $maxOccurrenceDepth,
     ): AssemblyLimits => AssemblyLimits::fromValues(
         $maxFlows,
         $maxStepsPerFlow,
@@ -121,10 +121,10 @@ return [
     // Surface 6 (NB2): Hardened secondary/helper C6 surfaces
     'qualExecuteSyntheticRoute' => static fn (
         QualificationAssemblyV6 $asm,
-        mixed $network,
-        mixed $policy,
-        mixed $address,
-        mixed $log = null,
+        #[\SensitiveParameter] mixed $network,
+        #[\SensitiveParameter] mixed $policy,
+        #[\SensitiveParameter] mixed $address,
+        #[\SensitiveParameter] mixed $log = null,
     ): array => $asm->executeSyntheticRoute($network, $policy, $address, $log),
 
     'zeroNodeDispatch' => static fn (
@@ -138,8 +138,8 @@ return [
 
     'buildShippedWithIndexingMode' => static fn (
         ProviderWiring $wiring,
-        mixed $executionMode = '1A',
-        mixed $indexOnce = true,
+        #[\SensitiveParameter] mixed $executionMode = '1A',
+        #[\SensitiveParameter] mixed $indexOnce = true,
         ?AssemblyLimits $limits = null,
     ): ShippedAssemblyV6 => ShippedAssemblyV6::buildShippedWithIndexingMode($wiring, $executionMode, $indexOnce, $limits),
 
@@ -180,7 +180,7 @@ return [
         #[\SensitiveParameter] array $targets,
         #[\SensitiveParameter] string $network,
         AssemblyLimits $limits,
-        int &$totalNodesBudgetUsed,
+        #[\SensitiveParameter] int &$totalNodesBudgetUsed,
         #[\SensitiveParameter] ?array $c2Contracts = null,
         #[\SensitiveParameter] string $declaration = 'bounded',
     ): array {
@@ -228,7 +228,7 @@ return [
         #[\SensitiveParameter] array $capabilityDoubles,
         Network $boundNetwork,
         #[\SensitiveParameter] mixed $policy,
-        ?array $expectedPath = null,
+        #[\SensitiveParameter] ?array $expectedPath = null,
         ?AuditExecutionLog $log = null,
         C6DefectPolicy $defectPolicy = C6DefectPolicy::NORMALIZE_INTERNAL_FAILURE,
     ): array => DirectNodeFrameExecutor::executeRawPlan(
@@ -265,26 +265,26 @@ return [
     ),
 
     'newPublicAddressResult' => static fn (
-        mixed $address,
-        mixed $network,
-        mixed $policy,
-        mixed $relativePath,
+        #[\SensitiveParameter] mixed $address,
+        #[\SensitiveParameter] mixed $network,
+        #[\SensitiveParameter] mixed $policy,
+        #[\SensitiveParameter] mixed $relativePath,
     ): C6PublicAddressResult => new C6PublicAddressResult($address, $network, $policy, $relativePath),
 
     'newAdmittedPublicRequest' => static fn (
-        mixed $networkId,
-        mixed $policy,
-        mixed $extendedPublicKey,
-        mixed $relativePath,
+        #[\SensitiveParameter] mixed $networkId,
+        #[\SensitiveParameter] mixed $policy,
+        #[\SensitiveParameter] mixed $extendedPublicKey,
+        #[\SensitiveParameter] mixed $relativePath,
     ): C6AdmittedPublicRequest => new C6AdmittedPublicRequest($networkId, $policy, $extendedPublicKey, $relativePath),
 
     'newExtendedPublicNode' => static fn (
-        mixed $version,
-        mixed $depth,
-        mixed $parentFingerprint,
-        mixed $childNumber,
-        mixed $chainCode,
-        mixed $publicKey,
+        #[\SensitiveParameter] mixed $version,
+        #[\SensitiveParameter] mixed $depth,
+        #[\SensitiveParameter] mixed $parentFingerprint,
+        #[\SensitiveParameter] mixed $childNumber,
+        #[\SensitiveParameter] mixed $chainCode,
+        #[\SensitiveParameter] mixed $publicKey,
     ): C6ExtendedPublicNode => new C6ExtendedPublicNode(
         $version,
         $depth,

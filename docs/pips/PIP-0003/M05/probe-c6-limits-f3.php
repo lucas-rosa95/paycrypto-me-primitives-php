@@ -1376,6 +1376,80 @@ foreach (['string' => 'log', 'stringable' => $makeStringable('log'), 'bool' => t
         static fn () => $weak['shippedDerivePublic']($shippedM07, 'xpub-ok', [0], $mainnet, 'p2pkh', $badLog));
 }
 
+// PR #72 R4 cross-model review (GLM 5.4) B2: CP-4 key/path canaries through C6ExtendedPublicNode fields & weak wrappers.
+(static function () use ($weak, $shippedM07, $qualSignet, $mainnet, $wiringM07, $assertR2LimitsRejection, $check): void {
+    $c = 'CANARY_R4_KEYPATH_SECRET_7h6g5f';
+    $validVer = "\x04\x88\xb2\x1e";
+    $validChain = str_repeat("\x11", 32);
+    $validPub = "\x02" . str_repeat("\x22", 32);
+
+    $nodeCases = [
+        'version-string' => static fn () => new C6ExtendedPublicNode($c, 0, "\x00\x00\x00\x00", 0, $validChain, $validPub),
+        'depth-in-array' => static fn () => new C6ExtendedPublicNode($validVer, [$c], "\x00\x00\x00\x00", 0, $validChain, $validPub),
+        'parentFingerprint-string' => static fn () => new C6ExtendedPublicNode($validVer, 0, $c, 0, $validChain, $validPub),
+        'childNumber-in-array' => static fn () => new C6ExtendedPublicNode($validVer, 0, "\x00\x00\x00\x00", [$c], $validChain, $validPub),
+    ];
+    foreach ($nodeCases as $lbl => $fn) {
+        $assertR2LimitsRejection('area4_limits_stress', "4.2h-r4-extnode-$lbl", C6FailureReason::MALFORMED_INPUT, $fn, [$c]);
+    }
+
+    $wrapCases = [
+        'shippedDerivePublic-key-and-path' => static fn () => $weak['shippedDerivePublic']($shippedM07, $c, [$c], $mainnet, 'p2pkh'),
+        'qualDerivePublic-key-and-path' => static fn () => $weak['qualDerivePublic']($qualSignet, $c, [$c], $mainnet, 'p2pkh'),
+        'newAdmittedPublicRequest-key-and-path' => static fn () => $weak['newAdmittedPublicRequest']('mainnet', 'p2pkh', $c, [$c]),
+        'newPublicAddressResult-address-and-path' => static fn () => $weak['newPublicAddressResult']($c, 'mainnet', 'p2pkh', [$c]),
+        'newExtendedPublicNode-all-fields' => static fn () => $weak['newExtendedPublicNode']($validVer, 0, $c, 0, $c, $c),
+        'pointOutcomeFinite-pubkey' => static fn () => $weak['pointOutcomeFinite']($c),
+        'executeRawPlan-expectedPath' => static fn () => $weak['executeRawPlan']([], [], true, [], [], $wiringM07, [], $mainnet, ['bad-policy'], [$c]),
+    ];
+    foreach ($wrapCases as $lbl => $fn) {
+        // Reason depends on inner model rejection; assert C6PrimitivesException with zero canary/warnings via custom closure
+        $warnings = [];
+        set_error_handler(static function (int $errno, string $errstr) use (&$warnings): bool {
+            $warnings[] = "$errno:$errstr";
+            return true;
+        });
+        try {
+            $thrown = null;
+            try {
+                $fn();
+            } catch (C6PrimitivesException $e) {
+                $thrown = $e;
+            } catch (\Throwable $other) {
+                $warnings[] = 'foreign:' . get_class($other);
+            }
+        } finally {
+            restore_error_handler();
+        }
+        $clean = $thrown instanceof C6PrimitivesException && $warnings === [];
+        if ($thrown instanceof C6PrimitivesException) {
+            $json = json_encode($thrown->getTrace(), JSON_PARTIAL_OUTPUT_ON_ERROR);
+            if (str_contains($thrown->getTraceAsString(), $c) || str_contains($thrown->getMessage(), $c)
+                || !is_string($json) || str_contains($json, $c)) {
+                $clean = false;
+            }
+        }
+        $check('area5_f3_weak_callers', "5.1r-r4-weak-cp4-canary-$lbl", $clean);
+    }
+
+    $allWrapperParamsMarked = true;
+    foreach ($weak as $wKey => $wClosure) {
+        if (str_starts_with((string) $wKey, 'proveWeak')) {
+            continue;
+        }
+        foreach ((new \ReflectionFunction($wClosure))->getParameters() as $rp) {
+            $t = $rp->getType();
+            $tName = $t instanceof \ReflectionNamedType ? $t->getName() : 'mixed';
+            if ($tName === 'mixed' || $tName === 'array' || $tName === 'string' || $tName === 'int' || $tName === 'bool') {
+                if (count($rp->getAttributes(\SensitiveParameter::class)) !== 1) {
+                    $allWrapperParamsMarked = false;
+                }
+            }
+        }
+    }
+    $check('area5_f3_weak_callers', '5.1r-r4-all-weak-wrappers-scalar-array-params-marked', $allWrapperParamsMarked);
+})();
+
 // Surface 2: inspectRoute(), inspectRouteAsArray(), provenanceForRoute(), admittedPlanRecord() (shipped + qualification)
 foreach (['stringable' => $strRoute, 'bool' => true, 'int' => 0, 'float' => 1.0, 'null' => null, 'empty' => ''] as $lbl => $badRoute) {
     $rejectsC6('area5_f3_weak_callers', "5.2-shipped-inspectRoute-$lbl", C6FailureReason::MALFORMED_INPUT,
