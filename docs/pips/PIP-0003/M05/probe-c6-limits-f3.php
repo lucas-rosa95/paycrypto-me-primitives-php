@@ -549,6 +549,752 @@ $check('area4_limits_stress', '4.2d-wide-root-inputs-32-passes-default-limits',
 $wideMetrics['root_inputs_32'] = ['nodes' => 32, 'root_inputs' => 32, 'setup_us' => round($wideInputsNs / 1000, 2), 'peak_B' => $wideInputsPeak];
 unset($wideInputsPlan);
 
+// 4.2e Issue #70 regressions (#1, #2, #3, #4) — strict $targets validation, budget atomicity/overflow,
+//      unconditional zero-step depth guard, and duplicate-target fail-fast!
+
+// Issue #70 (#1): Malformed $targets across all 3 factories + enforceExpansionLimits() with ZERO PHP warnings!
+$custom1StepC2 = contracts();
+$custom1StepC2['issue70-custom'] = signature(['bytes' => 'bytes'], [], ['digest' => 'digest32']);
+$custom1StepC3 = semanticCatalogue();
+$custom1StepC3['contracts']['issue70-custom'] = [
+    'inputs' => ['bytes' => 'bytes'],
+    'parameters' => [],
+    'outputs' => ['digest' => 'sha256-digest'],
+    'allowZeroStepExport' => false,
+];
+$custom1StepFlows = [[
+    'id' => 'c1',
+    'contract' => 'issue70-custom',
+    'inputs' => ['bytes' => 'bytes'],
+    'parameters' => [],
+    'steps' => [[
+        'id' => 'h',
+        'kind' => 'capability',
+        'target' => 'sha256',
+        'inputs' => [['port' => 'bytes', 'source' => ['input', 'bytes']]],
+        'parameters' => [],
+    ]],
+    'outputs' => [['port' => 'digest', 'source' => ['output', 'h', 'digest']]],
+]];
+$custom1StepIndexed = ['c1' => $custom1StepFlows[0]];
+
+$issue70Warnings = [];
+set_error_handler(static function (int $errno, string $errstr) use (&$issue70Warnings): bool {
+    $issue70Warnings[] = "$errno:$errstr";
+    return true;
+});
+try {
+    $badTargetCases = [
+        'non-array-entry' => ['bad'],
+        'empty-at' => [['at' => [], 'composition' => 'left']],
+        'object-in-at' => [['at' => [new \stdClass()], 'composition' => 'left']],
+        'missing-composition' => [['at' => ['pick']]],
+        'missing-at' => [['composition' => 'left']],
+        'extra-key' => [['at' => ['pick'], 'composition' => 'left', 'extra' => 1]],
+        'assoc-targets' => ['x' => ['at' => ['pick'], 'composition' => 'left']],
+        'empty-composition' => [['at' => ['pick'], 'composition' => '']],
+        'slash-in-at' => [['at' => ['a/b'], 'composition' => 'left']],
+    ];
+    foreach ($badTargetCases as $tLabel => $badTargets) {
+        $rejectsC6('area4_limits_stress', "4.2e-issue70-1-fromVerifiedZeroNodeOptIn-$tLabel", C6FailureReason::INVALID_DEFINITION,
+            static fn () => BoundRoutePlan::fromVerifiedZeroNodeOptIn(
+                $suite['flows'], 'parent', $badTargets, $syntheticNet, 'issue70-z', $suite['c2Contracts'], $suite['c3Catalogue'], true, '1A'
+            ));
+        $rejectsC6('area4_limits_stress', "4.2e-issue70-1-buildOptInZeroNodePlan-$tLabel", C6FailureReason::INVALID_DEFINITION,
+            static fn () => ZeroNodeDispatchGate::buildOptInZeroNodePlan(
+                $suite['flows'], 'parent', $badTargets, $syntheticNet, 'issue70-g', $suite['c2Contracts'], $suite['c3Catalogue'], true, '1A'
+            ));
+        $rejectsC6('area4_limits_stress', "4.2e-issue70-1-fromVerifiedCustomRoute-$tLabel", C6FailureReason::INVALID_DEFINITION,
+            static fn () => BoundRoutePlan::fromVerifiedCustomRoute(
+                $custom1StepFlows, 'c1', $badTargets, $syntheticNet, 'issue70-c', $custom1StepC2, $custom1StepC3, '1A'
+            ));
+        $rejectsC6('area4_limits_stress', "4.2e-issue70-1-enforceExpansionLimits-$tLabel", C6FailureReason::INVALID_DEFINITION,
+            static function () use ($custom1StepIndexed, $badTargets): void {
+                $b = 0;
+                enforceExpansionLimits($custom1StepIndexed, 'c1', $badTargets, AssemblyLimits::defaultLimits(), $b);
+            });
+    }
+} finally {
+    restore_error_handler();
+}
+$check('area4_limits_stress', '4.2e-issue70-1-malformed-targets-zero-php-warnings', $issue70Warnings === []);
+
+// Issue #70 (#2): Negative budget rejection, atomic rollback on failure, and zero PHP_INT_MAX overflow!
+$threeNodeFlow = [
+    'three' => [
+        'id' => 'three',
+        'steps' => [
+            ['id' => 'a', 'kind' => 'capability', 'target' => 'sha256'],
+            ['id' => 'b', 'kind' => 'capability', 'target' => 'sha256'],
+            ['id' => 'c', 'kind' => 'capability', 'target' => 'sha256'],
+        ],
+    ],
+];
+$negBudget = -100;
+$rejectsC6('area4_limits_stress', '4.2e-issue70-2-enforceExpansionLimits-negative-budget-malformed', C6FailureReason::MALFORMED_INPUT,
+    static function () use ($threeNodeFlow, &$negBudget): void {
+        enforceExpansionLimits($threeNodeFlow, 'three', [], AssemblyLimits::defaultLimits(), $negBudget);
+    });
+$check('area4_limits_stress', '4.2e-issue70-2-negative-budget-unchanged', $negBudget === -100);
+
+$negExpandBudget = -100;
+$rejectsC6('area4_limits_stress', '4.2e-issue70-2-expandFlowWithLimits-negative-budget-malformed', C6FailureReason::MALFORMED_INPUT,
+    static function () use ($custom1StepFlows, $custom1StepC2, &$negExpandBudget): void {
+        expandFlowWithLimits($custom1StepFlows, 'c1', [], 'synthetic', AssemblyLimits::defaultLimits(), $negExpandBudget, $custom1StepC2);
+    });
+$check('area4_limits_stress', '4.2e-issue70-2-expandFlowWithLimits-negative-budget-unchanged', $negExpandBudget === -100);
+
+// Atomic rollback: 0 -> 3 -> 6 -> throw (stays 6, NOT 7!)
+$rollbackLimits = AssemblyLimits::fromValues(10, 10, 5, 7, 10);
+$rbBudget = 0;
+$r1 = enforceExpansionLimits($threeNodeFlow, 'three', [], $rollbackLimits, $rbBudget);
+$r2 = enforceExpansionLimits($threeNodeFlow, 'three', [], $rollbackLimits, $rbBudget);
+$rejectsC6('area4_limits_stress', '4.2e-issue70-2-enforceExpansionLimits-third-call-exceeds-total', C6FailureReason::INVALID_DEFINITION,
+    static function () use ($threeNodeFlow, $rollbackLimits, &$rbBudget): void {
+        enforceExpansionLimits($threeNodeFlow, 'three', [], $rollbackLimits, $rbBudget);
+    }, 'resource-limit-exceeded');
+$check('area4_limits_stress', '4.2e-issue70-2-enforceExpansionLimits-atomic-rollback-stays-6',
+    $r1 === 3 && $r2 === 3 && $rbBudget === 6
+);
+
+// Atomic rollback in expandFlowWithLimits when resolvePlan() fails after enforceExpansionLimits() succeeded!
+$badResolveFlow = [[
+    'id' => 'bad-resolve',
+    'contract' => 'issue70-custom',
+    'inputs' => ['bytes' => 'bytes'],
+    'parameters' => [],
+    'steps' => [[
+        'id' => 'h',
+        'kind' => 'capability',
+        'target' => 'sha256',
+        'inputs' => [['port' => 'bytes', 'source' => ['input', 'bytes']]],
+        'parameters' => [],
+    ]],
+    'outputs' => [['port' => 'digest', 'source' => ['output', 'missing-step', 'digest']]],
+]];
+$rbExpandBudget = 2;
+$rejectsC6('area4_limits_stress', '4.2e-issue70-2-expandFlowWithLimits-resolve-failure-rolls-back', C6FailureReason::INVALID_DEFINITION,
+    static function () use ($badResolveFlow, $custom1StepC2, &$rbExpandBudget): void {
+        expandFlowWithLimits($badResolveFlow, 'bad-resolve', [], 'synthetic', AssemblyLimits::defaultLimits(), $rbExpandBudget, $custom1StepC2);
+    });
+$check('area4_limits_stress', '4.2e-issue70-2-expandFlowWithLimits-budget-stays-2', $rbExpandBudget === 2);
+
+// Zero PHP_INT_MAX -> float overflow: both 1st and 2nd calls throw INVALID_DEFINITION (never TypeError), $budget stays int PHP_INT_MAX!
+$maxBudget = PHP_INT_MAX;
+$rejectsC6('area4_limits_stress', '4.2e-issue70-2-php-int-max-first-call-invalid-definition', C6FailureReason::INVALID_DEFINITION,
+    static function () use ($threeNodeFlow, &$maxBudget): void {
+        enforceExpansionLimits($threeNodeFlow, 'three', [], AssemblyLimits::defaultLimits(), $maxBudget);
+    }, 'resource-limit-exceeded');
+$check('area4_limits_stress', '4.2e-issue70-2-php-int-max-stays-int-after-first-call',
+    is_int($maxBudget) && $maxBudget === PHP_INT_MAX
+);
+$rejectsC6('area4_limits_stress', '4.2e-issue70-2-php-int-max-second-call-invalid-definition-no-typeerror', C6FailureReason::INVALID_DEFINITION,
+    static function () use ($threeNodeFlow, &$maxBudget): void {
+        enforceExpansionLimits($threeNodeFlow, 'three', [], AssemblyLimits::defaultLimits(), $maxBudget);
+    }, 'resource-limit-exceeded');
+$maxLimitBoundary = AssemblyLimits::fromValues(10, 10, 10, PHP_INT_MAX, 10);
+$rejectsC6('area4_limits_stress', '4.2e-issue70-2-php-int-max-against-php-int-max-limit-no-float-overflow', C6FailureReason::INVALID_DEFINITION,
+    static function () use ($threeNodeFlow, $maxLimitBoundary, &$maxBudget): void {
+        enforceExpansionLimits($threeNodeFlow, 'three', [], $maxLimitBoundary, $maxBudget);
+    }, 'resource-limit-exceeded');
+$check('area4_limits_stress', '4.2e-issue70-2-php-int-max-remains-exact-int',
+    is_int($maxBudget) && $maxBudget === PHP_INT_MAX
+);
+
+// Issue #70 (#3): Unconditional maxOccurrenceDepth guard including zero-step leaves!
+$depthChainCap = [
+    'root' => ['id' => 'root', 'steps' => [['id' => 'm', 'kind' => 'composition', 'target' => 'mid']]],
+    'mid' => ['id' => 'mid', 'steps' => [['id' => 'z', 'kind' => 'composition', 'target' => 'leafcv']]],
+    'leafcv' => ['id' => 'leafcv', 'steps' => [['id' => 'k', 'kind' => 'capability', 'target' => 'sha256']]],
+];
+$depthChainZero = [
+    'root' => ['id' => 'root', 'steps' => [['id' => 'm', 'kind' => 'composition', 'target' => 'mid']]],
+    'mid' => ['id' => 'mid', 'steps' => [['id' => 'z', 'kind' => 'composition', 'target' => 'leafzero']]],
+    'leafzero' => ['id' => 'leafzero', 'steps' => []],
+];
+$depthLimit2 = AssemblyLimits::fromValues(10, 10, 10, 10, 2);
+$depthLimit3 = AssemblyLimits::fromValues(10, 10, 10, 10, 3);
+$rejectsC6('area4_limits_stress', '4.2e-issue70-3-depth2-rejects-capability-leaf', C6FailureReason::INVALID_DEFINITION,
+    static function () use ($depthChainCap, $depthLimit2): void {
+        $b = 0;
+        enforceExpansionLimits($depthChainCap, 'root', [], $depthLimit2, $b);
+    }, 'resource-limit-exceeded');
+$rejectsC6('area4_limits_stress', '4.2e-issue70-3-depth2-rejects-zero-step-leaf', C6FailureReason::INVALID_DEFINITION,
+    static function () use ($depthChainZero, $depthLimit2): void {
+        $b = 0;
+        enforceExpansionLimits($depthChainZero, 'root', [], $depthLimit2, $b);
+    }, 'resource-limit-exceeded');
+$bDepth3Cap = 0;
+$nDepth3Cap = enforceExpansionLimits($depthChainCap, 'root', [], $depthLimit3, $bDepth3Cap);
+$bDepth3Zero = 0;
+$nDepth3Zero = enforceExpansionLimits($depthChainZero, 'root', [], $depthLimit3, $bDepth3Zero);
+$check('area4_limits_stress', '4.2e-issue70-3-depth3-accepts-both-capability-and-zero-step-leaves',
+    $nDepth3Cap === 1 && $bDepth3Cap === 1 && $nDepth3Zero === 0 && $bDepth3Zero === 0
+);
+
+// Issue #70 (#4): Duplicate occurrence targets (cyclic-first and ok-first) both fail fast!
+$dupTargetFlows = [
+    'root' => ['id' => 'root', 'steps' => [['id' => 'pick', 'kind' => 'intent', 'target' => 'any']]],
+    'ok' => ['id' => 'ok', 'steps' => [['id' => 'h', 'kind' => 'capability', 'target' => 'sha256']]],
+    'cyclic' => ['id' => 'cyclic', 'steps' => [['id' => 'self', 'kind' => 'composition', 'target' => 'cyclic']]],
+];
+foreach ([
+    'cyclic-first' => [
+        ['at' => ['pick'], 'composition' => 'cyclic'],
+        ['at' => ['pick'], 'composition' => 'ok'],
+    ],
+    'ok-first' => [
+        ['at' => ['pick'], 'composition' => 'ok'],
+        ['at' => ['pick'], 'composition' => 'cyclic'],
+    ],
+] as $dupLabel => $dupTargets) {
+    $dupBudget = 4;
+    $rejectsC6('area4_limits_stress', "4.2e-issue70-4-duplicate-targets-enforceExpansionLimits-$dupLabel", C6FailureReason::INVALID_DEFINITION,
+        static function () use ($dupTargetFlows, $dupTargets, &$dupBudget): void {
+            enforceExpansionLimits($dupTargetFlows, 'root', $dupTargets, AssemblyLimits::defaultLimits(), $dupBudget);
+        }, 'duplicate-occurrence-binding');
+    $check('area4_limits_stress', "4.2e-issue70-4-duplicate-targets-budget-unchanged-$dupLabel", $dupBudget === 4);
+    $zeroDupTargets = $dupLabel === 'cyclic-first'
+        ? [['at' => ['pick'], 'composition' => 'left'], ['at' => ['pick'], 'composition' => 'right']]
+        : [['at' => ['pick'], 'composition' => 'right'], ['at' => ['pick'], 'composition' => 'left']];
+    $rejectsC6('area4_limits_stress', "4.2e-issue70-4-duplicate-targets-zeroNodeOptIn-$dupLabel", C6FailureReason::INVALID_DEFINITION,
+        static fn () => BoundRoutePlan::fromVerifiedZeroNodeOptIn(
+            $suite['flows'],
+            'parent',
+            $zeroDupTargets,
+            $syntheticNet,
+            'dup-zero',
+            $suite['c2Contracts'],
+            $suite['c3Catalogue'],
+            true,
+            '1A',
+        ), 'duplicate-occurrence-binding');
+}
+
+// PR #72 blind-review NB #1: C2 identifier() validation inside validateAndIndexTargets() / enforceExpansionLimits()!
+foreach ([
+    'space-in-at' => [['at' => ['a b'], 'composition' => 'left']],
+    'slash-in-composition' => [['at' => ['pick'], 'composition' => 'bad/comp']],
+    'invalid-utf8-in-at' => [['at' => ["\xff"], 'composition' => 'left']],
+    'invalid-utf8-in-composition' => [['at' => ['pick'], 'composition' => "\xff"]],
+    'nul-in-composition' => [['at' => ['pick'], 'composition' => "bad\0comp"]],
+] as $idLbl => $badIdTargets) {
+    $rejectsC6('area4_limits_stress', "4.2e-pr72-nb1-enforceExpansionLimits-identifier-$idLbl", C6FailureReason::INVALID_DEFINITION,
+        static function () use ($custom1StepIndexed, $badIdTargets): void {
+            $b = 0;
+            enforceExpansionLimits($custom1StepIndexed, 'c1', $badIdTargets, AssemblyLimits::defaultLimits(), $b);
+        }, 'invalid-identifier');
+}
+
+// PR #72 blind-review NB #2: Malformed step missing/non-array inputs or parameters in expandFlowWithLimits() / fromVerifiedCustomRoute()!
+$nb2Warnings = [];
+set_error_handler(static function (int $errno, string $errstr) use (&$nb2Warnings): bool {
+    $nb2Warnings[] = "$errno:$errstr";
+    return true;
+});
+try {
+    foreach ([
+        'missing-inputs' => ['id' => 'h', 'kind' => 'capability', 'target' => 'sha256', 'parameters' => []],
+        'missing-parameters' => ['id' => 'h', 'kind' => 'capability', 'target' => 'sha256', 'inputs' => [['port' => 'bytes', 'source' => ['input', 'bytes']]]],
+        'non-array-inputs' => ['id' => 'h', 'kind' => 'capability', 'target' => 'sha256', 'inputs' => 'not-array', 'parameters' => []],
+        'non-array-parameters' => ['id' => 'h', 'kind' => 'capability', 'target' => 'sha256', 'inputs' => [['port' => 'bytes', 'source' => ['input', 'bytes']]], 'parameters' => 'not-array'],
+    ] as $stepLbl => $badStep) {
+        $badStepFlows = [[
+            'id' => 'c1',
+            'contract' => 'issue70-custom',
+            'inputs' => ['bytes' => 'bytes'],
+            'parameters' => [],
+            'steps' => [$badStep],
+            'outputs' => [['port' => 'digest', 'source' => ['output', 'h', 'digest']]],
+        ]];
+        $rejectsC6('area4_limits_stress', "4.2e-pr72-nb2-expandFlowWithLimits-$stepLbl", C6FailureReason::INVALID_DEFINITION,
+            static function () use ($badStepFlows, $custom1StepC2): void {
+                $b = 0;
+                expandFlowWithLimits($badStepFlows, 'c1', [], 'synthetic', AssemblyLimits::defaultLimits(), $b, $custom1StepC2);
+            }, 'invalid-step');
+        $rejectsC6('area4_limits_stress', "4.2e-pr72-nb2-fromVerifiedCustomRoute-$stepLbl", C6FailureReason::INVALID_DEFINITION,
+            static fn () => BoundRoutePlan::fromVerifiedCustomRoute(
+                $badStepFlows, 'c1', [], $syntheticNet, 'nb2-bad-step', $custom1StepC2, $custom1StepC3, '1A'
+            ), 'invalid-step');
+    }
+} finally {
+    restore_error_handler();
+}
+$check('area4_limits_stress', '4.2e-pr72-nb2-malformed-steps-zero-php-warnings', $nb2Warnings === []);
+// PR #72 Round 2 NB #3: up-front flow `contract` / `inputs` / `parameters` / `outputs` and binding entry
+// validation in expandFlowWithLimits() (and fromVerifiedCustomRoute / zero-opt-in factories reaching it).
+// Every malformed shape must fail with owned INVALID_DEFINITION + safe-kebab setupDetail, ZERO PHP warnings,
+// ZERO TypeError/Error escapes, ZERO trace canary leaks, and unchanged $totalNodesBudgetUsed.
+$r2NeedleInTraceArgs = static function (mixed $node, array $needles, array &$visited) use (&$r2NeedleInTraceArgs): bool {
+    if ($node instanceof \SensitiveParameterValue) {
+        return false;
+    }
+    if (is_string($node)) {
+        foreach ($needles as $n) {
+            if ($n !== '' && str_contains($node, $n)) {
+                return true;
+            }
+        }
+        return false;
+    }
+    if (is_array($node)) {
+        foreach ($node as $k => $v) {
+            if ($r2NeedleInTraceArgs($k, $needles, $visited) || $r2NeedleInTraceArgs($v, $needles, $visited)) {
+                return true;
+            }
+        }
+        return false;
+    }
+    if (is_object($node)) {
+        $oid = spl_object_id($node);
+        if (isset($visited[$oid])) {
+            return false;
+        }
+        $visited[$oid] = true;
+        foreach ((array) $node as $k => $v) {
+            if ($r2NeedleInTraceArgs((string) $k, $needles, $visited) || $r2NeedleInTraceArgs($v, $needles, $visited)) {
+                return true;
+            }
+        }
+    }
+    return false;
+};
+
+$assertR2LimitsRejection = static function (
+    string $area,
+    string $label,
+    C6FailureReason $expectedReason,
+    callable $fn,
+    #[\SensitiveParameter] array $needles = [],
+    ?string $expectedSetupDetail = null,
+    ?callable $budgetAfter = null,
+    ?int $expectedBudget = null,
+    bool $requireKebabDetail = false,
+) use ($rejectsC6, $check, $r2NeedleInTraceArgs): C6PrimitivesException {
+    $warnings = [];
+    set_error_handler(static function (int $errno, string $errstr) use (&$warnings): bool {
+        $warnings[] = "$errno:$errstr";
+        return true;
+    });
+    try {
+        $e = $rejectsC6($area, $label, $expectedReason, $fn, $expectedSetupDetail);
+    } finally {
+        restore_error_handler();
+    }
+
+    $clean = $warnings === [] && !str_contains($e->getTraceAsString(), 'CANARY');
+    $json = json_encode($e->getTrace(), JSON_PARTIAL_OUTPUT_ON_ERROR);
+    if (!is_string($json) || str_contains($json, 'CANARY')) {
+        $clean = false;
+    }
+    $allNeedles = array_merge(['CANARY'], $needles);
+    foreach ($allNeedles as $n) {
+        if ($n !== '' && (str_contains($e->getMessage(), $n) || str_contains($e->getTraceAsString(), $n) || str_contains((string) $json, $n))) {
+            $clean = false;
+            break;
+        }
+    }
+    $visited = [];
+    if ($r2NeedleInTraceArgs(array_map(static fn (array $f): array => $f['args'] ?? [], $e->getTrace()), $allNeedles, $visited)) {
+        $clean = false;
+    }
+    if ($requireKebabDetail
+        && ($e->setupDetail === null || preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/', $e->setupDetail) !== 1)
+    ) {
+        $clean = false;
+    }
+    if ($budgetAfter !== null && $budgetAfter() !== $expectedBudget) {
+        $clean = false;
+    }
+    $check($area, $label . '-zero-warn-no-canary-atomic-budget-kebab-detail', $clean);
+    return $e;
+};
+
+(static function (
+    callable $assertR2LimitsRejection,
+    array $custom1StepFlows,
+    array $custom1StepC2,
+    array $custom1StepC3,
+    array $suite,
+    Network $syntheticNet,
+    callable $check,
+): void {
+    $r2FlowCanary = 'CANARY_R2_NB3_FLOW_SECRET_3z4a5b';
+    $r2PolicyCanary = 'CANARY_R2_NB3_POLICY_SECRET_6c7d8e';
+
+    $flowMutators = [
+        'flow-missing-contract' => static function (array $f): array { unset($f[0]['contract']); return $f; },
+        'flow-array-contract' => static function (array $f): array { $f[0]['contract'] = ['x']; return $f; },
+        'flow-stdclass-contract' => static function (array $f): array { $f[0]['contract'] = new \stdClass(); return $f; },
+        'flow-int-contract' => static function (array $f): array { $f[0]['contract'] = 123; return $f; },
+        'flow-null-contract' => static function (array $f): array { $f[0]['contract'] = null; return $f; },
+        'flow-empty-contract' => static function (array $f): array { $f[0]['contract'] = ''; return $f; },
+        'flow-missing-inputs' => static function (array $f): array { unset($f[0]['inputs']); return $f; },
+        'flow-missing-parameters' => static function (array $f): array { unset($f[0]['parameters']); return $f; },
+        'flow-string-inputs' => static function (array $f): array { $f[0]['inputs'] = 'bad'; return $f; },
+        'flow-missing-outputs' => static function (array $f): array { unset($f[0]['outputs']); return $f; },
+        'flow-string-outputs' => static function (array $f): array { $f[0]['outputs'] = 'bad'; return $f; },
+        'flow-int-outputs' => static function (array $f): array { $f[0]['outputs'] = 123; return $f; },
+        'flow-null-outputs' => static function (array $f): array { $f[0]['outputs'] = null; return $f; },
+        'flow-assoc-outputs' => static function (array $f): array { $f[0]['outputs'] = ['digest' => ['port' => 'digest', 'source' => ['output', 'h', 'digest']]]; return $f; },
+        'out-string-entry' => static function (array $f): array { $f[0]['outputs'] = ['bad']; return $f; },
+        'out-stdclass-entry' => static function (array $f): array { $f[0]['outputs'] = [new \stdClass()]; return $f; },
+        'out-int-entry' => static function (array $f): array { $f[0]['outputs'] = [123]; return $f; },
+        'out-missing-port' => static function (array $f): array { $f[0]['outputs'] = [['source' => ['output', 'h', 'digest']]]; return $f; },
+        'out-nonstring-port-array' => static function (array $f): array { $f[0]['outputs'] = [['port' => [], 'source' => ['output', 'h', 'digest']]]; return $f; },
+        'out-nonstring-port-int' => static function (array $f): array { $f[0]['outputs'] = [['port' => 7, 'source' => ['output', 'h', 'digest']]]; return $f; },
+        'out-empty-port' => static function (array $f): array { $f[0]['outputs'] = [['port' => '', 'source' => ['output', 'h', 'digest']]]; return $f; },
+        'out-missing-source' => static function (array $f): array { $f[0]['outputs'] = [['port' => 'digest']]; return $f; },
+        'out-source-string' => static function (array $f): array { $f[0]['outputs'] = [['port' => 'digest', 'source' => 'bad']]; return $f; },
+        'out-source-nonlist' => static function (array $f): array { $f[0]['outputs'] = [['port' => 'digest', 'source' => ['kind' => 'input', 'x' => 'bytes']]]; return $f; },
+        'out-source-empty' => static function (array $f): array { $f[0]['outputs'] = [['port' => 'digest', 'source' => []]]; return $f; },
+        'out-source-bad-arity' => static function (array $f): array { $f[0]['outputs'] = [['port' => 'digest', 'source' => ['input']]]; return $f; },
+        'out-source-field-inner-scalar' => static function (array $f): array { $f[0]['outputs'] = [['port' => 'digest', 'source' => ['field', 'not-array', 'publicKey']]]; return $f; },
+        'out-source-nested-field' => static function (array $f): array { $f[0]['outputs'] = [['port' => 'digest', 'source' => ['field', ['field', ['input', 'bytes'], 'publicKey'], 'publicKey']]]; return $f; },
+        'in-string-entry' => static function (array $f): array { $f[0]['steps'][0]['inputs'] = ['bad']; return $f; },
+        'in-stdclass-entry' => static function (array $f): array { $f[0]['steps'][0]['inputs'] = [new \stdClass()]; return $f; },
+        'in-missing-port' => static function (array $f): array { $f[0]['steps'][0]['inputs'] = [['source' => ['input', 'bytes']]]; return $f; },
+        'in-nonstring-port' => static function (array $f): array { $f[0]['steps'][0]['inputs'] = [['port' => 99, 'source' => ['input', 'bytes']]]; return $f; },
+        'in-missing-source' => static function (array $f): array { $f[0]['steps'][0]['inputs'] = [['port' => 'bytes']]; return $f; },
+        'in-source-malformed-tuple' => static function (array $f): array { $f[0]['steps'][0]['inputs'] = [['port' => 'bytes', 'source' => ['input', ['bad']]]]; return $f; },
+        'param-string-entry' => static function (array $f): array { $f[0]['steps'][0]['parameters'] = ['bad']; return $f; },
+        'param-stdclass-entry' => static function (array $f): array { $f[0]['steps'][0]['parameters'] = [new \stdClass()]; return $f; },
+        'param-missing-source' => static function (array $f): array { $f[0]['steps'][0]['parameters'] = [['port' => 'x']]; return $f; },
+    ];
+
+    foreach ($flowMutators as $mLabel => $mut) {
+        $flows = $mut($custom1StepFlows);
+        $flows[0]['r2CanaryTag'] = $r2FlowCanary;
+        $box = new \stdClass();
+        $box->b = 4;
+        $assertR2LimitsRejection(
+            'area4_limits_stress',
+            "4.2f-r2-expand-$mLabel",
+            C6FailureReason::INVALID_DEFINITION,
+            static function () use ($flows, $custom1StepC2, $box): void {
+                expandFlowWithLimits($flows, 'c1', [], 'synthetic', AssemblyLimits::defaultLimits(), $box->b, $custom1StepC2);
+            },
+            [$r2FlowCanary],
+            null,
+            static fn (): int => $box->b,
+            4,
+            true,
+        );
+        $assertR2LimitsRejection(
+            'area4_limits_stress',
+            "4.2f-r2-customRoute-$mLabel",
+            C6FailureReason::INVALID_DEFINITION,
+            static fn () => BoundRoutePlan::fromVerifiedCustomRoute(
+                $flows, 'c1', [], $syntheticNet, $r2PolicyCanary, $custom1StepC2, $custom1StepC3, '1A'
+            ),
+            [$r2FlowCanary, $r2PolicyCanary],
+            null,
+            null,
+            null,
+            true,
+        );
+    }
+
+    // Custom C2 contract signature missing inputs/parameters/outputs or non-array spec
+    $c2Mutators = [
+        'c2-missing-inputs' => static function (array $c): array { unset($c['issue70-custom']['inputs']); return $c; },
+        'c2-missing-parameters' => static function (array $c): array { unset($c['issue70-custom']['parameters']); return $c; },
+        'c2-missing-outputs' => static function (array $c): array { unset($c['issue70-custom']['outputs']); return $c; },
+        'c2-string-spec' => static function (array $c): array { $c['issue70-custom'] = 'bad-spec'; return $c; },
+        'c2-stdclass-spec' => static function (array $c): array { $c['issue70-custom'] = new \stdClass(); return $c; },
+        'c2-int-spec' => static function (array $c): array { $c['issue70-custom'] = 123; return $c; },
+        'c2-inputs-list-numeric-port-key' => static function (array $c): array { $c['issue70-custom']['inputs'] = ['bytes']; return $c; },
+    ];
+    foreach ($c2Mutators as $mLabel => $mutC) {
+        $c2m = $mutC($custom1StepC2);
+        $flows = $custom1StepFlows;
+        $flows[0]['r2CanaryTag'] = $r2FlowCanary;
+        $box = new \stdClass();
+        $box->b = 4;
+        $assertR2LimitsRejection(
+            'area4_limits_stress',
+            "4.2f-r2-expand-$mLabel",
+            C6FailureReason::INVALID_DEFINITION,
+            static function () use ($flows, $c2m, $box): void {
+                expandFlowWithLimits($flows, 'c1', [], 'synthetic', AssemblyLimits::defaultLimits(), $box->b, $c2m);
+            },
+            [$r2FlowCanary],
+            null,
+            static fn (): int => $box->b,
+            4,
+            true,
+        );
+        $assertR2LimitsRejection(
+            'area4_limits_stress',
+            "4.2f-r2-customRoute-$mLabel",
+            C6FailureReason::INVALID_DEFINITION,
+            static fn () => BoundRoutePlan::fromVerifiedCustomRoute(
+                $flows, 'c1', [], $syntheticNet, $r2PolicyCanary, $c2m, $custom1StepC3, '1A'
+            ),
+            [$r2FlowCanary, $r2PolicyCanary],
+            null,
+            null,
+            null,
+            true,
+        );
+    }
+
+    // Zero-node opt-in paths: non-root child flow fields and root step bindings
+    $optTargets = [['at' => ['pick'], 'composition' => 'left']];
+    $optMutators = [
+        'child-missing-contract' => static function (array $f): array { unset($f['left']['contract']); return $f; },
+        'child-array-contract' => static function (array $f): array { $f['left']['contract'] = []; return $f; },
+        'child-missing-inputs' => static function (array $f): array { unset($f['left']['inputs']); return $f; },
+        'child-missing-parameters' => static function (array $f): array { unset($f['left']['parameters']); return $f; },
+        'child-missing-outputs' => static function (array $f): array { unset($f['left']['outputs']); return $f; },
+        'child-string-outputs' => static function (array $f): array { $f['left']['outputs'] = 'bad'; return $f; },
+        'child-out-string-entry' => static function (array $f): array { $f['left']['outputs'] = ['bad']; return $f; },
+        'child-out-stdclass-entry' => static function (array $f): array { $f['left']['outputs'] = [new \stdClass()]; return $f; },
+        'child-out-missing-port' => static function (array $f): array { $f['left']['outputs'] = [['source' => ['input', 'left']]]; return $f; },
+        'child-out-missing-source' => static function (array $f): array { $f['left']['outputs'] = [['port' => 'address']]; return $f; },
+        'root-step-input-stdclass' => static function (array $f): array { $f['parent']['steps'][0]['inputs'] = [new \stdClass()]; return $f; },
+        'root-step-input-missing-port' => static function (array $f): array { $f['parent']['steps'][0]['inputs'] = [['source' => ['input', 'left']]]; return $f; },
+        'root-step-input-missing-source' => static function (array $f): array { $f['parent']['steps'][0]['inputs'] = [['port' => 'left']]; return $f; },
+        'root-step-param-string-entry' => static function (array $f): array { $f['parent']['steps'][0]['parameters'] = ['bad']; return $f; },
+    ];
+    foreach ($optMutators as $mLabel => $mutO) {
+        $of = $mutO($suite['flows']);
+        $of['parent']['r2CanaryTag'] = $r2FlowCanary;
+        $assertR2LimitsRejection(
+            'area4_limits_stress',
+            "4.2f-r2-optIn-fromVerified-$mLabel",
+            C6FailureReason::INVALID_DEFINITION,
+            static fn () => BoundRoutePlan::fromVerifiedZeroNodeOptIn(
+                $of, 'parent', $optTargets, $syntheticNet, $r2PolicyCanary, $suite['c2Contracts'], $suite['c3Catalogue'], true, '1A'
+            ),
+            [$r2FlowCanary, $r2PolicyCanary],
+            null,
+            null,
+            null,
+            true,
+        );
+        $assertR2LimitsRejection(
+            'area4_limits_stress',
+            "4.2f-r2-optIn-gate-$mLabel",
+            C6FailureReason::INVALID_DEFINITION,
+            static fn () => ZeroNodeDispatchGate::buildOptInZeroNodePlan(
+                $of, 'parent', $optTargets, $syntheticNet, $r2PolicyCanary, $suite['c2Contracts'], $suite['c3Catalogue'], true, '1A'
+            ),
+            [$r2FlowCanary, $r2PolicyCanary],
+            null,
+            null,
+            null,
+            true,
+        );
+    }
+
+    foreach (['inputs', 'parameters', 'outputs'] as $c2Field) {
+        $c2z = $suite['c2Contracts'];
+        unset($c2z['route-address'][$c2Field]);
+        $assertR2LimitsRejection(
+            'area4_limits_stress',
+            "4.2f-r2-optIn-fromVerified-missing-c2-$c2Field",
+            C6FailureReason::INVALID_DEFINITION,
+            static fn () => BoundRoutePlan::fromVerifiedZeroNodeOptIn(
+                $suite['flows'], 'parent', $optTargets, $syntheticNet, 'opt-c2', $c2z, $suite['c3Catalogue'], true, '1A'
+            ),
+            [],
+            null,
+            null,
+            null,
+            true,
+        );
+        $assertR2LimitsRejection(
+            'area4_limits_stress',
+            "4.2f-r2-optIn-gate-missing-c2-$c2Field",
+            C6FailureReason::INVALID_DEFINITION,
+            static fn () => ZeroNodeDispatchGate::buildOptInZeroNodePlan(
+                $suite['flows'], 'parent', $optTargets, $syntheticNet, 'opt-c2-g', $c2z, $suite['c3Catalogue'], true, '1A'
+            ),
+            [],
+            null,
+            null,
+            null,
+            true,
+        );
+    }
+
+    // Positive control: valid parameter & single-level field source tuples still pass cleanly
+    $posC2 = contracts();
+    $posC2['r2-pos-sources'] = signature(['node' => 'node'], ['p' => 'bytes'], ['a' => 'digest32', 'b' => 'digest32']);
+    $posFlows = [[
+        'id' => 'pos',
+        'contract' => 'r2-pos-sources',
+        'inputs' => ['node' => 'node'],
+        'parameters' => ['p' => 'bytes'],
+        'steps' => [
+            ['id' => 'h1', 'kind' => 'capability', 'target' => 'sha256', 'inputs' => [['port' => 'bytes', 'source' => ['parameter', 'p']]], 'parameters' => []],
+            ['id' => 'h2', 'kind' => 'capability', 'target' => 'sha256', 'inputs' => [['port' => 'bytes', 'source' => ['field', ['input', 'node'], 'publicKey']]], 'parameters' => []],
+        ],
+        'outputs' => [
+            ['port' => 'a', 'source' => ['output', 'h1', 'digest']],
+            ['port' => 'b', 'source' => ['output', 'h2', 'digest']],
+        ],
+    ]];
+    $posBox = new \stdClass();
+    $posBox->b = 0;
+    $posResolved = expandFlowWithLimits($posFlows, 'pos', [], 'synthetic', AssemblyLimits::defaultLimits(), $posBox->b, $posC2);
+    $check('area4_limits_stress', '4.2f-r2-valid-parameter-and-field-source-tuples-still-pass',
+        count($posResolved['nodes']) === 2 && $posBox->b === 2
+    );
+})($assertR2LimitsRejection, $custom1StepFlows, $custom1StepC2, $custom1StepC3, $suite, $syntheticNet, $check);
+
+// PR #72 R3 cross-model review (GLM 5.4) B1 + NB-1: canary INSIDE $entries / $spec arguments of the R2 helpers,
+// plus non-root unreferenced flow with associative `steps`. Zero-arg IIFE so caller frame has empty `args`.
+(static function () use ($assertR2LimitsRejection, $custom1StepFlows, $custom1StepC2, $custom1StepC3, $syntheticNet, $check): void {
+    $canary = 'CANARY_R3_B1_HELPER_SECRET_9x8y7z';
+    $weakWrappers = require __DIR__ . '/c6-lab/weak-caller-f3.php';
+
+    $entryVariants = [
+        'string-entry-in-outputs' => static function (array $flows) use ($canary): array {
+            $flows[0]['outputs'] = [$canary];
+            return $flows;
+        },
+        'source-shape-canary-in-outputs' => static function (array $flows) use ($canary): array {
+            $flows[0]['outputs'] = [['port' => 'digest', 'source' => [$canary, new \stdClass()]]];
+            return $flows;
+        },
+        'non-list-source-with-port-canary-in-outputs' => static function (array $flows) use ($canary): array {
+            $flows[0]['outputs'] = [['port' => $canary, 'source' => 'not-a-list']];
+            return $flows;
+        },
+        'step-parameters-entry-canary' => static function (array $flows) use ($canary): array {
+            $flows[0]['steps'][0]['parameters'] = [['port' => $canary, 'source' => 'bad-source']];
+            return $flows;
+        },
+    ];
+    foreach ($entryVariants as $vLabel => $mutateFlows) {
+        $flows = $mutateFlows($custom1StepFlows);
+        $box = new \stdClass();
+        $box->b = 0;
+        $assertR2LimitsRejection(
+            'area4_limits_stress',
+            "4.2g-r3-b1-entries-canary-expand-$vLabel",
+            C6FailureReason::INVALID_DEFINITION,
+            static function () use ($flows, $custom1StepC2, $box): void {
+                expandFlowWithLimits($flows, 'c1', [], 'synthetic', AssemblyLimits::defaultLimits(), $box->b, $custom1StepC2);
+            },
+            [$canary],
+            null,
+            static fn () => $box->b,
+            0,
+            true,
+        );
+        $boxWeak = new \stdClass();
+        $boxWeak->b = 0;
+        $assertR2LimitsRejection(
+            'area5_f3_weak_callers',
+            "5.8-r3-b1-weak-entries-canary-$vLabel",
+            C6FailureReason::INVALID_DEFINITION,
+            static function () use ($flows, $custom1StepC2, $boxWeak, $weakWrappers): void {
+                $weakWrappers['expandFlowWithLimits']($flows, 'c1', [], 'synthetic', AssemblyLimits::defaultLimits(), $boxWeak->b, $custom1StepC2);
+            },
+            [$canary],
+            null,
+            static fn () => $boxWeak->b,
+            0,
+            true,
+        );
+    }
+
+    // fromVerifiedCustomRoute public factory reaches assertValidNormalizedBindingList on flow outputs
+    $flowsFactoryEntry = $custom1StepFlows;
+    $flowsFactoryEntry[0]['outputs'] = [$canary];
+    $assertR2LimitsRejection(
+        'area4_limits_stress',
+        '4.2g-r3-b1-customRoute-entries-canary',
+        C6FailureReason::INVALID_DEFINITION,
+        static fn () => BoundRoutePlan::fromVerifiedCustomRoute(
+            $flowsFactoryEntry, 'c1', [], $syntheticNet, 'r3-b1-policy', $custom1StepC2, $custom1StepC3, '1A'
+        ),
+        [$canary],
+    );
+
+    $specVariants = [
+        'spec-is-string-canary' => ['c1' => $canary],
+        'spec-parameters-bad-with-canary-in-outputs' => [
+            'c1' => ['inputs' => ['bytes' => 'bytes'], 'parameters' => 'bad', 'outputs' => ['digest' => $canary]],
+        ],
+        'spec-empty-port-with-canary-key' => [
+            'c1' => ['inputs' => ['bytes' => 'bytes', '' => 'x'], 'parameters' => [], 'outputs' => [$canary => 'bytes']],
+        ],
+    ];
+    foreach ($specVariants as $sLabel => $badC2) {
+        $flows = $custom1StepFlows;
+        $box = new \stdClass();
+        $box->b = 0;
+        $assertR2LimitsRejection(
+            'area4_limits_stress',
+            "4.2g-r3-b1-spec-canary-expand-$sLabel",
+            C6FailureReason::INVALID_DEFINITION,
+            static function () use ($flows, $badC2, $box): void {
+                expandFlowWithLimits($flows, 'c1', [], 'synthetic', AssemblyLimits::defaultLimits(), $box->b, $badC2);
+            },
+            [$canary],
+            'invalid-contract-signature',
+            static fn () => $box->b,
+            0,
+            true,
+        );
+        $boxWeak = new \stdClass();
+        $boxWeak->b = 0;
+        $assertR2LimitsRejection(
+            'area5_f3_weak_callers',
+            "5.8-r3-b1-weak-spec-canary-$sLabel",
+            C6FailureReason::INVALID_DEFINITION,
+            static function () use ($flows, $badC2, $boxWeak, $weakWrappers): void {
+                $weakWrappers['expandFlowWithLimits']($flows, 'c1', [], 'synthetic', AssemblyLimits::defaultLimits(), $boxWeak->b, $badC2);
+            },
+            [$canary],
+            'invalid-contract-signature',
+            static fn () => $boxWeak->b,
+            0,
+            true,
+        );
+    }
+
+    // NB-1: non-root unreferenced flow with associative `steps` must be rejected up front with zero warnings
+    $validStep = $custom1StepFlows[0]['steps'][0];
+    $assocFlows = $custom1StepFlows;
+    $assocFlows[] = [
+        'id' => 'unreferenced-assoc-steps',
+        'contract' => $custom1StepFlows[0]['contract'],
+        'inputs' => $custom1StepFlows[0]['inputs'],
+        'parameters' => $custom1StepFlows[0]['parameters'],
+        'steps' => ['assoc-key' => $validStep],
+        'outputs' => [],
+    ];
+    $boxAssoc = new \stdClass();
+    $boxAssoc->b = 0;
+    $assertR2LimitsRejection(
+        'area4_limits_stress',
+        '4.2g-r3-nb1-nonroot-assoc-steps-rejected',
+        C6FailureReason::INVALID_DEFINITION,
+        static function () use ($assocFlows, $custom1StepC2, $boxAssoc): void {
+            expandFlowWithLimits($assocFlows, 'c1', [], 'synthetic', AssemblyLimits::defaultLimits(), $boxAssoc->b, $custom1StepC2);
+        },
+        [],
+        null,
+        static fn () => $boxAssoc->b,
+        0,
+        true,
+    );
+
+    $rEntriesParam = (new \ReflectionFunction(__NAMESPACE__ . '\\assertValidNormalizedBindingList'))->getParameters()[0];
+    $rSpecParam = (new \ReflectionFunction(__NAMESPACE__ . '\\assertValidCustomContractSpec'))->getParameters()[0];
+    $check('area4_limits_stress', '4.2g-r3-b1-helpers-sensitive-parameter-reflection',
+        count($rEntriesParam->getAttributes(\SensitiveParameter::class)) === 1
+        && count($rSpecParam->getAttributes(\SensitiveParameter::class)) === 1
+    );
+})();
+
+unset($custom1StepC2, $custom1StepC3, $custom1StepFlows, $custom1StepIndexed, $threeNodeFlow, $badResolveFlow, $depthChainCap, $depthChainZero, $dupTargetFlows, $badStepFlows, $nb2Warnings);
+
 // =========================================================================
 // AREA 5 — Final F3 Weak-Caller (declare(strict_types=0)) Replay
 //          via c6-lab/weak-caller-f3.php (ZERO eval())
@@ -629,6 +1375,80 @@ foreach (['string' => 'log', 'stringable' => $makeStringable('log'), 'bool' => t
     $rejectsC6('area5_f3_weak_callers', "5.1-derivePublic-secondary-log-$lbl", C6FailureReason::MALFORMED_INPUT,
         static fn () => $weak['shippedDerivePublic']($shippedM07, 'xpub-ok', [0], $mainnet, 'p2pkh', $badLog));
 }
+
+// PR #72 R4 cross-model review (GLM 5.4) B2: CP-4 key/path canaries through C6ExtendedPublicNode fields & weak wrappers.
+(static function () use ($weak, $shippedM07, $qualSignet, $mainnet, $wiringM07, $assertR2LimitsRejection, $check): void {
+    $c = 'CANARY_R4_KEYPATH_SECRET_7h6g5f';
+    $validVer = "\x04\x88\xb2\x1e";
+    $validChain = str_repeat("\x11", 32);
+    $validPub = "\x02" . str_repeat("\x22", 32);
+
+    $nodeCases = [
+        'version-string' => static fn () => new C6ExtendedPublicNode($c, 0, "\x00\x00\x00\x00", 0, $validChain, $validPub),
+        'depth-in-array' => static fn () => new C6ExtendedPublicNode($validVer, [$c], "\x00\x00\x00\x00", 0, $validChain, $validPub),
+        'parentFingerprint-string' => static fn () => new C6ExtendedPublicNode($validVer, 0, $c, 0, $validChain, $validPub),
+        'childNumber-in-array' => static fn () => new C6ExtendedPublicNode($validVer, 0, "\x00\x00\x00\x00", [$c], $validChain, $validPub),
+    ];
+    foreach ($nodeCases as $lbl => $fn) {
+        $assertR2LimitsRejection('area4_limits_stress', "4.2h-r4-extnode-$lbl", C6FailureReason::MALFORMED_INPUT, $fn, [$c]);
+    }
+
+    $wrapCases = [
+        'shippedDerivePublic-key-and-path' => static fn () => $weak['shippedDerivePublic']($shippedM07, $c, [$c], $mainnet, 'p2pkh'),
+        'qualDerivePublic-key-and-path' => static fn () => $weak['qualDerivePublic']($qualSignet, $c, [$c], $mainnet, 'p2pkh'),
+        'newAdmittedPublicRequest-key-and-path' => static fn () => $weak['newAdmittedPublicRequest']('mainnet', 'p2pkh', $c, [$c]),
+        'newPublicAddressResult-address-and-path' => static fn () => $weak['newPublicAddressResult']($c, 'mainnet', 'p2pkh', [$c]),
+        'newExtendedPublicNode-all-fields' => static fn () => $weak['newExtendedPublicNode']($validVer, 0, $c, 0, $c, $c),
+        'pointOutcomeFinite-pubkey' => static fn () => $weak['pointOutcomeFinite']($c),
+        'executeRawPlan-expectedPath' => static fn () => $weak['executeRawPlan']([], [], true, [], [], $wiringM07, [], $mainnet, ['bad-policy'], [$c]),
+    ];
+    foreach ($wrapCases as $lbl => $fn) {
+        // Reason depends on inner model rejection; assert C6PrimitivesException with zero canary/warnings via custom closure
+        $warnings = [];
+        set_error_handler(static function (int $errno, string $errstr) use (&$warnings): bool {
+            $warnings[] = "$errno:$errstr";
+            return true;
+        });
+        try {
+            $thrown = null;
+            try {
+                $fn();
+            } catch (C6PrimitivesException $e) {
+                $thrown = $e;
+            } catch (\Throwable $other) {
+                $warnings[] = 'foreign:' . get_class($other);
+            }
+        } finally {
+            restore_error_handler();
+        }
+        $clean = $thrown instanceof C6PrimitivesException && $warnings === [];
+        if ($thrown instanceof C6PrimitivesException) {
+            $json = json_encode($thrown->getTrace(), JSON_PARTIAL_OUTPUT_ON_ERROR);
+            if (str_contains($thrown->getTraceAsString(), $c) || str_contains($thrown->getMessage(), $c)
+                || !is_string($json) || str_contains($json, $c)) {
+                $clean = false;
+            }
+        }
+        $check('area5_f3_weak_callers', "5.1r-r4-weak-cp4-canary-$lbl", $clean);
+    }
+
+    $allWrapperParamsMarked = true;
+    foreach ($weak as $wKey => $wClosure) {
+        if (str_starts_with((string) $wKey, 'proveWeak')) {
+            continue;
+        }
+        foreach ((new \ReflectionFunction($wClosure))->getParameters() as $rp) {
+            $t = $rp->getType();
+            $tName = $t instanceof \ReflectionNamedType ? $t->getName() : 'mixed';
+            if ($tName === 'mixed' || $tName === 'array' || $tName === 'string' || $tName === 'int' || $tName === 'bool') {
+                if (count($rp->getAttributes(\SensitiveParameter::class)) !== 1) {
+                    $allWrapperParamsMarked = false;
+                }
+            }
+        }
+    }
+    $check('area5_f3_weak_callers', '5.1r-r4-all-weak-wrappers-scalar-array-params-marked', $allWrapperParamsMarked);
+})();
 
 // Surface 2: inspectRoute(), inspectRouteAsArray(), provenanceForRoute(), admittedPlanRecord() (shipped + qualification)
 foreach (['stringable' => $strRoute, 'bool' => true, 'int' => 0, 'float' => 1.0, 'null' => null, 'empty' => ''] as $lbl => $badRoute) {
@@ -892,6 +1712,16 @@ $rejectsC6('area5_f3_weak_callers', '5.6-b2-routeDto-non-step-element', C6Failur
 $rejectsC6('area5_f3_weak_callers', '5.6-b2-asmDto-non-route-element', C6FailureReason::MALFORMED_INPUT,
     static fn () => $weak['newAssemblyInspectionView'](null, 'shipped', '1A', 'd', null, [], [], [], ['mainnet/p2pkh' => 'not-a-route']));
 
+// Surface 6 (Issue #70 #7): Weak-caller rejection of mutable objects inside inspection DTOs & unoptedZeroNodeControl!
+$rejectsC6('area5_f3_weak_callers', '5.6-issue70-7-weak-stepDto-inputs-stdClass-rejected', C6FailureReason::MALFORMED_INPUT,
+    static fn () => $weak['newStepInspectionView'](0, ['s'], 'sha256', 'owned', null, null, [], [], null, ['bytes' => ['obj' => new \stdClass()]], []));
+$rejectsC6('area5_f3_weak_callers', '5.6-issue70-7-weak-stepDto-params-stdClass-rejected', C6FailureReason::MALFORMED_INPUT,
+    static fn () => $weak['newStepInspectionView'](0, ['s'], 'sha256', 'owned', null, null, [], [], null, [], ['ver' => ['obj' => new \stdClass()]]));
+$rejectsC6('area5_f3_weak_callers', '5.6-issue70-7-weak-routeDto-exports-stdClass-rejected', C6FailureReason::MALFORMED_INPUT,
+    static fn () => $weak['newRouteInspectionView']('mainnet/p2pkh', 'mainnet', 'p2pkh', 'r', 's', 'd', [], [], ['result' => ['obj' => new \stdClass()]]));
+$rejectsC6('area5_f3_weak_callers', '5.6-issue70-7-weak-unoptedZeroNodeControl-stdClass-rejected', C6FailureReason::MALFORMED_INPUT,
+    static fn () => $weak['buildUnoptedZeroNodePlanForControl']($syntheticNet, 'unopted-weak', ['address' => new \stdClass()], '1A'));
+
 // Surface 6 (B4): Deep `&`-alias detachment proof on StepInspectionView, RouteInspectionView,
 // AssemblyInspectionView, AND BoundRoutePlan::unoptedZeroNodeControl()!
 $b4PathSeg = 'admit';
@@ -1016,6 +1846,162 @@ foreach ([
     $rejectsC6('area5_f3_weak_callers', "5.6-nb2-request-path-$lbl", C6FailureReason::MALFORMED_INPUT,
         static fn () => $weak['newAdmittedPublicRequest']('mainnet', 'p2pkh', 'xpub-ok', $badPath));
 }
+
+// 5.7 PR #72 Round 2: weak-caller (declare(strict_types=0)) coverage through weak-caller-f3.php wrappers
+// for transitive trace redaction (wrapper closure frames included) and NB #3 malformed flow/binding shapes.
+(static function (
+    array $weak,
+    callable $assertR2LimitsRejection,
+    callable $check,
+    array $suite,
+    Network $syntheticNet,
+    ProviderWiring $wiringM06,
+): void {
+    $s = 'CANARY_R2_WEAK_SECRET_7f8g9h0j';
+    $custom1StepC2 = contracts();
+    $custom1StepC2['issue70-custom'] = signature(['bytes' => 'bytes'], [], ['digest' => 'digest32']);
+    $custom1StepC3 = semanticCatalogue();
+    $custom1StepC3['contracts']['issue70-custom'] = [
+        'inputs' => ['bytes' => 'bytes'],
+        'parameters' => [],
+        'outputs' => ['digest' => 'sha256-digest'],
+        'allowZeroStepExport' => false,
+    ];
+    $custom1StepFlows = [[
+        'id' => 'c1',
+        'contract' => 'issue70-custom',
+        'inputs' => ['bytes' => 'bytes'],
+        'parameters' => [],
+        'steps' => [[
+            'id' => 'h',
+            'kind' => 'capability',
+            'target' => 'sha256',
+            'inputs' => [['port' => 'bytes', 'source' => ['input', 'bytes']]],
+            'parameters' => [],
+        ]],
+        'outputs' => [['port' => 'digest', 'source' => ['output', 'h', 'digest']]],
+    ]];
+    $dtoWeakVectors = [
+        'step-occurrencePath' => static fn () => $weak['newStepInspectionView'](0, [$s], '', 'owned', null, null, [], [], null, [], []),
+        'step-providerContracts' => static fn () => $weak['newStepInspectionView'](0, ['s'], 'sha256', 'owned', null, null, [$s, 123], [], null, [], []),
+        'step-providerLabels' => static fn () => $weak['newStepInspectionView'](0, ['s'], 'sha256', '', null, null, [], ['sha256' => $s], null, [], []),
+        'route-targetsDigest' => static fn () => $weak['newRouteInspectionView']('', 'mainnet', 'p2pkh', 'r', 's', $s, [], [], []),
+        'route-occurrenceCompositionMap' => static fn () => $weak['newRouteInspectionView']('rk', 'mainnet', '', 'r', 's', 'd', ['k' => $s], [], []),
+        'route-steps' => static fn () => $weak['newRouteInspectionView']('rk', 'mainnet', 'p2pkh', 'r', 's', 'd', [], [$s], []),
+        'asm-providerBindings' => static fn () => $weak['newAssemblyInspectionView'](null, '', '1A', 'd', null, [], ['sha256' => $s], [], []),
+        'asm-capabilityDoubles' => static fn () => $weak['newAssemblyInspectionView'](null, 'b', '', 'd', null, [], [], ['sha256' => $s], []),
+        'asm-supportedRoutes' => static fn () => $weak['newAssemblyInspectionView'](null, 'b', '1A', '', null, [$s], [], [], []),
+    ];
+    foreach ($dtoWeakVectors as $wLabel => $wFn) {
+        $assertR2LimitsRejection('area5_f3_weak_callers', "5.7-r2-weak-dto-$wLabel", C6FailureReason::MALFORMED_INPUT, $wFn, [$s]);
+    }
+
+    $assertR2LimitsRejection('area5_f3_weak_callers', '5.7-r2-weak-buildUnopted-outputs-policy-canary', C6FailureReason::MALFORMED_INPUT,
+        static fn () => $weak['buildUnoptedZeroNodePlanForControl']($syntheticNet, $s, ['keep' => $s, 'bad' => new \stdClass()], '1A'),
+        [$s]);
+    $assertR2LimitsRejection('area5_f3_weak_callers', '5.7-r2-weak-buildUnopted-1B-scalar-output-compile', C6FailureReason::INTERNAL_FAILURE,
+        static fn () => $weak['buildUnoptedZeroNodePlanForControl']($syntheticNet, 'pol', ['address' => $s], '1B'),
+        [$s]);
+    $badWeakTargets = [['at' => ['pick'], 'composition' => $s . ' invalid']];
+    $assertR2LimitsRejection('area5_f3_weak_callers', '5.7-r2-weak-buildOptIn-targets-policy-canary', C6FailureReason::INVALID_DEFINITION,
+        static fn () => $weak['buildOptInZeroNodePlan']($suite['flows'], 'parent', $badWeakTargets, $syntheticNet, $s, $suite['c2Contracts'], $suite['c3Catalogue'], true, '1A'),
+        [$s]);
+    $assertR2LimitsRejection('area5_f3_weak_callers', '5.7-r2-weak-fromCustomRoute-targets-policy-canary', C6FailureReason::INVALID_DEFINITION,
+        static fn () => $weak['boundRoutePlanFromCustomRoute']($custom1StepFlows, 'c1', $badWeakTargets, $syntheticNet, $s, $custom1StepC2, $custom1StepC3, '1A'),
+        [$s]);
+
+    $unoptedWeakPlan = $weak['buildUnoptedZeroNodePlanForControl']($syntheticNet, 'pol', ['address' => new ProbeRootInput($s)], '1A');
+    $assertR2LimitsRejection('area5_f3_weak_callers', '5.7-r2-weak-zeroNodeDispatch-plan-canary', C6FailureReason::INTERNAL_FAILURE,
+        static fn () => $weak['zeroNodeDispatch']('1A', $unoptedWeakPlan, [], [], $wiringM06),
+        [$s]);
+    $assertR2LimitsRejection('area5_f3_weak_callers', '5.7-r2-weak-executeRawPlan-nodes-policy-canary', C6FailureReason::INTERNAL_FAILURE,
+        static fn () => $weak['executeRawPlan'](
+            [new \M05C2Lab\ProbeCapabilityNode(['p'], 'sha256', ['bytes' => new ProbeRootInput($s)], [])],
+            [], false, [], [], $wiringM06, [], $syntheticNet, $s
+        ),
+        [$s]);
+
+    // NB #3 malformed vectors replayed from genuine weak-typing call sites (zero eval)
+    $weakFlowVectors = [
+        'missing-contract' => [static function (array $f): array { unset($f[0]['contract']); return $f; }, null],
+        'array-contract' => [static function (array $f): array { $f[0]['contract'] = []; return $f; }, null],
+        'stdclass-contract' => [static function (array $f): array { $f[0]['contract'] = new \stdClass(); return $f; }, null],
+        'missing-inputs' => [static function (array $f): array { unset($f[0]['inputs']); return $f; }, null],
+        'missing-parameters' => [static function (array $f): array { unset($f[0]['parameters']); return $f; }, null],
+        'missing-outputs' => [static function (array $f): array { unset($f[0]['outputs']); return $f; }, null],
+        'string-outputs' => [static function (array $f): array { $f[0]['outputs'] = 'bad'; return $f; }, null],
+        'int-outputs' => [static function (array $f): array { $f[0]['outputs'] = 5; return $f; }, null],
+        'out-string-entry' => [static function (array $f): array { $f[0]['outputs'] = ['bad']; return $f; }, null],
+        'out-stdclass-entry' => [static function (array $f): array { $f[0]['outputs'] = [new \stdClass()]; return $f; }, null],
+        'out-missing-port' => [static function (array $f): array { $f[0]['outputs'] = [['source' => ['output', 'h', 'digest']]]; return $f; }, null],
+        'out-missing-source' => [static function (array $f): array { $f[0]['outputs'] = [['port' => 'digest']]; return $f; }, null],
+        'in-string-entry' => [static function (array $f): array { $f[0]['steps'][0]['inputs'] = ['bad']; return $f; }, null],
+        'in-stdclass-entry' => [static function (array $f): array { $f[0]['steps'][0]['inputs'] = [new \stdClass()]; return $f; }, null],
+        'in-missing-source' => [static function (array $f): array { $f[0]['steps'][0]['inputs'] = [['port' => 'bytes']]; return $f; }, null],
+        'param-string-entry' => [static function (array $f): array { $f[0]['steps'][0]['parameters'] = ['bad']; return $f; }, null],
+        'c2-missing-inputs' => [null, static function (array $c): array { unset($c['issue70-custom']['inputs']); return $c; }],
+        'c2-missing-parameters' => [null, static function (array $c): array { unset($c['issue70-custom']['parameters']); return $c; }],
+        'c2-missing-outputs' => [null, static function (array $c): array { unset($c['issue70-custom']['outputs']); return $c; }],
+    ];
+    foreach ($weakFlowVectors as $wvLabel => [$fMut, $cMut]) {
+        $wf = $fMut !== null ? $fMut($custom1StepFlows) : $custom1StepFlows;
+        $wc = $cMut !== null ? $cMut($custom1StepC2) : $custom1StepC2;
+        $wf[0]['r2CanaryTag'] = $s;
+        $box = new \stdClass();
+        $box->b = 4;
+        $assertR2LimitsRejection('area5_f3_weak_callers', "5.7-r2-weak-expand-$wvLabel", C6FailureReason::INVALID_DEFINITION,
+            static function () use ($weak, $wf, $wc, $box): void {
+                $weak['expandFlowWithLimits']($wf, 'c1', [], 'synthetic', AssemblyLimits::defaultLimits(), $box->b, $wc);
+            },
+            [$s],
+            null,
+            static fn (): int => $box->b,
+            4,
+            true,
+        );
+        $assertR2LimitsRejection('area5_f3_weak_callers', "5.7-r2-weak-customRoute-$wvLabel", C6FailureReason::INVALID_DEFINITION,
+            static fn () => $weak['boundRoutePlanFromCustomRoute']($wf, 'c1', [], $syntheticNet, $s, $wc, $custom1StepC3, '1A'),
+            [$s],
+            null,
+            null,
+            null,
+            true,
+        );
+    }
+
+    $weakOptTargets = [['at' => ['pick'], 'composition' => 'left']];
+    $weakOptVectors = [
+        'child-missing-inputs' => static function (array $f): array { unset($f['left']['inputs']); return $f; },
+        'child-missing-outputs' => static function (array $f): array { unset($f['left']['outputs']); return $f; },
+        'child-out-string-entry' => static function (array $f): array { $f['left']['outputs'] = ['bad']; return $f; },
+        'child-out-stdclass' => static function (array $f): array { $f['left']['outputs'] = [new \stdClass()]; return $f; },
+        'root-step-input-missing-port' => static function (array $f): array { $f['parent']['steps'][0]['inputs'] = [['source' => ['input', 'left']]]; return $f; },
+        'root-step-param-missing-source' => static function (array $f): array { $f['parent']['steps'][0]['parameters'] = [['port' => 'p']]; return $f; },
+    ];
+    foreach ($weakOptVectors as $woLabel => $woMut) {
+        $of = $woMut($suite['flows']);
+        $of['parent']['r2CanaryTag'] = $s;
+        $assertR2LimitsRejection('area5_f3_weak_callers', "5.7-r2-weak-buildOptIn-$woLabel", C6FailureReason::INVALID_DEFINITION,
+            static fn () => $weak['buildOptInZeroNodePlan'](
+                $of, 'parent', $weakOptTargets, $syntheticNet, $s, $suite['c2Contracts'], $suite['c3Catalogue'], true, '1A'
+            ),
+            [$s],
+            null,
+            null,
+            null,
+            true,
+        );
+    }
+
+    $okBox = new \stdClass();
+    $okBox->b = 0;
+    $okWeakExpand = $weak['expandFlowWithLimits']($custom1StepFlows, 'c1', [], 'synthetic', AssemblyLimits::defaultLimits(), $okBox->b, $custom1StepC2);
+    $check('area5_f3_weak_callers', '5.7-r2-weak-expandFlowWithLimits-valid-flow-succeeds',
+        count($okWeakExpand['nodes']) === 1 && $okBox->b === 1
+    );
+    unset($unoptedWeakPlan, $okWeakExpand, $okBox);
+})($weak, $assertR2LimitsRejection, $check, $suite, $syntheticNet, $wiringM06);
+unset($assertR2LimitsRejection, $r2NeedleInTraceArgs);
 
 // =========================================================================
 // ISOLATED enforceExpansionLimits() OVERHEAD ON M07 (500 Ops)

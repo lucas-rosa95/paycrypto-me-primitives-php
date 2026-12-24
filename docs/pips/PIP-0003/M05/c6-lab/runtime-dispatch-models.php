@@ -228,7 +228,7 @@ final readonly class C6PublicAddressResult
     public array $relativePath;
 
     public function __construct(
-        mixed $address,
+        #[\SensitiveParameter] mixed $address,
         mixed $network,
         mixed $policy,
         #[\SensitiveParameter] mixed $relativePath,
@@ -338,10 +338,10 @@ final readonly class C6ExtendedPublicNode
     public string $publicKey;
 
     public function __construct(
-        mixed $version,
-        mixed $depth,
-        mixed $parentFingerprint,
-        mixed $childNumber,
+        #[\SensitiveParameter] mixed $version,
+        #[\SensitiveParameter] mixed $depth,
+        #[\SensitiveParameter] mixed $parentFingerprint,
+        #[\SensitiveParameter] mixed $childNumber,
         #[\SensitiveParameter] mixed $chainCode,
         #[\SensitiveParameter] mixed $publicKey,
     ) {
@@ -698,23 +698,93 @@ function providerLabel(object $provider): string
 }
 
 /**
- * Deeply detaches an array by rebuilding every nested array by value,
- * stripping any PHP `&` reference slots from caller-supplied arrays.
+ * Deeply detaches a scalar/array tree by rebuilding every nested array by value,
+ * stripping any PHP `&` reference slots from caller-supplied arrays and rejecting
+ * objects or resources (including closed resources) with MALFORMED_INPUT.
  *
  * @param array<int|string, mixed> $input
  * @return array<int|string, mixed>
  */
-function detachArrayDeep(array $input): array
+function detachArrayDeep(#[\SensitiveParameter] array $input): array
 {
     $out = [];
     foreach ($input as $k => $v) {
-        $out[$k] = is_array($v) ? detachArrayDeep($v) : $v;
+        if (is_array($v)) {
+            $out[$k] = detachArrayDeep($v);
+        } elseif ($v === null || is_scalar($v)) {
+            $out[$k] = $v;
+        } else {
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+        }
+    }
+    return $out;
+}
+
+/**
+ * Validates and deeply detaches a readonly C2 resolved origin object.
+ * - ProbeRootInput / ProbeRootParameter: returned as-is (readonly scalar string properties only).
+ * - ProbeOutputOrigin: validates non-empty list of non-empty strings without '/' or NUL and rebuilds
+ *   the path by value (stripping `&`-aliases and rejecting nested objects/resources/arrays).
+ * - ProbeFieldProjection: recursively validates & rebuilds $from (rejecting array/non-origin $from).
+ * Returns null if $value is not one of the four C2 origin classes.
+ */
+function detachImmutableC2Origin(#[\SensitiveParameter] mixed $value): ProbeRootInput|ProbeRootParameter|ProbeOutputOrigin|ProbeFieldProjection|null
+{
+    if ($value instanceof ProbeRootInput || $value instanceof ProbeRootParameter) {
+        return $value;
+    }
+    if ($value instanceof ProbeOutputOrigin) {
+        if (!is_array($value->path) || $value->path === [] || !array_is_list($value->path)) {
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+        }
+        $detachedPath = [];
+        foreach ($value->path as $seg) {
+            if (!is_string($seg) || $seg === '' || str_contains($seg, "\0") || str_contains($seg, '/')) {
+                throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+            }
+            $detachedPath[] = '' . $seg;
+        }
+        return new ProbeOutputOrigin($detachedPath, '' . $value->port);
+    }
+    if ($value instanceof ProbeFieldProjection) {
+        $detachedFrom = detachImmutableC2Origin($value->from);
+        if ($detachedFrom === null) {
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+        }
+        return new ProbeFieldProjection($detachedFrom, '' . $value->field);
+    }
+    return null;
+}
+
+/**
+ * Deeply detaches caller-supplied outputs for BoundRoutePlan::unoptedZeroNodeControl(),
+ * stripping PHP `&` reference slots while allowing ONLY validated & rebuilt readonly C2 origin objects,
+ * scalars, null, or nested arrays thereof — rejecting arbitrary objects (e.g. \stdClass) and resources.
+ *
+ * @param array<int|string, mixed> $input
+ * @return array<int|string, mixed>
+ */
+function detachUnoptedControlOutputs(#[\SensitiveParameter] array $input): array
+{
+    $out = [];
+    foreach ($input as $k => $v) {
+        if (is_array($v)) {
+            $out[$k] = detachUnoptedControlOutputs($v);
+        } elseif ($v === null || is_scalar($v)) {
+            $out[$k] = $v;
+        } else {
+            $detachedOrigin = detachImmutableC2Origin($v);
+            if ($detachedOrigin === null) {
+                throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+            }
+            $out[$k] = $detachedOrigin;
+        }
     }
     return $out;
 }
 
 /** @return array<string, mixed> Deep-detached scalar description of a C2 resolved origin record. */
-function detachOriginForInspection(mixed $origin): array
+function detachOriginForInspection(#[\SensitiveParameter] mixed $origin): array
 {
     if ($origin instanceof ProbeRootInput) {
         return ['kind' => 'root-input', 'port' => $origin->port];
@@ -756,17 +826,17 @@ final readonly class StepInspectionView
     public array $parameters;
 
     public function __construct(
-        mixed $index,
-        mixed $occurrencePath,
-        mixed $capability,
-        mixed $ownership,
-        mixed $providerContract,
-        mixed $providerLabel,
-        mixed $providerContracts,
-        mixed $providerLabels,
-        mixed $tier2DoubleLabel,
-        mixed $inputs,
-        mixed $parameters,
+        #[\SensitiveParameter] mixed $index,
+        #[\SensitiveParameter] mixed $occurrencePath,
+        #[\SensitiveParameter] mixed $capability,
+        #[\SensitiveParameter] mixed $ownership,
+        #[\SensitiveParameter] mixed $providerContract,
+        #[\SensitiveParameter] mixed $providerLabel,
+        #[\SensitiveParameter] mixed $providerContracts,
+        #[\SensitiveParameter] mixed $providerLabels,
+        #[\SensitiveParameter] mixed $tier2DoubleLabel,
+        #[\SensitiveParameter] mixed $inputs,
+        #[\SensitiveParameter] mixed $parameters,
     ) {
         if (!is_int($index) || $index < 0
             || !is_array($occurrencePath) || !array_is_list($occurrencePath)
@@ -864,15 +934,15 @@ final readonly class RouteInspectionView
     public array $exports;
 
     public function __construct(
-        mixed $routeKey,
-        mixed $networkId,
-        mixed $policy,
-        mixed $root,
-        mixed $bindingSetId,
-        mixed $targetsDigest,
-        mixed $occurrenceCompositionMap,
-        mixed $steps,
-        mixed $exports,
+        #[\SensitiveParameter] mixed $routeKey,
+        #[\SensitiveParameter] mixed $networkId,
+        #[\SensitiveParameter] mixed $policy,
+        #[\SensitiveParameter] mixed $root,
+        #[\SensitiveParameter] mixed $bindingSetId,
+        #[\SensitiveParameter] mixed $targetsDigest,
+        #[\SensitiveParameter] mixed $occurrenceCompositionMap,
+        #[\SensitiveParameter] mixed $steps,
+        #[\SensitiveParameter] mixed $exports,
     ) {
         if (!is_string($routeKey) || $routeKey === ''
             || !is_string($networkId) || $networkId === ''
@@ -951,15 +1021,15 @@ final readonly class AssemblyInspectionView
     public array $routes;
 
     public function __construct(
-        mixed $revisionId,
-        mixed $boundaryKind,
-        mixed $executionMode,
-        mixed $catalogueDigest,
-        mixed $preludeCapability,
-        mixed $supportedRoutes,
-        mixed $providerBindings,
-        mixed $capabilityDoubles,
-        mixed $routes,
+        #[\SensitiveParameter] mixed $revisionId,
+        #[\SensitiveParameter] mixed $boundaryKind,
+        #[\SensitiveParameter] mixed $executionMode,
+        #[\SensitiveParameter] mixed $catalogueDigest,
+        #[\SensitiveParameter] mixed $preludeCapability,
+        #[\SensitiveParameter] mixed $supportedRoutes,
+        #[\SensitiveParameter] mixed $providerBindings,
+        #[\SensitiveParameter] mixed $capabilityDoubles,
+        #[\SensitiveParameter] mixed $routes,
     ) {
         if (($revisionId !== null && (!is_string($revisionId) || $revisionId === ''))
             || !is_string($boundaryKind) || $boundaryKind === ''
@@ -1047,7 +1117,7 @@ enum CapabilityOp: int
     case MAKE_RESULT = 11;
     case SECOND_RESULT_FIXTURE = 12;
 
-    public static function fromCapability(mixed $capability): self
+    public static function fromCapability(#[\SensitiveParameter] mixed $capability): self
     {
         if (!is_string($capability)) {
             throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
@@ -1163,7 +1233,7 @@ final readonly class CompiledRoutePlan
      * @param list<ProbeCapabilityNode> $nodes
      * @param array<string, mixed> $outputs
      */
-    public static function compile(array $nodes, array $outputs): self
+    public static function compile(#[\SensitiveParameter] array $nodes, #[\SensitiveParameter] array $outputs): self
     {
         $slotByOccurrence = [];
         $steps = [];
@@ -1215,7 +1285,7 @@ final readonly class CompiledRoutePlan
     }
 
     /** @param array<string, array{0: int, 1: string}> $slotByOccurrence */
-    private static function compileBinding(string $port, mixed $origin, array $slotByOccurrence): CompiledBinding
+    private static function compileBinding(#[\SensitiveParameter] string $port, #[\SensitiveParameter] mixed $origin, #[\SensitiveParameter] array $slotByOccurrence): CompiledBinding
     {
         $field = null;
         if ($origin instanceof ProbeFieldProjection) {
@@ -1269,7 +1339,7 @@ final readonly class ClosureRoutePipeline
      * @param list<ProbeCapabilityNode> $nodes
      * @param array<string, mixed> $outputs
      */
-    public static function compile(array $nodes, array $outputs): self
+    public static function compile(#[\SensitiveParameter] array $nodes, #[\SensitiveParameter] array $outputs): self
     {
         $stepClosures = [];
         foreach ($nodes as $node) {
@@ -1294,11 +1364,11 @@ final readonly class ClosureRoutePipeline
             $stepClosures[] = static function (
                 #[\SensitiveParameter] array &$frame,
                 #[\SensitiveParameter] array $rootInputs,
-                array $rootParams,
+                #[\SensitiveParameter] array $rootParams,
                 #[\SensitiveParameter] ProviderWiring $wiring,
                 #[\SensitiveParameter] array $capabilityDoubles,
                 Network $boundNetwork,
-                string $policy,
+                #[\SensitiveParameter] string $policy,
                 #[\SensitiveParameter] ?array $expectedPath,
                 ?AuditExecutionLog $log,
                 C6DefectPolicy $defectPolicy,
@@ -1339,7 +1409,7 @@ final readonly class ClosureRoutePipeline
         $exportClosure = static function (
             #[\SensitiveParameter] array $frame,
             #[\SensitiveParameter] array $rootInputs,
-            array $rootParams,
+            #[\SensitiveParameter] array $rootParams,
             C6DefectPolicy $defectPolicy,
         ) use ($exportResolvers): array {
             $result = [];
@@ -1352,7 +1422,7 @@ final readonly class ClosureRoutePipeline
         return new self($stepClosures, $exportClosure);
     }
 
-    private static function buildOriginResolver(mixed $origin): \Closure
+    private static function buildOriginResolver(#[\SensitiveParameter] mixed $origin): \Closure
     {
         if ($origin instanceof ProbeFieldProjection) {
             $inner = self::buildOriginResolver($origin->from);
@@ -1360,7 +1430,7 @@ final readonly class ClosureRoutePipeline
             return static function (
                 #[\SensitiveParameter] array $frame,
                 #[\SensitiveParameter] array $rootInputs,
-                array $rootParams,
+                #[\SensitiveParameter] array $rootParams,
                 C6DefectPolicy $defectPolicy,
             ) use ($inner, $field): mixed {
                 $base = $inner($frame, $rootInputs, $rootParams, $defectPolicy);
@@ -1372,7 +1442,7 @@ final readonly class ClosureRoutePipeline
             return static function (
                 #[\SensitiveParameter] array $frame,
                 #[\SensitiveParameter] array $rootInputs,
-                array $rootParams,
+                #[\SensitiveParameter] array $rootParams,
                 C6DefectPolicy $defectPolicy,
             ) use ($port): mixed {
                 if (!array_key_exists($port, $rootInputs)) {
@@ -1386,7 +1456,7 @@ final readonly class ClosureRoutePipeline
             return static function (
                 #[\SensitiveParameter] array $frame,
                 #[\SensitiveParameter] array $rootInputs,
-                array $rootParams,
+                #[\SensitiveParameter] array $rootParams,
                 C6DefectPolicy $defectPolicy,
             ) use ($port): mixed {
                 if (!array_key_exists($port, $rootParams)) {
@@ -1401,7 +1471,7 @@ final readonly class ClosureRoutePipeline
             return static function (
                 #[\SensitiveParameter] array $frame,
                 #[\SensitiveParameter] array $rootInputs,
-                array $rootParams,
+                #[\SensitiveParameter] array $rootParams,
                 C6DefectPolicy $defectPolicy,
             ) use ($occKey, $port): mixed {
                 if (!isset($frame[$occKey]) || !array_key_exists($port, $frame[$occKey])) {
@@ -1469,10 +1539,10 @@ final readonly class BoundRoutePlan
      * }
      */
     public static function buildVerifiedAssemblyData(
-        array $source,
+        #[\SensitiveParameter] array $source,
         NetworkDefinitions $definitions,
-        array $bindingRows,
-        ?array $allowedPolicies,
+        #[\SensitiveParameter] array $bindingRows,
+        #[\SensitiveParameter] ?array $allowedPolicies,
         mixed $expectedBodyContract,
         mixed $requireNetworkPolicyVersion,
         mixed $c4PublicAddressMode,
@@ -1702,15 +1772,15 @@ final readonly class BoundRoutePlan
      * @param array<string, mixed> $c3Catalogue
      */
     public static function fromVerifiedZeroNodeOptIn(
-        array $normalizedFlows,
-        mixed $root,
-        array $targets,
+        #[\SensitiveParameter] array $normalizedFlows,
+        #[\SensitiveParameter] mixed $root,
+        #[\SensitiveParameter] array $targets,
         Network $network,
-        mixed $policy,
-        array $c2Contracts,
-        array $c3Catalogue,
-        mixed $explicitContractOptIn,
-        mixed $executionMode = '1A',
+        #[\SensitiveParameter] mixed $policy,
+        #[\SensitiveParameter] array $c2Contracts,
+        #[\SensitiveParameter] array $c3Catalogue,
+        #[\SensitiveParameter] mixed $explicitContractOptIn,
+        #[\SensitiveParameter] mixed $executionMode = '1A',
         ?AssemblyLimits $limits = null,
     ): self {
         if (!is_string($root) || $root === ''
@@ -1731,11 +1801,18 @@ final readonly class BoundRoutePlan
             throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'unknown-root');
         }
         $contract = $normalizedFlows[$root]['contract'];
-        if (($c2Contracts[$contract]['testEmptySteps'] ?? false) !== true
-            || ($c3Catalogue['contracts'][$contract]['allowZeroStepExport'] ?? false) !== true
+        $c2Spec = $c2Contracts[$contract] ?? null;
+        $c3Spec = (isset($c3Catalogue['contracts']) && is_array($c3Catalogue['contracts']))
+            ? ($c3Catalogue['contracts'][$contract] ?? null)
+            : null;
+        if (!is_array($c2Spec) || !is_array($c3Spec)
+            || ($c2Spec['testEmptySteps'] ?? false) !== true
+            || ($c3Spec['allowZeroStepExport'] ?? false) !== true
         ) {
             throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'zero-node-contract-not-opted-in');
         }
+
+        validateAndIndexTargets($targets);
 
         $effectiveLimits = $limits ?? AssemblyLimits::defaultLimits();
         $budget = 0;
@@ -1753,15 +1830,25 @@ final readonly class BoundRoutePlan
         // Mandatory C3 export-origin proof BEFORE granting zeroNodeOptIn = true on BoundRoutePlan!
         try {
             BoundedLineageChecker::verify($plan, $contract, null, $c3Catalogue);
-        } catch (SemanticRejected $e) {
+            $targetsDigest = canonicalTargetsDigest($targets);
+        } catch (C6PrimitivesException $e) {
+            throw $e;
+        } catch (SemanticRejected|OwnershipRejected|Rejected $e) {
             throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, $e->reason);
+        } catch (ProvisioningException $e) {
+            throw new C6PrimitivesException(
+                failureReasonFromName($e->reason, C6FailureReason::INVALID_DEFINITION),
+                $e->detail ?? $e->reason,
+            );
+        } catch (\Throwable) {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-semantic-catalogue');
         }
 
         $prov = new PlanProvenance(
             hash('sha256', 'zero-node-opt-in:' . $root . ':' . $contract),
             'zero_node_opt_in',
             $root,
-            canonicalTargetsDigest($targets),
+            $targetsDigest,
             [],
             null,
         );
@@ -1786,15 +1873,15 @@ final readonly class BoundRoutePlan
      */
     public static function unoptedZeroNodeControl(
         Network $network,
-        mixed $policy,
-        mixed $outputs,
-        mixed $executionMode = '1A',
+        #[\SensitiveParameter] mixed $policy,
+        #[\SensitiveParameter] mixed $outputs,
+        #[\SensitiveParameter] mixed $executionMode = '1A',
     ): self {
         if (!is_string($policy) || $policy === '' || !is_array($outputs)) {
             throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
         }
         $mode = validateExecutionMode($executionMode);
-        $detachedOutputs = detachArrayDeep($outputs);
+        $detachedOutputs = detachUnoptedControlOutputs($outputs);
         $prov = new PlanProvenance(
             hash('sha256', 'zero-node-unopted-control'),
             'zero_node_control',
@@ -1828,14 +1915,14 @@ final readonly class BoundRoutePlan
      * @param array<string, mixed> $c3Catalogue
      */
     public static function fromVerifiedCustomRoute(
-        array $normalizedFlows,
-        mixed $root,
-        array $targets,
+        #[\SensitiveParameter] array $normalizedFlows,
+        #[\SensitiveParameter] mixed $root,
+        #[\SensitiveParameter] array $targets,
         Network $network,
-        mixed $policy,
-        array $c2Contracts,
-        array $c3Catalogue,
-        mixed $executionMode = '1A',
+        #[\SensitiveParameter] mixed $policy,
+        #[\SensitiveParameter] array $c2Contracts,
+        #[\SensitiveParameter] array $c3Catalogue,
+        #[\SensitiveParameter] mixed $executionMode = '1A',
         ?AssemblyLimits $limits = null,
     ): self {
         if (!is_string($root) || $root === '' || !is_string($policy) || $policy === '') {
@@ -1852,6 +1939,8 @@ final readonly class BoundRoutePlan
         if ($rootContract === null) {
             throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'unknown-root');
         }
+
+        validateAndIndexTargets($targets);
 
         $effectiveLimits = $limits ?? AssemblyLimits::defaultLimits();
         $budget = 0;
@@ -1870,15 +1959,25 @@ final readonly class BoundRoutePlan
         }
         try {
             BoundedLineageChecker::verify($plan, $rootContract, null, $c3Catalogue);
-        } catch (SemanticRejected $e) {
+            $targetsDigest = canonicalTargetsDigest($targets);
+        } catch (C6PrimitivesException $e) {
+            throw $e;
+        } catch (SemanticRejected|OwnershipRejected|Rejected $e) {
             throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, $e->reason);
+        } catch (ProvisioningException $e) {
+            throw new C6PrimitivesException(
+                failureReasonFromName($e->reason, C6FailureReason::INVALID_DEFINITION),
+                $e->detail ?? $e->reason,
+            );
+        } catch (\Throwable) {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-semantic-catalogue');
         }
 
         $prov = new PlanProvenance(
             hash('sha256', 'verified-custom-route:' . $root . ':' . $rootContract),
             'verified_custom_route',
             $root,
-            canonicalTargetsDigest($targets),
+            $targetsDigest,
             [],
             null,
         );
@@ -1933,8 +2032,8 @@ final readonly class UncheckedRouteArrayPlan
      */
     public function invokeDirect(
         #[\SensitiveParameter] array $rootInputs,
-        array $rootParams,
-        ProviderWiring $wiring,
+        #[\SensitiveParameter] array $rootParams,
+        #[\SensitiveParameter] ProviderWiring $wiring,
         Network $network,
         mixed $policy,
         #[\SensitiveParameter] ?array $expectedPath = null,
@@ -1962,7 +2061,7 @@ final readonly class UncheckedRouteArrayPlan
 // Pure Connection-Driven Capability Step Execution & Shared Frame Helpers
 // =========================================================================
 
-function handleOwnedDefect(string $diagnostic, C6DefectPolicy $policy): never
+function handleOwnedDefect(#[\SensitiveParameter] string $diagnostic, C6DefectPolicy $policy): never
 {
     if ($policy === C6DefectPolicy::RAW_ERROR_CONTROL) {
         throw new \Error('RAW_OWNED_DEFECT:' . $diagnostic);
@@ -1970,7 +2069,7 @@ function handleOwnedDefect(string $diagnostic, C6DefectPolicy $policy): never
     throw new C6PrimitivesException(C6FailureReason::INTERNAL_FAILURE);
 }
 
-function projectFieldValue(#[\SensitiveParameter] mixed $base, string $field, C6DefectPolicy $defectPolicy): mixed
+function projectFieldValue(#[\SensitiveParameter] mixed $base, #[\SensitiveParameter] string $field, C6DefectPolicy $defectPolicy): mixed
 {
     if ($base instanceof Network) {
         try {
@@ -2270,14 +2369,14 @@ function validateStepOutputContract(CapabilityOp $op, #[\SensitiveParameter] mix
  */
 function invokeCapabilityStep(
     CapabilityOp $op,
-    string $capability,
-    array $at,
+    #[\SensitiveParameter] string $capability,
+    #[\SensitiveParameter] array $at,
     #[\SensitiveParameter] array $inputs,
-    array $parameters,
+    #[\SensitiveParameter] array $parameters,
     #[\SensitiveParameter] ProviderWiring $wiring,
     #[\SensitiveParameter] array $capabilityDoubles,
     Network $boundNetwork,
-    string $policy,
+    #[\SensitiveParameter] string $policy,
     #[\SensitiveParameter] ?array $expectedPath,
     ?AuditExecutionLog $log,
     C6DefectPolicy $defectPolicy = C6DefectPolicy::NORMALIZE_INTERNAL_FAILURE,
@@ -2465,9 +2564,9 @@ final class DirectNodeFrameExecutor
      * @return array<string, mixed>
      */
     public static function execute(
-        BoundRoutePlan $plan,
+        #[\SensitiveParameter] BoundRoutePlan $plan,
         #[\SensitiveParameter] array $rootInputs,
-        array $rootParams,
+        #[\SensitiveParameter] array $rootParams,
         #[\SensitiveParameter] ProviderWiring $wiring,
         #[\SensitiveParameter] array $capabilityDoubles = [],
         #[\SensitiveParameter] ?array $expectedPath = null,
@@ -2504,15 +2603,15 @@ final class DirectNodeFrameExecutor
      * @return array<string, mixed>
      */
     public static function executeRawPlan(
-        array $nodes,
-        array $outputs,
-        mixed $zeroNodeOptIn,
+        #[\SensitiveParameter] array $nodes,
+        #[\SensitiveParameter] array $outputs,
+        #[\SensitiveParameter] mixed $zeroNodeOptIn,
         #[\SensitiveParameter] array $rootInputs,
-        array $rootParams,
+        #[\SensitiveParameter] array $rootParams,
         #[\SensitiveParameter] ProviderWiring $wiring,
         #[\SensitiveParameter] array $capabilityDoubles,
         Network $boundNetwork,
-        mixed $policy,
+        #[\SensitiveParameter] mixed $policy,
         #[\SensitiveParameter] ?array $expectedPath = null,
         ?AuditExecutionLog $log = null,
         C6DefectPolicy $defectPolicy = C6DefectPolicy::NORMALIZE_INTERNAL_FAILURE,
@@ -2580,10 +2679,10 @@ final class DirectNodeFrameExecutor
      * @param array<string, mixed> $rootParams
      */
     private static function readOrigin(
-        mixed $origin,
+        #[\SensitiveParameter] mixed $origin,
         #[\SensitiveParameter] array $frame,
         #[\SensitiveParameter] array $rootInputs,
-        array $rootParams,
+        #[\SensitiveParameter] array $rootParams,
         C6DefectPolicy $defectPolicy,
     ): mixed {
         if ($origin instanceof ProbeFieldProjection) {
@@ -2627,9 +2726,9 @@ final class SlotCompiledExecutor
      * @return array<string, mixed>
      */
     public static function execute(
-        BoundRoutePlan $plan,
+        #[\SensitiveParameter] BoundRoutePlan $plan,
         #[\SensitiveParameter] array $rootInputs,
-        array $rootParams,
+        #[\SensitiveParameter] array $rootParams,
         #[\SensitiveParameter] ProviderWiring $wiring,
         #[\SensitiveParameter] array $capabilityDoubles = [],
         #[\SensitiveParameter] ?array $expectedPath = null,
@@ -2692,10 +2791,10 @@ final class SlotCompiledExecutor
      * @param array<string, mixed> $rootParams
      */
     private static function readBinding(
-        CompiledBinding $binding,
+        #[\SensitiveParameter] CompiledBinding $binding,
         #[\SensitiveParameter] array $slots,
         #[\SensitiveParameter] array $rootInputs,
-        array $rootParams,
+        #[\SensitiveParameter] array $rootParams,
         C6DefectPolicy $defectPolicy,
     ): mixed {
         if ($binding->kind === CompiledBinding::SOURCE_SLOT) {
@@ -2737,9 +2836,9 @@ final class ClosurePipelineExecutor
      * @return array<string, mixed>
      */
     public static function execute(
-        BoundRoutePlan $plan,
+        #[\SensitiveParameter] BoundRoutePlan $plan,
         #[\SensitiveParameter] array $rootInputs,
-        array $rootParams,
+        #[\SensitiveParameter] array $rootParams,
         #[\SensitiveParameter] ProviderWiring $wiring,
         #[\SensitiveParameter] array $capabilityDoubles = [],
         #[\SensitiveParameter] ?array $expectedPath = null,
@@ -2786,10 +2885,10 @@ final class ClosurePipelineExecutor
  * @return array<string, mixed>
  */
 function dispatchBoundRoutePlan(
-    mixed $executionMode,
-    BoundRoutePlan $plan,
+    #[\SensitiveParameter] mixed $executionMode,
+    #[\SensitiveParameter] BoundRoutePlan $plan,
     #[\SensitiveParameter] array $rootInputs,
-    array $rootParams,
+    #[\SensitiveParameter] array $rootParams,
     #[\SensitiveParameter] ProviderWiring $wiring,
     #[\SensitiveParameter] array $capabilityDoubles = [],
     #[\SensitiveParameter] ?array $expectedPath = null,
@@ -2866,7 +2965,7 @@ final class CompactSlotLoweringControl
      *     exportSlot: ?int
      * }
      */
-    public static function compileTuplePlan(array $nodes, array $outputs): array
+    public static function compileTuplePlan(#[\SensitiveParameter] array $nodes, #[\SensitiveParameter] array $outputs): array
     {
         $slotByOccurrence = [];
         $steps = [];
@@ -2912,7 +3011,7 @@ final class CompactSlotLoweringControl
      * @param array<string, array{0: int, 1: string}> $slotByOccurrence
      * @return array{0: string, 1: int, 2: string|int, 3: ?string}
      */
-    private static function compileBindingTuple(string $port, mixed $origin, array $slotByOccurrence): array
+    private static function compileBindingTuple(#[\SensitiveParameter] string $port, #[\SensitiveParameter] mixed $origin, #[\SensitiveParameter] array $slotByOccurrence): array
     {
         $field = null;
         if ($origin instanceof ProbeFieldProjection) {
@@ -2961,13 +3060,13 @@ final class CompactSlotLoweringControl
      * @return array<string, mixed>
      */
     public static function executeTuplePlan(
-        array $tuplePlan,
-        mixed $zeroNodeOptIn,
+        #[\SensitiveParameter] array $tuplePlan,
+        #[\SensitiveParameter] mixed $zeroNodeOptIn,
         #[\SensitiveParameter] array $rootInputs,
-        array $rootParams,
+        #[\SensitiveParameter] array $rootParams,
         #[\SensitiveParameter] ProviderWiring $wiring,
         Network $boundNetwork,
-        mixed $policy,
+        #[\SensitiveParameter] mixed $policy,
         #[\SensitiveParameter] array $capabilityDoubles = [],
         #[\SensitiveParameter] ?array $expectedPath = null,
         ?AuditExecutionLog $log = null,
@@ -3031,10 +3130,10 @@ final class CompactSlotLoweringControl
      * @param array<string, mixed> $rootParams
      */
     private static function readTupleBinding(
-        array $binding,
+        #[\SensitiveParameter] array $binding,
         #[\SensitiveParameter] array $slots,
         #[\SensitiveParameter] array $rootInputs,
-        array $rootParams,
+        #[\SensitiveParameter] array $rootParams,
         C6DefectPolicy $defectPolicy,
     ): mixed {
         [, $kind, $sourceRef, $field] = $binding;
@@ -3365,7 +3464,7 @@ function buildAssemblyInspectionArray(
 // Unified C6 Assembly Setup & Public Prelude / Dispatch Pipeline
 // =========================================================================
 
-function validateExecutionMode(mixed $executionMode): string
+function validateExecutionMode(#[\SensitiveParameter] mixed $executionMode): string
 {
     if (!is_string($executionMode)) {
         throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
@@ -3376,7 +3475,7 @@ function validateExecutionMode(mixed $executionMode): string
     return $executionMode;
 }
 
-function validateRouteKeyInput(mixed $routeKey): string
+function validateRouteKeyInput(#[\SensitiveParameter] mixed $routeKey): string
 {
     if (!is_string($routeKey) || $routeKey === '') {
         throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
@@ -3963,7 +4062,7 @@ final readonly class QualificationAssemblyV6
     public function executeSyntheticRoute(
         mixed $network,
         mixed $policy,
-        mixed $address,
+        #[\SensitiveParameter] mixed $address,
         mixed $log = null,
     ): array {
         if ($log !== null && !$log instanceof AuditExecutionLog) {
