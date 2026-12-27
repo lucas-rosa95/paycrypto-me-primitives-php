@@ -291,12 +291,22 @@ final readonly class BitcoinStepInspectionView
      * @param list<string> $providerContracts
      */
     public function __construct(
-        array $at,
+        #[\SensitiveParameter] array $at,
         public string $capability,
         public string $ownership,
-        array $providerContracts,
+        #[\SensitiveParameter] array $providerContracts,
     ) {
-        $this->at = detachDataDeep($at);
+        if (!array_is_list($at)) {
+            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-step-at');
+        }
+        $cleanAt = [];
+        foreach ($at as $seg) {
+            if (!is_string($seg) || $seg === '') {
+                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-step-at');
+            }
+            $cleanAt[] = '' . $seg;
+        }
+        $this->at = $cleanAt;
         $this->providerContracts = detachDataDeep($providerContracts);
     }
 
@@ -323,6 +333,9 @@ final readonly class BitcoinRouteInspectionView
         public int $stepCount,
         #[\SensitiveParameter] array $steps,
     ) {
+        if (!array_is_list($steps) || $stepCount < 0 || $stepCount !== count($steps)) {
+            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-route-steps');
+        }
         $stepList = [];
         foreach ($steps as $stepView) {
             if (!$stepView instanceof BitcoinStepInspectionView) {
@@ -362,14 +375,24 @@ final readonly class BitcoinAssemblyInspectionView
         #[\SensitiveParameter] array $providerBindings,
         #[\SensitiveParameter] array $routes,
     ) {
-        $this->supportedRoutes = detachDataDeep($supportedRoutes);
+        if (!array_is_list($supportedRoutes)) {
+            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-supported-routes');
+        }
+        $cleanSupported = [];
+        foreach ($supportedRoutes as $rk) {
+            if (!is_string($rk) || $rk === '') {
+                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-supported-routes');
+            }
+            $cleanSupported[] = '' . $rk;
+        }
+        $this->supportedRoutes = $cleanSupported;
         $this->providerBindings = detachDataDeep($providerBindings);
         $routeMap = [];
         foreach ($routes as $rk => $routeView) {
-            if (!$routeView instanceof BitcoinRouteInspectionView) {
+            if (!is_string($rk) || $rk === '' || !$routeView instanceof BitcoinRouteInspectionView) {
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-route-inspection-view');
             }
-            $routeMap[$rk] = $routeView;
+            $routeMap['' . $rk] = $routeView;
         }
         $this->routes = $routeMap;
     }
@@ -692,7 +715,7 @@ final readonly class BitcoinPublicAddressAssembly
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'duplicate-flow');
             }
             $indexedFlows[$id] = $parsed;
-            hash_update($digestCtx, $id . ':' . $parsed['contract'] . ':' . count($parsed['steps']) . ';');
+            self::hashParsedFlow($digestCtx, $parsed);
         }
         $catalogueDigest = hash_final($digestCtx);
         unset($source);
@@ -840,6 +863,48 @@ final readonly class BitcoinPublicAddressAssembly
         unset($indexedFlows, $verifiedSubCache, $verifiedTemplates, $bindingRows, $allNets);
 
         return new self($revisionId, $catalogueDigest, $definitions, $routes, $wiring);
+    }
+
+    /** @param array<string, mixed> $parsed */
+    private static function hashParsedFlow(\HashContext $ctx, array $parsed): void
+    {
+        $steps = $parsed['steps'];
+        $outputs = $parsed['outputs'];
+        hash_update($ctx, "F\0" . $parsed['id'] . "\0" . $parsed['contract'] . "\0" . count($steps) . "\0" . count($outputs) . "\0");
+        foreach ($steps as $step) {
+            $inputs = $step['inputs'];
+            $params = $step['parameters'];
+            hash_update($ctx, "S\0" . $step['id'] . "\0" . $step['kind'] . "\0" . $step['target'] . "\0" . count($inputs) . "\0" . count($params) . "\0");
+            foreach ($inputs as $port => $ref) {
+                hash_update($ctx, "I\0" . $port . "\0");
+                self::hashFlowRef($ctx, $ref);
+            }
+            foreach ($params as $port => $ref) {
+                hash_update($ctx, "P\0" . $port . "\0");
+                self::hashFlowRef($ctx, $ref);
+            }
+        }
+        foreach ($outputs as $port => $ref) {
+            hash_update($ctx, "O\0" . $port . "\0");
+            self::hashFlowRef($ctx, $ref);
+        }
+    }
+
+    /** @param array<string, mixed> $ref */
+    private static function hashFlowRef(\HashContext $ctx, array $ref): void
+    {
+        $kind = $ref['kind'];
+        if ($kind === 'input' || $kind === 'parameter') {
+            hash_update($ctx, $kind . "\0" . $ref['port'] . "\0");
+        } elseif ($kind === 'output') {
+            hash_update($ctx, "output\0" . $ref['step'] . "\0" . $ref['output'] . "\0");
+        } elseif ($kind === 'field') {
+            hash_update($ctx, "field\0");
+            self::hashFlowRef($ctx, $ref['from']);
+            hash_update($ctx, $ref['field'] . "\0");
+        } else {
+            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unknown-reference-kind');
+        }
     }
 
     /**

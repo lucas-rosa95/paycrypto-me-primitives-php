@@ -68,9 +68,11 @@ final class CoreException extends \RuntimeException
 // Core Pure Helpers (F3-Safe Validation & Deep Reference Detachment)
 // =========================================================================
 
+const IDENTIFIER_PATTERN = '/\A[A-Za-z\x{00C0}-\x{00D6}\x{00D8}-\x{00F6}\x{00F8}-\x{017F}][A-Za-z0-9_\-\x{00C0}-\x{00D6}\x{00D8}-\x{00F6}\x{00F8}-\x{017F}]*\z/u';
+
 function validateIdentifier(#[\SensitiveParameter] mixed $value, string $detail = 'invalid-identifier'): string
 {
-    if (!is_string($value) || preg_match('/\A[a-zA-Z][a-zA-Z0-9._-]{0,63}\z/', $value) !== 1) {
+    if (!is_string($value) || $value === '' || preg_match(IDENTIFIER_PATTERN, $value) !== 1) {
         throw new CoreException(CoreFailureReason::INVALID_DEFINITION, $detail);
     }
     return '' . $value;
@@ -242,9 +244,7 @@ final readonly class ProtocolNetworkDefinition implements FieldProjectable
         #[\SensitiveParameter] mixed $parameters,
         #[\SensitiveParameter] mixed $policyMetadata = [],
     ): self {
-        if (!is_string($identifier) || preg_match('/\A[a-zA-Z][a-zA-Z0-9._-]{0,63}\z/', $identifier) !== 1) {
-            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-network-identifier');
-        }
+        $cleanIdentifier = validateIdentifier($identifier, 'invalid-network-identifier');
         if (!is_array($parameters)) {
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'network-parameters-not-array');
         }
@@ -299,7 +299,7 @@ final readonly class ProtocolNetworkDefinition implements FieldProjectable
         }
         ksort($validatedMeta, SORT_STRING);
 
-        return new self('' . $identifier, $validatedParams, $validatedMeta);
+        return new self($cleanIdentifier, $validatedParams, $validatedMeta);
     }
 
     public function projectField(string $field): mixed
@@ -569,8 +569,8 @@ final readonly class LineageFact
     public function __construct(
         public string $type,
         public string $originId,
-        array $sourceOrigins,
-        array $networkOrigins,
+        #[\SensitiveParameter] array $sourceOrigins,
+        #[\SensitiveParameter] array $networkOrigins,
         public SecurityTier $sensitivity = SecurityTier::PUBLIC_ONLY,
         public ?string $subjectType = null,
         public ?string $terminalPolicy = null,
@@ -993,7 +993,7 @@ final readonly class RouteSpec
         string $policy,
         string $rootFlow,
         string $expectedBodyContract,
-        array $targets = [],
+        #[\SensitiveParameter] array $targets = [],
         \Closure|array|null $entryAdapter = null,
         \Closure|array|null $resultAdapter = null,
     ) {
@@ -1062,7 +1062,7 @@ final readonly class ProtocolPack
         array $capabilities,
         array $contracts,
         array $projections,
-        array $flows,
+        #[\SensitiveParameter] array $flows,
         array $routeSpecs,
         array $requiredProviderContracts,
         ?string $preludeLabel = null,
@@ -1075,7 +1075,14 @@ final readonly class ProtocolPack
         if ($networks === [] || !array_is_list($networks)) {
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-pack-networks');
         }
-        $this->networks = $networks;
+        $cleanNetworks = [];
+        foreach ($networks as $net) {
+            if (!$net instanceof ProtocolNetworkDefinition) {
+                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-network-definition');
+            }
+            $cleanNetworks[] = $net;
+        }
+        $this->networks = $cleanNetworks;
 
         $capMap = [];
         foreach ($capabilities as $cap) {
@@ -1101,9 +1108,20 @@ final readonly class ProtocolPack
         }
         $this->contracts = $contractMap;
 
+        if ($routeSpecs === [] || !array_is_list($routeSpecs)) {
+            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'routes-not-nonempty-list');
+        }
+        $cleanRoutes = [];
+        foreach ($routeSpecs as $spec) {
+            if (!$spec instanceof RouteSpec) {
+                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-route-spec');
+            }
+            $cleanRoutes[] = $spec;
+        }
+
         $this->projections = detachDataDeep($projections);
-        $this->flows = $flows;
-        $this->routeSpecs = $routeSpecs;
+        $this->flows = detachDataDeep($flows);
+        $this->routeSpecs = $cleanRoutes;
         $this->requiredProviderContracts = detachDataDeep($requiredProviderContracts);
         $this->preludeLabel = $preludeLabel !== null ? validateIdentifier($preludeLabel, 'invalid-prelude-label') : null;
     }
@@ -1141,18 +1159,28 @@ final readonly class StepInspectionView
      * @param list<string> $outputs
      */
     public function __construct(
-        array $at,
+        #[\SensitiveParameter] array $at,
         public string $capability,
         public string $ownership,
         public string $securityTier,
         public bool $clearsSensitivity,
-        array $providerContracts,
-        array $providerLabels,
+        #[\SensitiveParameter] array $providerContracts,
+        #[\SensitiveParameter] array $providerLabels,
         #[\SensitiveParameter] array $inputs,
         #[\SensitiveParameter] array $parameters,
         #[\SensitiveParameter] array $outputs,
     ) {
-        $this->at = detachDataDeep($at);
+        if (!array_is_list($at)) {
+            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-step-at');
+        }
+        $cleanAt = [];
+        foreach ($at as $seg) {
+            if (!is_string($seg) || $seg === '') {
+                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-step-at');
+            }
+            $cleanAt[] = '' . $seg;
+        }
+        $this->at = $cleanAt;
         $this->providerContracts = detachDataDeep($providerContracts);
         $this->providerLabels = detachDataDeep($providerLabels);
         $this->inputs = detachDataDeep($inputs);
@@ -1190,6 +1218,9 @@ final readonly class RouteInspectionView
         #[\SensitiveParameter] array $steps,
         #[\SensitiveParameter] array $outputs,
     ) {
+        if (!array_is_list($steps) || $stepCount < 0 || $stepCount !== count($steps)) {
+            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-route-steps');
+        }
         $stepList = [];
         foreach ($steps as $stepView) {
             if (!$stepView instanceof StepInspectionView) {
@@ -1233,14 +1264,24 @@ final readonly class AssemblyInspectionView
         #[\SensitiveParameter] array $providerBindings,
         #[\SensitiveParameter] array $routes,
     ) {
-        $this->supportedRoutes = detachDataDeep($supportedRoutes);
+        if (!array_is_list($supportedRoutes)) {
+            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-supported-routes');
+        }
+        $cleanSupported = [];
+        foreach ($supportedRoutes as $rk) {
+            if (!is_string($rk) || $rk === '') {
+                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-supported-routes');
+            }
+            $cleanSupported[] = '' . $rk;
+        }
+        $this->supportedRoutes = $cleanSupported;
         $this->providerBindings = detachDataDeep($providerBindings);
         $routeMap = [];
         foreach ($routes as $rk => $routeView) {
-            if (!$routeView instanceof RouteInspectionView) {
+            if (!is_string($rk) || $rk === '' || !$routeView instanceof RouteInspectionView) {
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-route-inspection-view');
             }
-            $routeMap[$rk] = $routeView;
+            $routeMap['' . $rk] = $routeView;
         }
         $this->routes = $routeMap;
     }
@@ -1344,7 +1385,7 @@ final readonly class VerifiedFlowCatalogue
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'duplicate-flow');
             }
             $indexedFlows[$id] = $parsed;
-            hash_update($digestCtx, $id . ':' . $parsed['contract'] . ':' . count($parsed['steps']) . ';');
+            self::hashParsedFlow($digestCtx, $parsed);
         }
         $catalogueDigest = hash_final($digestCtx);
 
@@ -1495,6 +1536,48 @@ final readonly class VerifiedFlowCatalogue
         throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unknown-reference-shape');
     }
 
+    /** @param array<string, mixed> $parsed */
+    private static function hashParsedFlow(\HashContext $ctx, array $parsed): void
+    {
+        $steps = $parsed['steps'];
+        $outputs = $parsed['outputs'];
+        hash_update($ctx, "F\0" . $parsed['id'] . "\0" . $parsed['contract'] . "\0" . count($steps) . "\0" . count($outputs) . "\0");
+        foreach ($steps as $step) {
+            $inputs = $step['inputs'];
+            $params = $step['parameters'];
+            hash_update($ctx, "S\0" . $step['id'] . "\0" . $step['kind'] . "\0" . $step['target'] . "\0" . count($inputs) . "\0" . count($params) . "\0");
+            foreach ($inputs as $port => $ref) {
+                hash_update($ctx, "I\0" . $port . "\0");
+                self::hashFlowRef($ctx, $ref);
+            }
+            foreach ($params as $port => $ref) {
+                hash_update($ctx, "P\0" . $port . "\0");
+                self::hashFlowRef($ctx, $ref);
+            }
+        }
+        foreach ($outputs as $port => $ref) {
+            hash_update($ctx, "O\0" . $port . "\0");
+            self::hashFlowRef($ctx, $ref);
+        }
+    }
+
+    /** @param array<string, mixed> $ref */
+    private static function hashFlowRef(\HashContext $ctx, array $ref): void
+    {
+        $kind = $ref['kind'];
+        if ($kind === 'input' || $kind === 'parameter') {
+            hash_update($ctx, $kind . "\0" . $ref['port'] . "\0");
+        } elseif ($kind === 'output') {
+            hash_update($ctx, "output\0" . $ref['step'] . "\0" . $ref['output'] . "\0");
+        } elseif ($kind === 'field') {
+            hash_update($ctx, "field\0");
+            self::hashFlowRef($ctx, $ref['from']);
+            hash_update($ctx, $ref['field'] . "\0");
+        } else {
+            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unknown-reference-kind');
+        }
+    }
+
     public function __serialize(): array
     {
         throw new \BadMethodCallException('Serialization is disabled for immutable Primitives values.');
@@ -1571,7 +1654,13 @@ final readonly class BoundRoute
         if (isset($verifiedTemplateCache[$templateKey])) {
             $cached = $verifiedTemplateCache[$templateKey];
             $cachedCount = count($cached['nodes']);
-            if ($cachedCount > $limits->maxTotalExpandedNodes - $workingBudget) {
+            $cachedMaxDepth = $cached['maxDepth'] ?? 1;
+            $cachedMaxSteps = $cached['maxSteps'] ?? 0;
+            if ($cachedCount > $limits->maxExpandedNodesPerRoute
+                || $cachedMaxDepth > $limits->maxOccurrenceDepth
+                || $cachedMaxSteps > $limits->maxStepsPerFlow
+                || $cachedCount > $limits->maxTotalExpandedNodes - $workingBudget
+            ) {
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'resource-limit-exceeded');
             }
             $totalNodesBudget = $workingBudget + $cachedCount;
@@ -1590,6 +1679,8 @@ final readonly class BoundRoute
 
         $routeNodeBudget = 0;
         $limitStack = [];
+        $maxDepthReached = 0;
+        $maxStepsReached = 0;
         self::enforceLimitsWalk(
             $catalogue->indexedFlows,
             $spec->rootFlow,
@@ -1600,6 +1691,8 @@ final readonly class BoundRoute
             $routeNodeBudget,
             $workingBudget,
             $limitStack,
+            $maxDepthReached,
+            $maxStepsReached,
         );
         unset($limitStack);
 
@@ -1706,6 +1799,8 @@ final readonly class BoundRoute
         $verifiedTemplateCache[$templateKey] = [
             'nodes' => $expandedNodes,
             'outputs' => $exports,
+            'maxDepth' => $maxDepthReached,
+            'maxSteps' => $maxStepsReached,
         ];
         $totalNodesBudget = $workingBudget;
 
@@ -1785,6 +1880,8 @@ final readonly class BoundRoute
         int &$routeNodes,
         int &$totalNodes,
         array &$stack,
+        int &$maxDepthReached = 0,
+        int &$maxStepsReached = 0,
     ): void {
         if (!isset($flows[$flowId])) {
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unknown-composition');
@@ -1796,11 +1893,18 @@ final readonly class BoundRoute
         if (!is_array($steps)) {
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'malformed-flow');
         }
-        if (count($steps) > $limits->maxStepsPerFlow) {
+        $stepCount = count($steps);
+        if ($stepCount > $maxStepsReached) {
+            $maxStepsReached = $stepCount;
+        }
+        if ($stepCount > $limits->maxStepsPerFlow) {
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'resource-limit-exceeded');
         }
         $stack[$flowId] = true;
         $childDepth = $depth + 1;
+        if ($childDepth > $maxDepthReached) {
+            $maxDepthReached = $childDepth;
+        }
         if ($childDepth > $limits->maxOccurrenceDepth) {
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'resource-limit-exceeded');
         }
@@ -1832,7 +1936,7 @@ final readonly class BoundRoute
             } else {
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-step-kind');
             }
-            self::enforceLimitsWalk($flows, $childId, $childAt, $childDepth, $bindings, $limits, $routeNodes, $totalNodes, $stack);
+            self::enforceLimitsWalk($flows, $childId, $childAt, $childDepth, $bindings, $limits, $routeNodes, $totalNodes, $stack, $maxDepthReached, $maxStepsReached);
         }
 
         unset($stack[$flowId]);
@@ -2077,7 +2181,7 @@ final readonly class BoundRoute
                     throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'incompatible-semantic-type');
                 }
                 $acceptedTier = $desc->inputTiers[$port] ?? SecurityTier::PUBLIC_ONLY;
-                if ($fact->sensitivity->exceeds($acceptedTier)) {
+                if ($fact->sensitivity->exceeds($acceptedTier) || $fact->sensitivity->exceeds($desc->securityTier)) {
                     throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'sensitivity-leak');
                 }
                 $inFacts[$port] = $fact;
@@ -2089,6 +2193,9 @@ final readonly class BoundRoute
                 if (!isset($allowedTypes[$fact->type])) {
                     throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'parameter-role-mismatch');
                 }
+                if ($fact->sensitivity->exceeds(SecurityTier::PUBLIC_ONLY) || $fact->sensitivity->exceeds($desc->securityTier)) {
+                    throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'sensitivity-leak');
+                }
                 $paramFacts[$port] = $fact;
             }
 
@@ -2098,6 +2205,9 @@ final readonly class BoundRoute
             }
 
             $maxInTier = maxFactSensitivity($inFacts, $paramFacts);
+            if ($maxInTier->exceeds($desc->securityTier)) {
+                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'sensitivity-leak');
+            }
             $mergedSources = mergeSourceOrigins($inFacts, $paramFacts);
 
             if ($desc->lineageTransfer !== null) {

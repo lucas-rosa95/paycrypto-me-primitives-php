@@ -509,18 +509,30 @@ final readonly class BitcoinAdmittedRequest implements FieldProjectable
 
     /** @param non-empty-list<int> $relativePath */
     public function __construct(
-        string $networkId,
-        string $policy,
-        #[\SensitiveParameter] string $extendedPublicKey,
-        #[\SensitiveParameter] array $relativePath,
+        #[\SensitiveParameter] mixed $networkId,
+        #[\SensitiveParameter] mixed $policy,
+        #[\SensitiveParameter] mixed $extendedPublicKey,
+        #[\SensitiveParameter] mixed $relativePath,
     ) {
+        if (!is_string($networkId) || $networkId === ''
+            || !is_string($policy) || $policy === ''
+            || !is_string($extendedPublicKey) || $extendedPublicKey === ''
+        ) {
+            throw new CoreException(CoreFailureReason::MALFORMED_INPUT, 'invalid-admitted-request');
+        }
+        if (!is_array($relativePath) || $relativePath === [] || count($relativePath) > 255 || !array_is_list($relativePath)) {
+            throw new CoreException(CoreFailureReason::MALFORMED_INPUT, 'invalid-relative-path');
+        }
+        $ownedPath = [];
+        foreach ($relativePath as $coord) {
+            if (!is_int($coord) || $coord < 0 || $coord > 2147483647) {
+                throw new CoreException(CoreFailureReason::MALFORMED_INPUT, 'invalid-relative-path');
+            }
+            $ownedPath[] = $coord;
+        }
         $this->networkId = '' . $networkId;
         $this->policy = '' . $policy;
         $this->extendedPublicKey = '' . $extendedPublicKey;
-        $ownedPath = [];
-        foreach ($relativePath as $coord) {
-            $ownedPath[] = $coord;
-        }
         $this->relativePath = $ownedPath;
     }
 
@@ -546,10 +558,10 @@ final readonly class BitcoinAdmittedRequest implements FieldProjectable
 final readonly class BitcoinExtendedPublicNode implements FieldProjectable
 {
     public function __construct(
-        public string $version,
-        public int $depth,
-        public string $parentFingerprint,
-        public int $childNumber,
+        #[\SensitiveParameter] public string $version,
+        #[\SensitiveParameter] public int $depth,
+        #[\SensitiveParameter] public string $parentFingerprint,
+        #[\SensitiveParameter] public int $childNumber,
         #[\SensitiveParameter] public string $chainCode,
         #[\SensitiveParameter] public string $publicKey,
     ) {}
@@ -575,19 +587,38 @@ final readonly class BitcoinExtendedPublicNode implements FieldProjectable
 
 final readonly class BitcoinPublicAddressResult
 {
+    public string $address;
+    public string $network;
+    public string $policy;
+    /** @var non-empty-list<int> */
     public array $relativePath;
 
     /** @param non-empty-list<int> $relativePath */
     public function __construct(
-        #[\SensitiveParameter] public string $address,
-        public string $network,
-        public string $policy,
-        #[\SensitiveParameter] array $relativePath,
+        #[\SensitiveParameter] mixed $address,
+        mixed $network,
+        mixed $policy,
+        #[\SensitiveParameter] mixed $relativePath,
     ) {
+        if (!is_string($address) || $address === ''
+            || !is_string($network) || $network === ''
+            || !is_string($policy) || $policy === ''
+        ) {
+            throw new CoreException(CoreFailureReason::MALFORMED_INPUT, 'invalid-address-result');
+        }
+        if (!is_array($relativePath) || $relativePath === [] || count($relativePath) > 255 || !array_is_list($relativePath)) {
+            throw new CoreException(CoreFailureReason::MALFORMED_INPUT, 'invalid-relative-path');
+        }
         $ownedPath = [];
         foreach ($relativePath as $coord) {
+            if (!is_int($coord) || $coord < 0 || $coord > 2147483647) {
+                throw new CoreException(CoreFailureReason::MALFORMED_INPUT, 'invalid-relative-path');
+            }
             $ownedPath[] = $coord;
         }
+        $this->address = '' . $address;
+        $this->network = '' . $network;
+        $this->policy = '' . $policy;
         $this->relativePath = $ownedPath;
     }
 
@@ -608,9 +639,9 @@ final readonly class MoneroAddressResult
         #[\SensitiveParameter] public string $address,
         public string $network,
         public string $policy,
-        public ?int $major = null,
-        public ?int $minor = null,
-        public ?string $paymentIdHex = null,
+        #[\SensitiveParameter] public ?int $major = null,
+        #[\SensitiveParameter] public ?int $minor = null,
+        #[\SensitiveParameter] public ?string $paymentIdHex = null,
     ) {}
 
     public function __serialize(): array

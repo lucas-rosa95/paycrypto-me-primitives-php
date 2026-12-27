@@ -73,7 +73,7 @@ return [
         mixed $policy,
         mixed $rootFlow,
         mixed $bodyContract,
-        mixed $targets,
+        #[\SensitiveParameter] mixed $targets,
     ): RouteSpec => new RouteSpec($networkId, $policy, $rootFlow, $bodyContract, $targets),
 
     'candidateABoundRouteBudget' => static function (
@@ -90,7 +90,7 @@ return [
     'candidateADetachDataDeep' => static fn (#[\SensitiveParameter] mixed $value): mixed => detachDataDeep($value),
 
     'candidateAStepView' => static fn (
-        array $at,
+        #[\SensitiveParameter] array $at,
         #[\SensitiveParameter] array $inputs,
         #[\SensitiveParameter] array $parameters,
         #[\SensitiveParameter] array $outputs,
@@ -110,7 +110,7 @@ return [
     'candidateARouteView' => static fn (#[\SensitiveParameter] array $outputs): RouteInspectionView =>
         new RouteInspectionView('mainnet/p2pkh', 'mainnet', 'p2pkh', 'public-address', 'public-address', 0, [], $outputs),
 
-    'candidateAAssemblyView' => static fn (array $supportedRoutes): AssemblyInspectionView =>
+    'candidateAAssemblyView' => static fn (#[\SensitiveParameter] array $supportedRoutes): AssemblyInspectionView =>
         new AssemblyInspectionView('p', 'r', 'PUBLIC_ONLY', 'd', null, $supportedRoutes, [], []),
 
     'candidateARouteContextMeta' => static fn (ProtocolNetworkDefinition $net, #[\SensitiveParameter] array $meta): RouteRuntimeContext =>
@@ -119,8 +119,8 @@ return [
     // Candidate B public surfaces
     'candidateBDerivePublic' => static fn (
         BitcoinPublicAddressAssembly $asm,
-        mixed $extendedPublicKey,
-        mixed $relativePath,
+        #[\SensitiveParameter] mixed $extendedPublicKey,
+        #[\SensitiveParameter] mixed $relativePath,
         mixed $network,
         mixed $policy,
     ): BitcoinPublicAddressResult => $asm->derivePublic($extendedPublicKey, $relativePath, $network, $policy),
@@ -129,13 +129,13 @@ return [
         $asm->inspectRoute($routeKey),
 
     // Candidate B & Pack DTO / validator hardening surfaces
-    'candidateBStepView' => static fn (array $at): BitcoinStepInspectionView =>
+    'candidateBStepView' => static fn (#[\SensitiveParameter] array $at): BitcoinStepInspectionView =>
         new BitcoinStepInspectionView($at, 'cap', 'owned', []),
 
-    'candidateBRouteView' => static fn (array $steps): BitcoinRouteInspectionView =>
+    'candidateBRouteView' => static fn (#[\SensitiveParameter] array $steps): BitcoinRouteInspectionView =>
         new BitcoinRouteInspectionView('mainnet/p2pkh', 'mainnet', 'p2pkh', count($steps), $steps),
 
-    'candidateBAssemblyView' => static fn (array $supportedRoutes): BitcoinAssemblyInspectionView =>
+    'candidateBAssemblyView' => static fn (#[\SensitiveParameter] array $supportedRoutes): BitcoinAssemblyInspectionView =>
         new BitcoinAssemblyInspectionView('r', 'd', $supportedRoutes, [], []),
 
     'packBytes32Validator' => static fn (#[\SensitiveParameter] mixed $val): string => PackValidators::bytes32('digest', $val),
@@ -143,9 +143,9 @@ return [
     'packP2pkhPayloadOp' => static fn (ProtocolNetworkDefinition $net, #[\SensitiveParameter] array $in): array =>
         BitcoinPackOps::p2pkhPayload($in, ['version' => "\x00"], defaultBitcoinM07Wiring(), new RouteRuntimeContext($net, 'p2pkh', [$net->identifier => $net])),
 
-    'btcAdmittedRequestNew' => static fn (#[\SensitiveParameter] mixed $xpub, #[\SensitiveParameter] array $path): BitcoinAdmittedRequest =>
+    'btcAdmittedRequestNew' => static fn (#[\SensitiveParameter] mixed $xpub, #[\SensitiveParameter] mixed $path): BitcoinAdmittedRequest =>
         new BitcoinAdmittedRequest('mainnet', 'p2pkh', $xpub, $path),
 
-    'btcResultNew' => static fn (#[\SensitiveParameter] mixed $address, #[\SensitiveParameter] array $path): BitcoinPublicAddressResult =>
+    'btcResultNew' => static fn (#[\SensitiveParameter] mixed $address, #[\SensitiveParameter] mixed $path): BitcoinPublicAddressResult =>
         new BitcoinPublicAddressResult($address, 'mainnet', 'p2pkh', $path),
 ];

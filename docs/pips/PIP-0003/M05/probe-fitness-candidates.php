@@ -1292,6 +1292,492 @@ $wSeg = 'tampered';
 $check($hArea, 'weak-dto-and-path-arrays-detached-from-refs',
     $wReq->relativePath === [5] && $wRes->relativePath === [5] && $wStepView->at === ['seg-a'] && $wBStepView->at === ['seg-a']);
 
+// --- Issue #69 Double-Check Additive Hardening (F-1 through F-6) ---
+
+// F-1: Close CP-09 SecurityTier bypass on parameters channel & capability securityTier ceiling.
+$f1Schema = new CandidateA\NetworkSchema(['tag' => [Packs\PackValidators::class, 'hrpString']], ['p' => true], ['tag' => 'pub-tag']);
+$f1Net = ProtocolNetworkDefinition::fromSchema($f1Schema, 'net', ['tag' => 'ok']);
+$f1Wiring = GenericProviderWiring::fromMap(['sha256' => new LabSha256Provider()], ['sha256' => Packs\Sha256Provider::class]);
+$f1NoopHandler = static fn (array $in, array $params, GenericProviderWiring $w, RouteRuntimeContext $ctx): array => ['out' => 'public'];
+$f1OutVal = static fn (string $port, mixed $val): string => is_string($val) ? $val : throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
+$f1Contract = new ContractSpec(
+    id: 'f1-contract',
+    inputs: ['secretIn' => 'secret-blob'],
+    parameters: ['network' => 'network-context'],
+    outputs: ['out' => 'pub-out'],
+    inputTiers: ['secretIn' => SecurityTier::VIEW_ONLY],
+    outputTiers: ['out' => SecurityTier::PUBLIC_ONLY],
+);
+
+// F-1a: VIEW_ONLY root input wired into PUBLIC_ONLY capability's parameters slot (even with clearsSensitivity: true) -> sensitivity-leak!
+$f1ParamLeakPack = new ProtocolPack(
+    protocolId: 'f1test',
+    revisionId: 'r1',
+    maxSecurityTier: SecurityTier::VIEW_ONLY,
+    networkSchema: $f1Schema,
+    networks: [$f1Net],
+    capabilities: [
+        new CandidateA\CapabilityDescriptor(
+            id: 'pub-cap-param',
+            ownership: 'owned',
+            providerContracts: [],
+            inputs: [],
+            parameters: ['leaked' => ['secret-blob']],
+            outputs: ['out' => 'pub-out'],
+            handler: $f1NoopHandler,
+            outputValidator: $f1OutVal,
+            securityTier: SecurityTier::PUBLIC_ONLY,
+            clearsSensitivity: true,
+        ),
+    ],
+    contracts: [$f1Contract],
+    projections: [],
+    flows: [[
+        'id' => 'f1-flow',
+        'contract' => 'f1-contract',
+        'steps' => [[
+            'id' => 's1',
+            'capability' => 'pub-cap-param',
+            'inputs' => [],
+            'parameters' => ['leaked' => ['input' => 'secretIn']],
+        ]],
+        'outputs' => ['out' => ['step' => 's1', 'output' => 'out']],
+    ]],
+    routeSpecs: [new RouteSpec('net', 'p', 'f1-flow', 'f1-contract')],
+    requiredProviderContracts: ['sha256' => Packs\Sha256Provider::class],
+);
+$expectCore($hArea, 'f1-view-only-into-public-cap-parameters-clearsSensitivity-rejected', CoreFailureReason::INVALID_DEFINITION,
+    static fn () => ProtocolAssembly::fromPack($f1ParamLeakPack, $f1Wiring), 'sensitivity-leak');
+
+// F-1b: VIEW_ONLY root input wired into VIEW_ONLY capability's parameters slot -> still rejected (parameters are PUBLIC_ONLY)!
+$f1ViewCapParamPack = new ProtocolPack(
+    protocolId: 'f1test',
+    revisionId: 'r2',
+    maxSecurityTier: SecurityTier::VIEW_ONLY,
+    networkSchema: $f1Schema,
+    networks: [$f1Net],
+    capabilities: [
+        new CandidateA\CapabilityDescriptor(
+            id: 'view-cap-param',
+            ownership: 'owned',
+            providerContracts: [],
+            inputs: [],
+            parameters: ['leaked' => ['secret-blob']],
+            outputs: ['out' => 'pub-out'],
+            handler: $f1NoopHandler,
+            outputValidator: $f1OutVal,
+            securityTier: SecurityTier::VIEW_ONLY,
+            clearsSensitivity: true,
+        ),
+    ],
+    contracts: [$f1Contract],
+    projections: [],
+    flows: [[
+        'id' => 'f1-flow',
+        'contract' => 'f1-contract',
+        'steps' => [[
+            'id' => 's1',
+            'capability' => 'view-cap-param',
+            'inputs' => [],
+            'parameters' => ['leaked' => ['input' => 'secretIn']],
+        ]],
+        'outputs' => ['out' => ['step' => 's1', 'output' => 'out']],
+    ]],
+    routeSpecs: [new RouteSpec('net', 'p', 'f1-flow', 'f1-contract')],
+    requiredProviderContracts: ['sha256' => Packs\Sha256Provider::class],
+);
+$expectCore($hArea, 'f1-view-only-into-view-cap-parameters-rejected', CoreFailureReason::INVALID_DEFINITION,
+    static fn () => ProtocolAssembly::fromPack($f1ViewCapParamPack, $f1Wiring), 'sensitivity-leak');
+
+// F-1c: PUBLIC_ONLY capability with misdeclared VIEW_ONLY inputTier cannot accept VIEW_ONLY input!
+$f1PubCapTierBypassPack = new ProtocolPack(
+    protocolId: 'f1test',
+    revisionId: 'r3',
+    maxSecurityTier: SecurityTier::VIEW_ONLY,
+    networkSchema: $f1Schema,
+    networks: [$f1Net],
+    capabilities: [
+        new CandidateA\CapabilityDescriptor(
+            id: 'pub-cap-bad-tier',
+            ownership: 'owned',
+            providerContracts: [],
+            inputs: ['x' => ['secret-blob']],
+            parameters: [],
+            outputs: ['out' => 'pub-out'],
+            handler: $f1NoopHandler,
+            outputValidator: $f1OutVal,
+            securityTier: SecurityTier::PUBLIC_ONLY,
+            inputTiers: ['x' => SecurityTier::VIEW_ONLY],
+            clearsSensitivity: true,
+        ),
+    ],
+    contracts: [$f1Contract],
+    projections: [],
+    flows: [[
+        'id' => 'f1-flow',
+        'contract' => 'f1-contract',
+        'steps' => [[
+            'id' => 's1',
+            'capability' => 'pub-cap-bad-tier',
+            'inputs' => ['x' => ['input' => 'secretIn']],
+            'parameters' => [],
+        ]],
+        'outputs' => ['out' => ['step' => 's1', 'output' => 'out']],
+    ]],
+    routeSpecs: [new RouteSpec('net', 'p', 'f1-flow', 'f1-contract')],
+    requiredProviderContracts: ['sha256' => Packs\Sha256Provider::class],
+);
+$expectCore($hArea, 'f1-public-cap-cannot-accept-view-only-input-even-if-inputTier-declared', CoreFailureReason::INVALID_DEFINITION,
+    static fn () => ProtocolAssembly::fromPack($f1PubCapTierBypassPack, $f1Wiring), 'sensitivity-leak');
+
+// F-1d: Positive control — PUBLIC_ONLY parameter bound into PUBLIC_ONLY capability's parameters slot succeeds!
+$f1PubControlPack = new ProtocolPack(
+    protocolId: 'f1test',
+    revisionId: 'r4',
+    maxSecurityTier: SecurityTier::PUBLIC_ONLY,
+    networkSchema: $f1Schema,
+    networks: [$f1Net],
+    capabilities: [
+        new CandidateA\CapabilityDescriptor(
+            id: 'pub-cap-ok',
+            ownership: 'owned',
+            providerContracts: [],
+            inputs: [],
+            parameters: ['tag' => ['pub-tag']],
+            outputs: ['out' => 'pub-out'],
+            handler: $f1NoopHandler,
+            outputValidator: $f1OutVal,
+            securityTier: SecurityTier::PUBLIC_ONLY,
+        ),
+    ],
+    contracts: [new ContractSpec('f1-pub-c', [], ['network' => 'network-context'], ['out' => 'pub-out'])],
+    projections: [],
+    flows: [[
+        'id' => 'f1-flow',
+        'contract' => 'f1-pub-c',
+        'steps' => [[
+            'id' => 's1',
+            'capability' => 'pub-cap-ok',
+            'inputs' => [],
+            'parameters' => ['tag' => ['from' => ['parameter' => 'network'], 'field' => 'tag']],
+        ]],
+        'outputs' => ['out' => ['step' => 's1', 'output' => 'out']],
+    ]],
+    routeSpecs: [new RouteSpec('net', 'p', 'f1-flow', 'f1-pub-c')],
+    requiredProviderContracts: ['sha256' => Packs\Sha256Provider::class],
+);
+$f1OkAsm = ProtocolAssembly::fromPack($f1PubControlPack, $f1Wiring);
+$check($hArea, 'f1-public-parameter-into-public-cap-control-succeeds', $f1OkAsm->execute('net', 'p', []) === ['out' => 'public']);
+
+// F-2: Exact-order structural catalogueDigest in BOTH Candidate A and Candidate B.
+$f2MakePack = static function (array $flows) use ($f1Schema, $f1Net, $f1NoopHandler, $f1OutVal): ProtocolPack {
+    $cap = new CandidateA\CapabilityDescriptor('cap-a', 'owned', [], ['a' => ['bytes']], ['p' => ['pub-tag']], ['o' => 'bytes'], $f1NoopHandler, $f1OutVal);
+    $capB = new CandidateA\CapabilityDescriptor('cap-b', 'owned', [], ['a' => ['bytes']], ['p' => ['pub-tag']], ['o' => 'bytes'], $f1NoopHandler, $f1OutVal);
+    $c = new ContractSpec('c', ['x' => 'bytes', 'y' => 'bytes'], ['p1' => 'pub-tag', 'p2' => 'pub-tag'], ['out' => 'bytes']);
+    return new ProtocolPack(
+        'f2proto', 'r1', SecurityTier::PUBLIC_ONLY, $f1Schema, [$f1Net],
+        [$cap, $capB], [$c], [], $flows,
+        [new RouteSpec('net', 'p', 'main', 'c')],
+        ['sha256' => Packs\Sha256Provider::class],
+    );
+};
+$f2BaseFlow = [
+    'id' => 'main',
+    'contract' => 'c',
+    'steps' => [
+        ['id' => 's1', 'capability' => 'cap-a', 'inputs' => ['a' => ['input' => 'x']], 'parameters' => ['p' => ['parameter' => 'p1']]],
+        ['id' => 's2', 'capability' => 'cap-b', 'inputs' => ['a' => ['input' => 'y']], 'parameters' => ['p' => ['parameter' => 'p2']]],
+    ],
+    'outputs' => ['out' => ['step' => 's2', 'output' => 'o']],
+];
+$f2AuxFlow = [
+    'id' => 'aux',
+    'contract' => 'c',
+    'steps' => [
+        ['id' => 's1', 'capability' => 'cap-a', 'inputs' => ['a' => ['input' => 'x']], 'parameters' => ['p' => ['parameter' => 'p1']]],
+    ],
+    'outputs' => ['out' => ['step' => 's1', 'output' => 'o']],
+];
+$f2DigestBase = VerifiedFlowCatalogue::fromPack($f2MakePack([$f2BaseFlow, $f2AuxFlow]))->catalogueDigest;
+$f2DigestSame = VerifiedFlowCatalogue::fromPack($f2MakePack([$f2BaseFlow, $f2AuxFlow]))->catalogueDigest;
+$check($hArea, 'f2-candA-identical-catalogue-same-digest', $f2DigestBase === $f2DigestSame);
+
+$f2RenameStep = $f2BaseFlow;
+$f2RenameStep['steps'][0]['id'] = 's1-renamed';
+$f2SwapSteps = $f2BaseFlow;
+$f2SwapSteps['steps'] = [$f2BaseFlow['steps'][1], $f2BaseFlow['steps'][0]];
+$f2ChangeTarget = $f2BaseFlow;
+$f2ChangeTarget['steps'][0]['capability'] = 'cap-b';
+$f2ChangeInput = $f2BaseFlow;
+$f2ChangeInput['steps'][0]['inputs']['a'] = ['input' => 'y'];
+$f2ChangeParam = $f2BaseFlow;
+$f2ChangeParam['steps'][0]['parameters']['p'] = ['parameter' => 'p2'];
+$f2ChangeOutput = $f2BaseFlow;
+$f2ChangeOutput['outputs']['out'] = ['step' => 's1', 'output' => 'o'];
+
+$f2Variants = [
+    'rename-step' => [$f2RenameStep, $f2AuxFlow],
+    'swap-step-order' => [$f2SwapSteps, $f2AuxFlow],
+    'change-target' => [$f2ChangeTarget, $f2AuxFlow],
+    'change-input-binding' => [$f2ChangeInput, $f2AuxFlow],
+    'change-param-binding' => [$f2ChangeParam, $f2AuxFlow],
+    'change-output-binding' => [$f2ChangeOutput, $f2AuxFlow],
+    'swap-flow-order' => [$f2AuxFlow, $f2BaseFlow],
+];
+$f2SeenDigests = [$f2DigestBase => 'base'];
+foreach ($f2Variants as $vName => $vFlows) {
+    $d = VerifiedFlowCatalogue::fromPack($f2MakePack($vFlows))->catalogueDigest;
+    $check($hArea, "f2-candA-digest-changes-on-$vName", $d !== $f2DigestBase && !isset($f2SeenDigests[$d]));
+    $f2SeenDigests[$d] = $vName;
+}
+
+// Candidate B structural digest verification via Reflection on parseBitcoinFlow + hashParsedFlow.
+$hashFlowB = (new \ReflectionClass(BitcoinPublicAddressAssembly::class))->getMethod('hashParsedFlow');
+$candBDigestOf = static function (array $rawFlows) use ($parseFlowB, $hashFlowB): string {
+    $ctx = hash_init('sha256');
+    hash_update($ctx, "candB-test\0");
+    foreach ($rawFlows as $rf) {
+        $parsed = $parseFlowB->invoke(null, $rf, ['c' => 1], 16);
+        $hashFlowB->invoke(null, $ctx, $parsed);
+    }
+    return hash_final($ctx);
+};
+$f2BDigestBase = $candBDigestOf([$f2BaseFlow, $f2AuxFlow]);
+$f2BSeen = [$f2BDigestBase => 'base'];
+foreach ($f2Variants as $vName => $vFlows) {
+    $bd = $candBDigestOf($vFlows);
+    $check($hArea, "f2-candB-digest-changes-on-$vName", $bd !== $f2BDigestBase && !isset($f2BSeen[$bd]));
+    $f2BSeen[$bd] = $vName;
+}
+
+// F-3: Transitive #[\SensitiveParameter], weak-caller F3 parity on Bitcoin DTOs, & view structural validation.
+$f3SensitiveTargets = [
+    [new \ReflectionMethod(LineageFact::class, '__construct'), 'sourceOrigins'],
+    [new \ReflectionMethod(LineageFact::class, '__construct'), 'networkOrigins'],
+    [new \ReflectionMethod(LineageFact::class, '__construct'), 'tags'],
+    [new \ReflectionMethod(RouteSpec::class, '__construct'), 'targets'],
+    [new \ReflectionMethod(ProtocolPack::class, '__construct'), 'flows'],
+    [new \ReflectionMethod(StepInspectionView::class, '__construct'), 'at'],
+    [new \ReflectionMethod(StepInspectionView::class, '__construct'), 'providerContracts'],
+    [new \ReflectionMethod(StepInspectionView::class, '__construct'), 'providerLabels'],
+    [new \ReflectionMethod(BitcoinStepInspectionView::class, '__construct'), 'at'],
+    [new \ReflectionMethod(BitcoinStepInspectionView::class, '__construct'), 'providerContracts'],
+    [new \ReflectionMethod(Packs\BitcoinExtendedPublicNode::class, '__construct'), 'version'],
+    [new \ReflectionMethod(Packs\BitcoinExtendedPublicNode::class, '__construct'), 'depth'],
+    [new \ReflectionMethod(Packs\BitcoinExtendedPublicNode::class, '__construct'), 'parentFingerprint'],
+    [new \ReflectionMethod(Packs\BitcoinExtendedPublicNode::class, '__construct'), 'childNumber'],
+    [new \ReflectionMethod(Packs\BitcoinExtendedPublicNode::class, '__construct'), 'chainCode'],
+    [new \ReflectionMethod(Packs\BitcoinExtendedPublicNode::class, '__construct'), 'publicKey'],
+    [new \ReflectionMethod(MoneroAddressResult::class, '__construct'), 'address'],
+    [new \ReflectionMethod(MoneroAddressResult::class, '__construct'), 'major'],
+    [new \ReflectionMethod(MoneroAddressResult::class, '__construct'), 'minor'],
+    [new \ReflectionMethod(MoneroAddressResult::class, '__construct'), 'paymentIdHex'],
+    [new \ReflectionMethod(BitcoinAdmittedRequest::class, '__construct'), 'networkId'],
+    [new \ReflectionMethod(BitcoinAdmittedRequest::class, '__construct'), 'policy'],
+    [new \ReflectionMethod(BitcoinAdmittedRequest::class, '__construct'), 'extendedPublicKey'],
+    [new \ReflectionMethod(BitcoinAdmittedRequest::class, '__construct'), 'relativePath'],
+    [new \ReflectionMethod(BitcoinPublicAddressResult::class, '__construct'), 'address'],
+    [new \ReflectionMethod(BitcoinPublicAddressResult::class, '__construct'), 'relativePath'],
+    [new \ReflectionFunction($weak['candidateBDerivePublic']), 'extendedPublicKey'],
+    [new \ReflectionFunction($weak['candidateBDerivePublic']), 'relativePath'],
+    [new \ReflectionFunction($weak['candidateARouteSpec']), 'targets'],
+    [new \ReflectionFunction($weak['candidateAStepView']), 'at'],
+    [new \ReflectionFunction($weak['candidateAAssemblyView']), 'supportedRoutes'],
+    [new \ReflectionFunction($weak['candidateBStepView']), 'at'],
+    [new \ReflectionFunction($weak['candidateBRouteView']), 'steps'],
+    [new \ReflectionFunction($weak['candidateBAssemblyView']), 'supportedRoutes'],
+];
+$f3AllMarked = true;
+foreach ($f3SensitiveTargets as [$rfn, $pname]) {
+    if (!$hasSensitiveAttr($rfn, $pname)) {
+        $f3AllMarked = false;
+        break;
+    }
+}
+$check($hArea, 'f3-reflection-all-transitive-sensitive-parameters-marked', $f3AllMarked);
+
+$zeroWarnings('f3-weak-dto-and-view-validations', static function () use ($weak, $expectCore, $hArea, $candBBtcAsm, $weakCanary, $assertTraceCleanFor): void {
+    // Weak-caller BitcoinAdmittedRequest & BitcoinPublicAddressResult F3 rejections (no int->string coercion, no bad path).
+    $expectCore($hArea, 'f3-weak-btcAdmittedRequest-rejects-int-xpub', CoreFailureReason::MALFORMED_INPUT,
+        static fn () => ($weak['btcAdmittedRequestNew'])(12345, [0]));
+    $expectCore($hArea, 'f3-weak-btcAdmittedRequest-rejects-empty-xpub', CoreFailureReason::MALFORMED_INPUT,
+        static fn () => ($weak['btcAdmittedRequestNew'])('', [0]));
+    $expectCore($hArea, 'f3-weak-btcAdmittedRequest-rejects-stdClass-path', CoreFailureReason::MALFORMED_INPUT,
+        static fn () => ($weak['btcAdmittedRequestNew'])('xpub-ok', [new \stdClass()]));
+    $expectCore($hArea, 'f3-weak-btcAdmittedRequest-rejects-empty-path', CoreFailureReason::MALFORMED_INPUT,
+        static fn () => ($weak['btcAdmittedRequestNew'])('xpub-ok', []));
+    $expectCore($hArea, 'f3-weak-btcAdmittedRequest-rejects-negative-coord', CoreFailureReason::MALFORMED_INPUT,
+        static fn () => ($weak['btcAdmittedRequestNew'])('xpub-ok', [-1]));
+    $expectCore($hArea, 'f3-weak-btcAdmittedRequest-rejects-hardened-coord', CoreFailureReason::MALFORMED_INPUT,
+        static fn () => ($weak['btcAdmittedRequestNew'])('xpub-ok', [0x80000000]));
+    $expectCore($hArea, 'f3-weak-btcAdmittedRequest-rejects-assoc-path', CoreFailureReason::MALFORMED_INPUT,
+        static fn () => ($weak['btcAdmittedRequestNew'])('xpub-ok', ['a' => 0]));
+    $expectCore($hArea, 'f3-weak-btcAdmittedRequest-rejects-numeric-string-coord', CoreFailureReason::MALFORMED_INPUT,
+        static fn () => ($weak['btcAdmittedRequestNew'])('xpub-ok', ['0']));
+
+    $expectCore($hArea, 'f3-weak-btcResult-rejects-int-address', CoreFailureReason::MALFORMED_INPUT,
+        static fn () => ($weak['btcResultNew'])(12345, [0]));
+    $expectCore($hArea, 'f3-weak-btcResult-rejects-empty-address', CoreFailureReason::MALFORMED_INPUT,
+        static fn () => ($weak['btcResultNew'])('', [0]));
+    $expectCore($hArea, 'f3-weak-btcResult-rejects-stdClass-path', CoreFailureReason::MALFORMED_INPUT,
+        static fn () => ($weak['btcResultNew'])('addr-ok', [new \stdClass()]));
+    $expectCore($hArea, 'f3-weak-btcResult-rejects-numeric-string-coord', CoreFailureReason::MALFORMED_INPUT,
+        static fn () => ($weak['btcResultNew'])('addr-ok', ['0']));
+    $expectCore($hArea, 'f3-weak-btcResult-rejects-hardened-coord', CoreFailureReason::MALFORMED_INPUT,
+        static fn () => ($weak['btcResultNew'])('addr-ok', [0x80000000]));
+
+    // Inspection View structural validations (Candidate A & Candidate B).
+    $expectCore($hArea, 'f3-candA-stepView-rejects-assoc-at', CoreFailureReason::INVALID_DEFINITION,
+        static fn () => new StepInspectionView(['a' => 'b'], 'cap', 'owned', 'PUBLIC_ONLY', false, [], [], [], [], []));
+    $expectCore($hArea, 'f3-candA-stepView-rejects-empty-at-segment', CoreFailureReason::INVALID_DEFINITION,
+        static fn () => new StepInspectionView([''], 'cap', 'owned', 'PUBLIC_ONLY', false, [], [], [], [], []));
+    $expectCore($hArea, 'f3-candA-routeView-rejects-stepCount-mismatch', CoreFailureReason::INVALID_DEFINITION,
+        static fn () => new RouteInspectionView('k', 'n', 'p', 'b', 'r', 2, [], []));
+    $expectCore($hArea, 'f3-candA-routeView-rejects-assoc-steps', CoreFailureReason::INVALID_DEFINITION,
+        static fn () => new RouteInspectionView('k', 'n', 'p', 'b', 'r', 1, ['s' => new StepInspectionView(['s'], 'c', 'owned', 'PUBLIC_ONLY', false, [], [], [], [], [])], []));
+    $expectCore($hArea, 'f3-candA-asmView-rejects-assoc-supportedRoutes', CoreFailureReason::INVALID_DEFINITION,
+        static fn () => new AssemblyInspectionView('p', 'r', 'PUBLIC_ONLY', 'd', null, ['a' => 'mainnet/p2pkh'], [], []));
+    $expectCore($hArea, 'f3-candA-asmView-rejects-int-route-key', CoreFailureReason::INVALID_DEFINITION,
+        static fn () => new AssemblyInspectionView('p', 'r', 'PUBLIC_ONLY', 'd', null, [], [], [0 => new RouteInspectionView('k', 'n', 'p', 'b', 'r', 0, [], [])]));
+
+    $expectCore($hArea, 'f3-candB-stepView-rejects-assoc-at', CoreFailureReason::INVALID_DEFINITION,
+        static fn () => new BitcoinStepInspectionView(['a' => 'b'], 'cap', 'owned', []));
+    $expectCore($hArea, 'f3-candB-stepView-rejects-empty-at-segment', CoreFailureReason::INVALID_DEFINITION,
+        static fn () => new BitcoinStepInspectionView([''], 'cap', 'owned', []));
+    $expectCore($hArea, 'f3-candB-routeView-rejects-stepCount-mismatch', CoreFailureReason::INVALID_DEFINITION,
+        static fn () => new BitcoinRouteInspectionView('k', 'n', 'p', 2, []));
+    $expectCore($hArea, 'f3-candB-routeView-rejects-assoc-steps', CoreFailureReason::INVALID_DEFINITION,
+        static fn () => new BitcoinRouteInspectionView('k', 'n', 'p', 1, ['s' => new BitcoinStepInspectionView(['s'], 'c', 'owned', [])]));
+    $expectCore($hArea, 'f3-candB-asmView-rejects-assoc-supportedRoutes', CoreFailureReason::INVALID_DEFINITION,
+        static fn () => new BitcoinAssemblyInspectionView('r', 'd', ['a' => 'mainnet/p2pkh'], [], []));
+    $expectCore($hArea, 'f3-candB-asmView-rejects-int-route-key', CoreFailureReason::INVALID_DEFINITION,
+        static fn () => new BitcoinAssemblyInspectionView('r', 'd', [], [], [0 => new BitcoinRouteInspectionView('k', 'n', 'p', 0, [])]));
+
+    // Transitive weak-caller trace redaction on candidateBDerivePublic & Bitcoin DTOs.
+    $exCandBWeak = $expectCore($hArea, 'f3-weak-candB-derivePublic-canary-owned', CoreFailureReason::MALFORMED_INPUT,
+        static fn () => ($weak['candidateBDerivePublic'])($candBBtcAsm, $weakCanary, [0], 'mainnet', 123));
+    $assertTraceCleanFor($exCandBWeak, [$weakCanary], 'f3-weak-candB-derivePublic-trace-clean');
+
+    $exBtcReqCanary = $expectCore($hArea, 'f3-weak-btcAdmittedRequest-canary-owned', CoreFailureReason::MALFORMED_INPUT,
+        static fn () => ($weak['btcAdmittedRequestNew'])($weakCanary, [new \stdClass()]));
+    $assertTraceCleanFor($exBtcReqCanary, [$weakCanary], 'f3-weak-btcAdmittedRequest-trace-clean');
+
+    $exBtcResCanary = $expectCore($hArea, 'f3-weak-btcResult-canary-owned', CoreFailureReason::MALFORMED_INPUT,
+        static fn () => ($weak['btcResultNew'])($weakCanary, [new \stdClass()]));
+    $assertTraceCleanFor($exBtcResCanary, [$weakCanary], 'f3-weak-btcResult-trace-clean');
+});
+
+// F-4: BoundRoute::fromVerifiedCatalogue() template-cache hit enforces maxExpandedNodesPerRoute & maxOccurrenceDepth!
+$f4SubCache = [];
+$f4TplCache = [];
+$f4Budget = 0;
+$f4MainRoute = BoundRoute::fromVerifiedCatalogue($hardCatalogue, $rbSpec, $hardWiring, AssemblyLimits::defaultLimits(), $f4Budget, $f4SubCache, $f4TplCache);
+$f4TestnetSpec = new RouteSpec('testnet', 'p2pkh', 'public-address', 'public-address', [['at' => ['encode'], 'composition' => 'p2pkh-address']]);
+
+$f4TightNodesLimits = AssemblyLimits::fromValues(32, 64, count($f4MainRoute->nodes) - 1, 512, 16);
+$f4BudgetBeforeNodes = $f4Budget;
+$expectCore($hArea, 'f4-template-cache-hit-enforces-maxExpandedNodesPerRoute', CoreFailureReason::INVALID_DEFINITION,
+    static function () use ($hardCatalogue, $f4TestnetSpec, $hardWiring, $f4TightNodesLimits, &$f4Budget, &$f4SubCache, &$f4TplCache): void {
+        BoundRoute::fromVerifiedCatalogue($hardCatalogue, $f4TestnetSpec, $hardWiring, $f4TightNodesLimits, $f4Budget, $f4SubCache, $f4TplCache);
+    }, 'resource-limit-exceeded');
+$check($hArea, 'f4-template-cache-hit-maxNodes-budget-unchanged', $f4Budget === $f4BudgetBeforeNodes);
+
+$f4TightDepthLimits = AssemblyLimits::fromValues(32, 64, 128, 512, 1);
+$expectCore($hArea, 'f4-template-cache-hit-enforces-maxOccurrenceDepth', CoreFailureReason::INVALID_DEFINITION,
+    static function () use ($hardCatalogue, $f4TestnetSpec, $hardWiring, $f4TightDepthLimits, &$f4Budget, &$f4SubCache, &$f4TplCache): void {
+        BoundRoute::fromVerifiedCatalogue($hardCatalogue, $f4TestnetSpec, $hardWiring, $f4TightDepthLimits, $f4Budget, $f4SubCache, $f4TplCache);
+    }, 'resource-limit-exceeded');
+$check($hArea, 'f4-template-cache-hit-maxDepth-budget-unchanged', $f4Budget === $f4BudgetBeforeNodes);
+
+// Zero-step leaf template cache hit must also enforce maxOccurrenceDepth (3 > 2)!
+$f4ZeroCat = VerifiedFlowCatalogue::fromPack($zeroLeafPack, AssemblyLimits::fromValues(10, 10, 10, 10, 3));
+$f4ZeroSub = [];
+$f4ZeroTpl = [];
+$f4ZeroBudget = 0;
+$f4ZeroSpec = new RouteSpec('mainnet', 'p2pkh', 'root-f', 'root-c');
+BoundRoute::fromVerifiedCatalogue($f4ZeroCat, $f4ZeroSpec, $depthOnlyWiring, AssemblyLimits::fromValues(10, 10, 10, 10, 3), $f4ZeroBudget, $f4ZeroSub, $f4ZeroTpl);
+$expectCore($hArea, 'f4-zero-step-leaf-template-cache-hit-enforces-maxOccurrenceDepth', CoreFailureReason::INVALID_DEFINITION,
+    static function () use ($f4ZeroCat, $f4ZeroSpec, $depthOnlyWiring, &$f4ZeroBudget, &$f4ZeroSub, &$f4ZeroTpl): void {
+        BoundRoute::fromVerifiedCatalogue($f4ZeroCat, $f4ZeroSpec, $depthOnlyWiring, AssemblyLimits::fromValues(10, 10, 10, 10, 2), $f4ZeroBudget, $f4ZeroSub, $f4ZeroTpl);
+    }, 'resource-limit-exceeded');
+
+// F-5: validateIdentifier() & ProtocolNetworkDefinition::fromSchema() aligned with README.md#project-identifier-convention.
+foreach (['revisão', 'krokŠ', 'Left-2', 'a_b-1', 'ÀÖØöøſ'] as $validId) {
+    $check($hArea, "f5-accepts-valid-identifier-$validId", CandidateA\validateIdentifier($validId) === $validId);
+    $netUtf8 = ProtocolNetworkDefinition::fromSchema($f1Schema, $validId, ['tag' => 'ok']);
+    $check($hArea, "f5-fromSchema-accepts-valid-identifier-$validId", $netUtf8->identifier === $validId);
+}
+foreach ([
+    'dot' => 'bad.dot',
+    'combining-mark' => "revisa\xcc\x83o",
+    'invalid-utf8' => "\xff",
+    'leading-digit' => '2left',
+    'leading-dash' => '-left',
+    'leading-underscore' => '_left',
+    'multiply-sign-u00d7' => "bad\xc3\x97id",
+    'divide-sign-u00f7' => "bad\xc3\xb7id",
+    'empty' => '',
+] as $badLbl => $badId) {
+    $expectCore($hArea, "f5-rejects-invalid-identifier-$badLbl", CoreFailureReason::INVALID_DEFINITION,
+        static fn () => CandidateA\validateIdentifier($badId), 'invalid-identifier');
+    $expectCore($hArea, "f5-fromSchema-rejects-invalid-identifier-$badLbl", CoreFailureReason::INVALID_DEFINITION,
+        static fn () => ProtocolNetworkDefinition::fromSchema($f1Schema, $badId, ['tag' => 'ok']), 'invalid-network-identifier');
+}
+
+// F-6: ProtocolPack::__construct() deep-detaches $flows and strictly validates $routeSpecs.
+$f6StepAlias = 's1';
+$f6Flows = [[
+    'id' => 'f1-flow',
+    'contract' => 'f1-pub-c',
+    'steps' => [[
+        'id' => &$f6StepAlias,
+        'capability' => 'pub-cap-ok',
+        'inputs' => [],
+        'parameters' => ['tag' => ['from' => ['parameter' => 'network'], 'field' => 'tag']],
+    ]],
+    'outputs' => ['out' => ['step' => &$f6StepAlias, 'output' => 'out']],
+]];
+$f6DetachedPack = new ProtocolPack(
+    'f6proto', 'r1', SecurityTier::PUBLIC_ONLY, $f1Schema, [$f1Net],
+    [$f1PubControlPack->capabilities['pub-cap-ok']], $f1PubControlPack->contracts, [], $f6Flows,
+    [new RouteSpec('net', 'p', 'f1-flow', 'f1-pub-c')],
+    ['sha256' => Packs\Sha256Provider::class],
+);
+$f6StepAlias = 'TAMPERED';
+$check($hArea, 'f6-protocolPack-flows-strip-amp-references',
+    $f6DetachedPack->flows[0]['steps'][0]['id'] === 's1'
+    && $f6DetachedPack->flows[0]['outputs']['out']['step'] === 's1');
+
+$expectCore($hArea, 'f6-protocolPack-flows-rejects-object', CoreFailureReason::INVALID_DEFINITION,
+    static fn () => new ProtocolPack(
+        'f6proto', 'r1', SecurityTier::PUBLIC_ONLY, $f1Schema, [$f1Net],
+        [$f1PubControlPack->capabilities['pub-cap-ok']], $f1PubControlPack->contracts, [],
+        [['id' => 'f1-flow', 'obj' => new \stdClass()]],
+        [new RouteSpec('net', 'p', 'f1-flow', 'f1-pub-c')],
+        ['sha256' => Packs\Sha256Provider::class],
+    ), 'non-data-value');
+$expectCore($hArea, 'f6-protocolPack-routeSpecs-rejects-empty', CoreFailureReason::INVALID_DEFINITION,
+    static fn () => new ProtocolPack(
+        'f6proto', 'r1', SecurityTier::PUBLIC_ONLY, $f1Schema, [$f1Net],
+        [$f1PubControlPack->capabilities['pub-cap-ok']], $f1PubControlPack->contracts, [],
+        $f1PubControlPack->flows, [],
+        ['sha256' => Packs\Sha256Provider::class],
+    ), 'routes-not-nonempty-list');
+$expectCore($hArea, 'f6-protocolPack-routeSpecs-rejects-assoc', CoreFailureReason::INVALID_DEFINITION,
+    static fn () => new ProtocolPack(
+        'f6proto', 'r1', SecurityTier::PUBLIC_ONLY, $f1Schema, [$f1Net],
+        [$f1PubControlPack->capabilities['pub-cap-ok']], $f1PubControlPack->contracts, [],
+        $f1PubControlPack->flows, ['k' => new RouteSpec('net', 'p', 'f1-flow', 'f1-pub-c')],
+        ['sha256' => Packs\Sha256Provider::class],
+    ), 'routes-not-nonempty-list');
+$expectCore($hArea, 'f6-protocolPack-routeSpecs-rejects-non-RouteSpec', CoreFailureReason::INVALID_DEFINITION,
+    static fn () => new ProtocolPack(
+        'f6proto', 'r1', SecurityTier::PUBLIC_ONLY, $f1Schema, [$f1Net],
+        [$f1PubControlPack->capabilities['pub-cap-ok']], $f1PubControlPack->contracts, [],
+        $f1PubControlPack->flows, [new \stdClass()],
+        ['sha256' => Packs\Sha256Provider::class],
+    ), 'invalid-route-spec');
+
 
 // =========================================================================
 // 9. STRUCTURAL @internal & SEALED VISIBILITY AUDIT (ReflectionClass)
