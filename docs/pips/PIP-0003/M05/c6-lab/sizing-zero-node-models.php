@@ -205,7 +205,7 @@ function walkExpansionLimits(
         throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'composition-cycle');
     }
     $flow = $indexedFlows[$flowId];
-    if (!is_array($flow) || !isset($flow['steps']) || !is_array($flow['steps'])) {
+    if (!is_array($flow) || !isset($flow['steps']) || !is_array($flow['steps']) || !array_is_list($flow['steps'])) {
         throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'malformed-flow');
     }
     $steps = $flow['steps'];

@@ -722,19 +722,37 @@ function detachArrayDeep(#[\SensitiveParameter] array $input): array
 
 /**
  * Validates and deeply detaches a readonly C2 resolved origin object.
- * - ProbeRootInput / ProbeRootParameter: returned as-is (readonly scalar string properties only).
- * - ProbeOutputOrigin: validates non-empty list of non-empty strings without '/' or NUL and rebuilds
- *   the path by value (stripping `&`-aliases and rejecting nested objects/resources/arrays).
- * - ProbeFieldProjection: recursively validates & rebuilds $from (rejecting array/non-origin $from).
+ * - ProbeRootInput: requires non-empty NUL-free port and rebuilds by value.
+ * - ProbeRootParameter: requires non-empty NUL-free port & context and rebuilds by value.
+ * - ProbeOutputOrigin: validates non-empty list of non-empty strings without '/' or NUL and non-empty
+ *   NUL-free port, rebuilding the path by value (stripping `&`-aliases and rejecting nested objects/resources/arrays).
+ * - ProbeFieldProjection: requires $allowFieldProjection === true (rejecting nested projections),
+ *   non-empty NUL-free field, and recursively validates & rebuilds $from with $allowFieldProjection = false.
  * Returns null if $value is not one of the four C2 origin classes.
  */
-function detachImmutableC2Origin(#[\SensitiveParameter] mixed $value): ProbeRootInput|ProbeRootParameter|ProbeOutputOrigin|ProbeFieldProjection|null
-{
-    if ($value instanceof ProbeRootInput || $value instanceof ProbeRootParameter) {
-        return $value;
+function detachImmutableC2Origin(
+    #[\SensitiveParameter] mixed $value,
+    bool $allowFieldProjection = true,
+): ProbeRootInput|ProbeRootParameter|ProbeOutputOrigin|ProbeFieldProjection|null {
+    if ($value instanceof ProbeRootInput) {
+        if (!is_string($value->port) || $value->port === '' || str_contains($value->port, "\0")) {
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+        }
+        return new ProbeRootInput('' . $value->port);
+    }
+    if ($value instanceof ProbeRootParameter) {
+        if (!is_string($value->port) || $value->port === '' || str_contains($value->port, "\0")
+            || !is_string($value->context) || $value->context === '' || str_contains($value->context, "\0")
+        ) {
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+        }
+        return new ProbeRootParameter('' . $value->port, '' . $value->context);
     }
     if ($value instanceof ProbeOutputOrigin) {
         if (!is_array($value->path) || $value->path === [] || !array_is_list($value->path)) {
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+        }
+        if (!is_string($value->port) || $value->port === '' || str_contains($value->port, "\0")) {
             throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
         }
         $detachedPath = [];
@@ -747,7 +765,13 @@ function detachImmutableC2Origin(#[\SensitiveParameter] mixed $value): ProbeRoot
         return new ProbeOutputOrigin($detachedPath, '' . $value->port);
     }
     if ($value instanceof ProbeFieldProjection) {
-        $detachedFrom = detachImmutableC2Origin($value->from);
+        if (!$allowFieldProjection) {
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+        }
+        if (!is_string($value->field) || $value->field === '' || str_contains($value->field, "\0")) {
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+        }
+        $detachedFrom = detachImmutableC2Origin($value->from, false);
         if ($detachedFrom === null) {
             throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
         }
@@ -757,30 +781,115 @@ function detachImmutableC2Origin(#[\SensitiveParameter] mixed $value): ProbeRoot
 }
 
 /**
- * Deeply detaches caller-supplied outputs for BoundRoutePlan::unoptedZeroNodeControl(),
- * stripping PHP `&` reference slots while allowing ONLY validated & rebuilt readonly C2 origin objects,
- * scalars, null, or nested arrays thereof — rejecting arbitrary objects (e.g. \stdClass) and resources.
+ * Strictly validates and detaches caller-supplied outputs for BoundRoutePlan::unoptedZeroNodeControl(),
+ * requiring a port-to-C2-origin map (`array<non-empty-string, ProbeRootInput|ProbeRootParameter|ProbeOutputOrigin|ProbeFieldProjection>`),
+ * stripping PHP `&` reference slots and rejecting bare scalars, raw arrays, integer/empty/NUL keys,
+ * arbitrary objects (e.g. \stdClass), resources, nested projections, and empty origin fields with MALFORMED_INPUT.
  *
  * @param array<int|string, mixed> $input
- * @return array<int|string, mixed>
+ * @return array<string, ProbeRootInput|ProbeRootParameter|ProbeOutputOrigin|ProbeFieldProjection>
  */
 function detachUnoptedControlOutputs(#[\SensitiveParameter] array $input): array
 {
     $out = [];
     foreach ($input as $k => $v) {
-        if (is_array($v)) {
-            $out[$k] = detachUnoptedControlOutputs($v);
-        } elseif ($v === null || is_scalar($v)) {
-            $out[$k] = $v;
-        } else {
-            $detachedOrigin = detachImmutableC2Origin($v);
-            if ($detachedOrigin === null) {
-                throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
-            }
-            $out[$k] = $detachedOrigin;
+        if (!is_string($k) || $k === '' || str_contains($k, "\0")) {
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
         }
+        $detachedOrigin = detachImmutableC2Origin($v);
+        if ($detachedOrigin === null) {
+            throw new C6PrimitivesException(C6FailureReason::MALFORMED_INPUT);
+        }
+        $out['' . $k] = $detachedOrigin;
     }
     return $out;
+}
+
+/**
+ * Up-front structural pre-validation of a C3 semantic catalogue BEFORE calling
+ * BoundedLineageChecker::verify(), preventing PHP E_WARNINGs (undefined keys, non-array
+ * foreach targets, offset errors) and TypeErrors on malformed caller-supplied catalogues.
+ *
+ * @param array<string, mixed> $c3Catalogue
+ */
+function assertValidC3CatalogueShape(#[\SensitiveParameter] array $c3Catalogue): void
+{
+    foreach (['contracts', 'projections', 'capabilities'] as $topKey) {
+        if (!array_key_exists($topKey, $c3Catalogue) || !is_array($c3Catalogue[$topKey])) {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-semantic-catalogue');
+        }
+    }
+
+    foreach ($c3Catalogue['contracts'] as $contractName => $spec) {
+        if (!is_string($contractName) || $contractName === '' || !is_array($spec)) {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-semantic-catalogue');
+        }
+        foreach (['inputs', 'parameters', 'outputs'] as $mapKey) {
+            if (!array_key_exists($mapKey, $spec) || !is_array($spec[$mapKey])) {
+                throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-semantic-catalogue');
+            }
+            foreach ($spec[$mapKey] as $port => $semanticType) {
+                if (!is_string($port) || $port === '' || !is_string($semanticType) || $semanticType === '') {
+                    throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-semantic-catalogue');
+                }
+            }
+        }
+        if (array_key_exists('inputSubjects', $spec)) {
+            if (!is_array($spec['inputSubjects'])) {
+                throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-semantic-catalogue');
+            }
+            foreach ($spec['inputSubjects'] as $port => $subjectType) {
+                if (!is_string($port) || $port === ''
+                    || ($subjectType !== null && (!is_string($subjectType) || $subjectType === ''))
+                ) {
+                    throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-semantic-catalogue');
+                }
+            }
+        }
+        if (array_key_exists('allowZeroStepExport', $spec) && !is_bool($spec['allowZeroStepExport'])) {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-semantic-catalogue');
+        }
+    }
+
+    foreach ($c3Catalogue['projections'] as $sourceType => $fieldMap) {
+        if (!is_string($sourceType) || $sourceType === '' || !is_array($fieldMap)) {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-semantic-catalogue');
+        }
+        foreach ($fieldMap as $field => $targetType) {
+            if (!is_string($field) || $field === '' || !is_string($targetType) || $targetType === '') {
+                throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-semantic-catalogue');
+            }
+        }
+    }
+
+    foreach ($c3Catalogue['capabilities'] as $capName => $capSpec) {
+        if (!is_string($capName) || $capName === '' || !is_array($capSpec)) {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-semantic-catalogue');
+        }
+        foreach (['inputs', 'parameters'] as $mapKey) {
+            if (!array_key_exists($mapKey, $capSpec) || !is_array($capSpec[$mapKey])) {
+                throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-semantic-catalogue');
+            }
+            foreach ($capSpec[$mapKey] as $port => $allowedMap) {
+                if (!is_string($port) || $port === '' || !is_array($allowedMap)) {
+                    throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-semantic-catalogue');
+                }
+                foreach ($allowedMap as $allowedType => $flag) {
+                    if (!is_string($allowedType) || $allowedType === '' || !is_bool($flag)) {
+                        throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-semantic-catalogue');
+                    }
+                }
+            }
+        }
+        if (!array_key_exists('outputs', $capSpec) || !is_array($capSpec['outputs'])) {
+            throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-semantic-catalogue');
+        }
+        foreach ($capSpec['outputs'] as $port => $outputType) {
+            if (!is_string($port) || $port === '' || !is_string($outputType) || $outputType === '') {
+                throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'invalid-semantic-catalogue');
+            }
+        }
+    }
 }
 
 /** @return array<string, mixed> Deep-detached scalar description of a C2 resolved origin record. */
@@ -1546,7 +1655,7 @@ final readonly class BoundRoutePlan
         mixed $expectedBodyContract,
         mixed $requireNetworkPolicyVersion,
         mixed $c4PublicAddressMode,
-        mixed $executionMode,
+        #[\SensitiveParameter] mixed $executionMode,
         mixed $revisionId,
         ?AssemblyLimits $limits,
         mixed $indexOnce = true,
@@ -1801,10 +1910,9 @@ final readonly class BoundRoutePlan
             throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'unknown-root');
         }
         $contract = $normalizedFlows[$root]['contract'];
+        assertValidC3CatalogueShape($c3Catalogue);
         $c2Spec = $c2Contracts[$contract] ?? null;
-        $c3Spec = (isset($c3Catalogue['contracts']) && is_array($c3Catalogue['contracts']))
-            ? ($c3Catalogue['contracts'][$contract] ?? null)
-            : null;
+        $c3Spec = $c3Catalogue['contracts'][$contract] ?? null;
         if (!is_array($c2Spec) || !is_array($c3Spec)
             || ($c2Spec['testEmptySteps'] ?? false) !== true
             || ($c3Spec['allowZeroStepExport'] ?? false) !== true
@@ -1939,6 +2047,7 @@ final readonly class BoundRoutePlan
         if ($rootContract === null) {
             throw new C6PrimitivesException(C6FailureReason::INVALID_DEFINITION, 'unknown-root');
         }
+        assertValidC3CatalogueShape($c3Catalogue);
 
         validateAndIndexTargets($targets);
 
@@ -3506,14 +3615,14 @@ function validateRouteKeyInput(#[\SensitiveParameter] mixed $routeKey): string
  * }
  */
 function buildVerifiedAssemblyDataV6(
-    array $source,
+    #[\SensitiveParameter] array $source,
     NetworkDefinitions $definitions,
-    array $bindingRows,
-    ?array $allowedPolicies,
+    #[\SensitiveParameter] array $bindingRows,
+    #[\SensitiveParameter] ?array $allowedPolicies,
     mixed $expectedBodyContract,
     mixed $requireNetworkPolicyVersion,
     mixed $c4PublicAddressMode,
-    mixed $executionMode,
+    #[\SensitiveParameter] mixed $executionMode,
     mixed $revisionId,
     ?AssemblyLimits $limits,
     mixed $indexOnce = true,
