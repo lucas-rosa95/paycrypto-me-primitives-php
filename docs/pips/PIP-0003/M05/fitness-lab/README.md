@@ -1,7 +1,7 @@
 # M05 Architectural Fitness Laboratory — Visual Models and Guide
 
 > **Exploratory fitness scope — NOT agreed or frozen production architecture.**
-> Candidate A and Candidate B are laboratory candidates under [Issue #69](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/69) and Draft [PR #71](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/71) (`Refs #69`, kept Draft until the joint maintainer–agent decision). **Neither candidate is selected.** Production PIP-0003 scope remains unchanged: stateless generic public-only derivation of `p2pkh`, `p2sh-p2wpkh`, and `p2wpkh` on `mainnet`/`testnet` per [PIP00061](../../../PIP00061/PIP00061.md) — Taproot, CashAddr, Monero, and `SecurityTier` experiments below are **fitness counter-proofs only**, not admitted production policies.
+> Candidates A and B belong to [Issue #69](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/69) (guide via [PR #71](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/71), `Refs #69`). **Neither is selected; #69 stays open for A vs. B even if merged.** Production PIP-0003 scope remains unchanged: stateless generic public-only derivation of `p2pkh`, `p2sh-p2wpkh`, and `p2wpkh` on `mainnet`/`testnet` per [PIP00061](../../../PIP00061/PIP00061.md) — Taproot, CashAddr, Monero, and `SecurityTier` experiments below are **fitness counter-proofs only**, not admitted production policies.
 >
 > **Laboratory doubles only:** provider contracts are deterministic test doubles; this lab implements **zero** cryptographic algorithms and **zero** standardized codecs (`diagram-artifacts` / implementation boundary rules apply).
 
@@ -96,7 +96,7 @@ Candidate B runs **full declarative C2 flow parsing + `AssemblyLimits` + flow ex
 
 *Sources: [MMD](diagrams/fitness-candidate-a-vs-b.mmd) · [SVG](diagrams/fitness-candidate-a-vs-b.svg) · [PNG](diagrams/fitness-candidate-a-vs-b.png). In every row the left (blue) box is **Candidate A** and the right (green) box is **Candidate B**; row labels state the shared comparison dimension. These are parallel candidates under joint review — not stages in a pipeline and not a selected winner.*
 
-### Measured setup budgets on merged branch HEAD (`3bc8e6a`)
+### Measured setup budgets on `3bc8e6a` (PHP files unchanged at PR head)
 
 Measured offline in sequential Podman (`--network=none`, `:ro`, `-d error_reporting=E_ALL -d display_errors=stderr -d opcache.enable_cli=0 -d zend.exception_ignore_args=0`) — one sequential 200-sample interleaved run per runtime captured on `3bc8e6a` (`fitness-lab/` PHP code byte-identical to `1ce2e0d`; verified via `git diff`). PHP 8.3.36 (`ac241017cf12`) and PHP 8.4.27 (`08e98c2f5080`). Format: **`p95 µs` / `peak B`**. Multi-run observations on `1ce2e0d` ([resolution comment](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/69#issuecomment-8126295928)) reported Candidate A warm M07 6r `95,288 B` at `705–730 µs` p95 and Candidate B M07 6r `79,264–79,280 B` at `408–418 µs` p95 — same memory peaks, timing variance expected.
 
@@ -117,11 +117,11 @@ Measured offline in sequential Podman (`--network=none`, `:ro`, `-d error_report
 - **Warm static-cached Candidate A packs and Candidate B modes all pass `< 2 ms` p95 and `< 128 KiB` peak** on both runtimes in these runs (including Taproot `8` routes at `111,888 B` peak, whereas unmodified C6 baseline reaches `149,880 B` at `8` routes in `probe-fitness-breaks.php`).
 - **Cold pack construction (`buildPack` + `fromPack` together) crosses `128 KiB` peak** on Candidate A 6-route (`194,568 B`), 8-route (`234,216 B`), and Monero (`180,680 B`) configurations — recorded transparently (`crossings: ["peak>=128KiB"]`, p95 still `< 1.05 ms`), never asserted as passing. Cold BCH (`2` routes) stays at `122,456 B` (`0` crossings).
 
-### Current verification totals on `3bc8e6a` (PHP 8.3.36 and 8.4.27, sequential)
+### Verification totals measured on `3bc8e6a` and re-verified on PR head (PHP 8.3.36 and 8.4.27, sequential)
 
 - `probe-fitness-candidates.php`: **`456/456`** checks (`111` baseline + `255` symmetric hardening + `90` `F-1`–`F-6` remediation), `0` stderr diagnostics.
 - `probe-fitness-breaks.php`: **`29/29`** breaks against unmodified C1–C6, `0` stderr.
-- Full M05 `probe-*.php` suite on merged branch: **`41/41`** scripts pass sequentially with `0` stderr on both runtimes (includes merged C6 probes `513/513` and `998/998` = `1,511/1,511` from `main` PR #75).
+- Full M05 `probe-*.php` suite on PR branch (including merged `main` via `ea8e053`): **`41/41`** scripts pass sequentially with `0` stderr on both runtimes (includes merged C6 probes `513/513` and `998/998` = `1,511/1,511` from `main` PR #75).
 
 | `checks_by_area` key in `probe-fitness-candidates.php` | Checks passed |
 |---|---:|
