@@ -20,6 +20,7 @@
 | [weak-caller-fitness.php](weak-caller-fitness.php) | Real `declare(strict_types=0)` weak-caller wrappers (`F3` replay, zero `eval()`) | Do coercion and trace redaction hold from weak PHP callers? |
 | [probe-fitness-breaks.php](../probe-fitness-breaks.php) | Destructive counter-proofs against **unmodified** C1–C6 (`29/29` breaks) | Where does the current C1–C6 lab architecture break under extensibility, tier, memory, and `@internal` pressure? |
 | [probe-fitness-candidates.php](../probe-fitness-candidates.php) | Comparative candidate verification (`456/456` checks) and benchmarks | What passes, what budgets hold, and which limits remain open? |
+| [probe-fitness-multichain.php](probe-fitness-multichain.php) · [bench-real-crypto-stacks.php](bench-real-crypto-stacks.php) · [REAL-CRYPTO-BENCHMARK-AND-RESILIENCE.md](REAL-CRYPTO-BENCHMARK-AND-RESILIENCE.md) | Extended multi-chain resilience counter-proofs (EVM 4-chain + Tron, Solana + SLIP-0010 `CP-09`) and real-crypto benchmark vs. BitWasp v1.1.0 & bare PHP | Does Candidate A hold against real crypto costs and radically different protocol families without core edits? |
 | [PHP-CONTRACTS.md](../PHP-CONTRACTS.md) · [M05 README](../README.md) | Owning composition and M05 assessment records | What is agreed and merged on C1–C6 vs. exploratory fitness? |
 
 ---
