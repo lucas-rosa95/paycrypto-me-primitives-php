@@ -1,7 +1,7 @@
 # M05 Architectural Fitness Laboratory — Visual Models and Guide
 
-> **Exploratory fitness scope — NOT agreed or frozen production architecture.**
-> Candidates A and B belong to [Issue #69](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/69) (guide via [PR #71](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/71), `Refs #69`). **Neither is selected; #69 stays open for A vs. B post-merge.** Production PIP-0003 scope remains unchanged: stateless generic public-only derivation of `p2pkh`, `p2sh-p2wpkh`, and `p2wpkh` on `mainnet`/`testnet` per [PIP00061](../../../PIP00061/PIP00061.md) — Taproot, CashAddr, Monero, and `SecurityTier` experiments below are **fitness counter-proofs only**, not admitted production policies.
+> **Joint Architectural Decision — Optimized Candidate A Selected ([Issue #69](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/69)).**
+> Candidates A and B were evaluated under [Issue #69](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/69) (initial guide via [PR #71](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/71); real-crypto benchmark, multi-chain resilience, independent blind double-check remediation, and zero-static-cache cold-memory optimization recorded in [REAL-CRYPTO-BENCHMARK-AND-RESILIENCE.md](REAL-CRYPTO-BENCHMARK-AND-RESILIENCE.md) and [PHP-CONTRACTS.md](../PHP-CONTRACTS.md#issue-69-joint-architectural-decision--optimized-candidate-a-core)). **Optimized Candidate A is jointly selected** as the internal composition core behind typed public facades; Candidate B is retained as the historical lean-scope comparison baseline. Production PIP-0003 scope remains unchanged: stateless generic public-only derivation of `p2pkh`, `p2sh-p2wpkh`, and `p2wpkh` on `mainnet`/`testnet` per [PIP00061](../../../PIP00061/PIP00061.md) — Taproot, CashAddr, Monero, EVM, Tron, Solana, and `VIEW_ONLY`/`SECRET` tier experiments below are **fitness counter-proofs only**, not admitted PIP-0003 production policies.
 >
 > **Laboratory doubles only:** provider contracts are deterministic test doubles; this lab implements **zero** cryptographic algorithms and **zero** standardized codecs (`diagram-artifacts` / implementation boundary rules apply).
 
@@ -20,6 +20,7 @@
 | [weak-caller-fitness.php](weak-caller-fitness.php) | Real `declare(strict_types=0)` weak-caller wrappers (`F3` replay, zero `eval()`) | Do coercion and trace redaction hold from weak PHP callers? |
 | [probe-fitness-breaks.php](../probe-fitness-breaks.php) | Destructive counter-proofs against **unmodified** C1–C6 (`29/29` breaks) | Where does the current C1–C6 lab architecture break under extensibility, tier, memory, and `@internal` pressure? |
 | [probe-fitness-candidates.php](../probe-fitness-candidates.php) | Comparative candidate verification (`456/456` checks) and benchmarks | What passes, what budgets hold, and which limits remain open? |
+| [probe-fitness-multichain.php](probe-fitness-multichain.php) · [bench-real-crypto-stacks.php](bench-real-crypto-stacks.php) · [REAL-CRYPTO-BENCHMARK-AND-RESILIENCE.md](REAL-CRYPTO-BENCHMARK-AND-RESILIENCE.md) | Extended multi-chain resilience counter-proofs (EVM 4-chain + Tron, Solana + SLIP-0010 `CP-09`) and real-crypto benchmark vs. BitWasp v1.1.0 & bare PHP | Does Candidate A hold against real crypto costs and radically different protocol families without core edits? |
 | [PHP-CONTRACTS.md](../PHP-CONTRACTS.md) · [M05 README](../README.md) | Owning composition and M05 assessment records | What is agreed and merged on C1–C6 vs. exploratory fitness? |
 
 ---
@@ -90,38 +91,39 @@ Independent double-check on `b87afa2` reported `F-1`–`F-6` ([findings](https:/
 
 Candidate B runs **full declarative C2 flow parsing + `AssemblyLimits` + flow expansion + reached-subcomposition verification + C3 semantic lineage verification + `5B` prelude/entry verification** over real declarative Bitcoin flows (`bitcoinM07Flows()`), applying the 6 Fault Line 5 cleanups shown in the diagram: static-cached Bitcoin semantic catalogue, shared `$verifiedSubCache`, deduplicated per-policy verified route templates across networks, direct inline `5B` verification (no `$routePlansFor5B` / `$publicDesc` copies), early `unset` of transient setup structures before sealing, and sealed private constructors with zero `@internal` backdoors (`CP-08` protocol-scoped naming, direct static opcode dispatch).
 
-## 5. Open comparison — Candidate A vs. Candidate B (decision support, not a verdict)
+## 5. Candidate A vs. Candidate B — Comparison and Final Decision Budgets
 
 ![Side-by-side comparison of Candidate A and Candidate B across 4 dimensions](diagrams/fitness-candidate-a-vs-b.png)
 
-*Sources: [MMD](diagrams/fitness-candidate-a-vs-b.mmd) · [SVG](diagrams/fitness-candidate-a-vs-b.svg) · [PNG](diagrams/fitness-candidate-a-vs-b.png). In every row the left (blue) box is **Candidate A** and the right (green) box is **Candidate B**; row labels state the shared comparison dimension. These are parallel candidates under joint review — not stages in a pipeline and not a selected winner.*
+*Sources: [MMD](diagrams/fitness-candidate-a-vs-b.mmd) · [SVG](diagrams/fitness-candidate-a-vs-b.svg) · [PNG](diagrams/fitness-candidate-a-vs-b.png). Historical PR #71 (`3bc8e6a`) pre-optimization comparison diagram; live post-optimization budgets and the joint selection of Optimized Candidate A are recorded in the table below and [REAL-CRYPTO-BENCHMARK-AND-RESILIENCE.md](REAL-CRYPTO-BENCHMARK-AND-RESILIENCE.md).*
 
-### Measured setup budgets on `3bc8e6a` (PHP files unchanged at PR head)
+### Measured setup budgets after zero-static-cache cold optimization (PHP 8.3.36 / 8.4.27 / 8.5.12)
 
-Measured offline in sequential Podman (`--network=none`, `:ro`, `-d error_reporting=E_ALL -d display_errors=stderr -d opcache.enable_cli=0 -d zend.exception_ignore_args=0`) — one sequential 200-sample interleaved run per runtime captured on `3bc8e6a` (`fitness-lab/` PHP code byte-identical to `1ce2e0d`; verified via `git diff`). PHP 8.3.36 (`ac241017cf12`) and PHP 8.4.27 (`08e98c2f5080`). Format: **`p95 µs` / `peak B`**. Multi-run observations on `1ce2e0d` ([resolution comment](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/69#issuecomment-8126295928)) reported Candidate A warm M07 6r `95,288 B` at `705–730 µs` p95 and Candidate B M07 6r `79,264–79,280 B` at `408–418 µs` p95 — same memory peaks, timing variance expected.
+Measured offline in sequential Podman (`--network=none`, `:ro`, `-d error_reporting=E_ALL -d display_errors=stderr -d opcache.enable_cli=0 -d zend.exception_ignore_args=0`) — 200-sample interleaved runs across **PHP 8.3.36** (`ac241017cf12`), **PHP 8.4.27** (`08e98c2f5080`), and **PHP 8.5.12** (`72c1cdc1ac79`). Format: **`p95 µs` / `peak B`**. Byte peaks are identical across all three runtimes on Candidate A (`0` static variables).
 
-| Configuration | PHP 8.3.36 p95 / peak | PHP 8.4.27 p95 / peak | Retained (B) | `< 2 ms` p95 & `< 128 KiB` peak |
-|---|---|---|---|---|
-| C6 baseline — M07 6 routes | `1,654.59` / `127,072` | `1,672.52` / `127,072` | `66,984` | PASS (`0` crossings) |
-| Candidate A warm pack — Bitcoin M07 6r | `686.11` / `95,288` | `710.45` / `95,288` | `46,920` | PASS (`0` crossings) |
-| Candidate A cold build — Bitcoin M07 6r | `884.34` / `194,568` | `909.24` / `194,568` | `66,424` | `peak` crossing (recorded limit) |
-| Candidate A warm pack — Bitcoin + Taproot 8r | `796.64` / `111,888` | `818.29` / `111,888` | `57,456` | PASS (`0` crossings) |
-| Candidate A cold build — Bitcoin + Taproot 8r | `1,028.59` / `234,216` | `1,042.71` / `234,216` | `81,616` | `peak` crossing (recorded limit) |
-| Candidate A warm pack — BCH CashAddr 2r | `285.91` / `57,672` | `288.96` / `57,672` | `19,344` | PASS (`0` crossings) |
-| Candidate A cold build — BCH CashAddr 2r | `459.42` / `122,456` | `489.63` / `122,456` | `30,984` | PASS (`0` crossings) |
-| Candidate A warm pack — Monero XMR 6r | `467.76` / `87,384` | `472.29` / `87,384` | `37,168` | PASS (`0` crossings) |
-| Candidate A cold build — Monero XMR 6r | `656.17` / `180,680` | `684.65` / `180,680` | `53,016` | `peak` crossing (recorded limit) |
-| Candidate B — Bitcoin M07 6r | `384.85` / `79,264` | `394.59` / `79,280` | `16,176` | PASS (`0` crossings) |
-| Candidate B — Bitcoin + Taproot 8r | `468.27` / `92,640` | `458.36` / `92,656` | `20,392` | PASS (`0` crossings) |
+| Configuration | PHP 8.3.36 p95 / peak | PHP 8.4.27 p95 / peak | PHP 8.5.12 p95 / peak | Retained (B) | `< 2 ms` p95 & `< 128 KiB` peak |
+|---|---|---|---|---:|---|
+| C6 baseline — M07 6 routes | `1,675.22` / `127,072` | `1,737.10` / `127,072` | `1,736.96` / `127,072` | `66,984` | PASS (`0` crossings) |
+| Candidate A warm pack — Bitcoin M07 6r | `775.73` / `38,664` | `762.95` / `38,664` | `802.69` / `38,664` | `28,408` | PASS (`0` crossings) |
+| **Candidate A cold build — Bitcoin M07 6r (zero statics)** | **`988.94` / `51,352`** | **`983.57` / `51,352`** | **`1,016.18` / `51,352`** | **`30,232`** | **PASS (`0` crossings; `-73.6%` vs. `194,568 B`)** |
+| Candidate A warm pack — Bitcoin + Taproot 8r | `884.61` / `39,656` | `866.38` / `39,656` | `891.91` / `39,656` | `34,216` | PASS (`0` crossings) |
+| **Candidate A cold build — Bitcoin + Taproot 8r (zero statics)** | **`1,159.11` / `53,176`** | **`1,152.31` / `53,176`** | **`1,160.69` / `53,176`** | **`36,040`** | **PASS (`0` crossings; `-77.3%` vs. `234,216 B`)** |
+| Candidate A warm pack — BCH CashAddr 2r | `303.02` / `25,536` | `311.02` / `25,536` | `311.56` / `25,536` | `13,688` | PASS (`0` crossings) |
+| Candidate A cold build — BCH CashAddr 2r (zero statics) | `509.65` / `32,816` | `518.30` / `32,816` | `519.21` / `32,816` | `15,384` | PASS (`0` crossings) |
+| Candidate A warm pack — Monero XMR 6r | `502.67` / `33,856` | `499.92` / `33,856` | `513.16` / `33,856` | `23,032` | PASS (`0` crossings) |
+| **Candidate A cold build — Monero XMR 6r (zero statics)** | **`729.46` / `45,144`** | **`739.37` / `45,144`** | **`735.44` / `45,144`** | **`24,280`** | **PASS (`0` crossings; `-75.0%` vs. `180,680 B`)** |
+| Candidate B — Bitcoin M07 6r | `396.47` / `75,360` | `394.16` / `75,376` | `402.05` / `75,376` | `15,720` | PASS (`0` crossings) |
+| Candidate B — Bitcoin + Taproot 8r | `454.47` / `87,312` | `462.49` / `87,328` | `464.30` / `87,328` | `19,776` | PASS (`0` crossings) |
 
-- **Warm static-cached Candidate A packs and Candidate B modes all pass `< 2 ms` p95 and `< 128 KiB` peak** on both runtimes in these runs (including Taproot `8` routes at `111,888 B` peak, whereas unmodified C6 baseline reaches `149,880 B` at `8` routes in `probe-fitness-breaks.php`).
-- **Cold pack construction (`buildPack` + `fromPack` together) crosses `128 KiB` peak** on Candidate A 6-route (`194,568 B`), 8-route (`234,216 B`), and Monero (`180,680 B`) configurations — recorded transparently (`crossings: ["peak>=128KiB"]`, p95 still `< 1.05 ms`), never asserted as passing. Cold BCH (`2` routes) stays at `122,456 B` (`0` crossings).
+- **All 11 modes (every warm AND every cold zero-static-cache Candidate A mode, plus Candidate B) pass `< 2 ms` p95 and `< 128 KiB` peak with `crossings: []`** across PHP 8.3.36, 8.4.27, and 8.5.12.
+- Optimized Candidate A cold Bitcoin M07 6r (**`51,352 B` = `50.15 KiB`**) beats Candidate B's cold peak (`75,360 B` = `73.60 KiB`) by `24.0 KiB` without relying on cross-request static pack caching (resolving the PHP-FPM per-request reset constraint noted in [PIP00061](../../../PIP00061/PIP00061.md)). Extended EVM 4-chain + Tron (`37.96 KiB` cold) and Solana (`15.59 KiB` cold) budgets are recorded in [REAL-CRYPTO-BENCHMARK-AND-RESILIENCE.md](REAL-CRYPTO-BENCHMARK-AND-RESILIENCE.md).
 
-### Verification totals measured on `3bc8e6a` and re-verified on PR head (PHP 8.3.36 and 8.4.27, sequential)
+### Verification totals on current revision (PHP 8.3.36, 8.4.27, and 8.5.12, sequential)
 
-- `probe-fitness-candidates.php`: **`456/456`** checks (`111` baseline + `255` symmetric hardening + `90` `F-1`–`F-6` remediation), `0` stderr diagnostics.
-- `probe-fitness-breaks.php`: **`29/29`** breaks against unmodified C1–C6, `0` stderr.
-- Full M05 `probe-*.php` suite on PR branch (including merged `main` via `ea8e053`): **`41/41`** scripts pass sequentially with `0` stderr on both runtimes (includes merged C6 probes `513/513` and `998/998` = `1,511/1,511` from `main` PR #75).
+- `probe-fitness-candidates.php`: **`456/456`** checks (`111` baseline + `255` symmetric hardening + `90` `F-1`–`F-6` remediation), `0` crossings across all 11 modes, `0` stderr diagnostics on PHP 8.3.36, 8.4.27, and 8.5.12.
+- `probe-fitness-multichain.php`: **`36/36`** checks (EVM 4-chain + Tron, Solana + SLIP-0010 `CP-09`, `detachIfAliased()` cycle/depth & `EnvironmentCheck` alias controls, `0` `Bitcoin*` leakage in EVM/Tron, Policy P3 `ProviderBoundary` + `DirectFrameExecutor`, and lazy/validated `?SetupDiagnostic`), `0` stderr on PHP 8.3.36, 8.4.27, and 8.5.12.
+- `probe-fitness-breaks.php`: **`29/29`** breaks against unmodified C1–C6, `0` stderr on PHP 8.3.36, 8.4.27, and 8.5.12.
+- Full M05 `probe-*.php` suite: **`41/41`** scripts pass sequentially with `0` stderr on PHP 8.3.36 and 8.4.27 (includes merged C6 probes `513/513` and `998/998` = `1,511/1,511` from `main` PR #75).
 
 | `checks_by_area` key in `probe-fitness-candidates.php` | Checks passed |
 |---|---:|

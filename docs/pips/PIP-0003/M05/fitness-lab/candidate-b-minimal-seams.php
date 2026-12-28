@@ -7,6 +7,8 @@ use PayCryptoMe\FitnessLab\CandidateA\AssemblyLimits;
 use PayCryptoMe\FitnessLab\CandidateA\CoreException;
 use PayCryptoMe\FitnessLab\CandidateA\CoreFailureReason;
 use PayCryptoMe\FitnessLab\CandidateA\EnvironmentCheck;
+use PayCryptoMe\FitnessLab\CandidateA\ProviderBoundary;
+use PayCryptoMe\FitnessLab\CandidateA\ProviderBoundaryKind;
 use PayCryptoMe\FitnessLab\Packs\Base58CheckProvider;
 use PayCryptoMe\FitnessLab\Packs\Bech32mEncoderProvider;
 use PayCryptoMe\FitnessLab\Packs\BitcoinAdmittedRequest;
@@ -20,6 +22,7 @@ use PayCryptoMe\FitnessLab\Packs\LabRipemd160Provider;
 use PayCryptoMe\FitnessLab\Packs\LabSecp256k1PointProvider;
 use PayCryptoMe\FitnessLab\Packs\LabSegwitV0EncoderProvider;
 use PayCryptoMe\FitnessLab\Packs\LabSha256Provider;
+use PayCryptoMe\FitnessLab\Packs\PointAdditionOutcome;
 use PayCryptoMe\FitnessLab\Packs\Ripemd160Provider;
 use PayCryptoMe\FitnessLab\Packs\Secp256k1PointProvider;
 use PayCryptoMe\FitnessLab\Packs\SegwitV0EncoderProvider;
@@ -1520,22 +1523,20 @@ final readonly class BitcoinPublicAddressAssembly
                     $bytes = $node->publicKey;
                     break;
                 case 3:
-                    try {
-                        $digest = $this->wiring->sha256->hash($bytes);
-                    } catch (\Throwable) {
-                        throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
-                    }
+                    $digest = ProviderBoundary::call(
+                        ProviderBoundaryKind::INTERNAL_STAGE,
+                        fn () => $this->wiring->sha256->hash($bytes),
+                    );
                     if (!is_string($digest) || strlen($digest) !== 32) {
                         throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
                     }
                     $bytes = $digest;
                     break;
                 case 4:
-                    try {
-                        $digest = $this->wiring->ripemd160->hash($bytes);
-                    } catch (\Throwable) {
-                        throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
-                    }
+                    $digest = ProviderBoundary::call(
+                        ProviderBoundaryKind::INTERNAL_STAGE,
+                        fn () => $this->wiring->ripemd160->hash($bytes),
+                    );
                     if (!is_string($digest) || strlen($digest) !== 20) {
                         throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
                     }
@@ -1550,44 +1551,39 @@ final readonly class BitcoinPublicAddressAssembly
                     $payload = $boundNet->p2shVersion . $digest;
                     break;
                 case 8:
-                    try {
-                        $address = $this->wiring->base58Check->encode($payload);
-                    } catch (\Throwable) {
-                        throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
-                    }
+                    $address = ProviderBoundary::call(
+                        ProviderBoundaryKind::INTERNAL_STAGE,
+                        fn () => $this->wiring->base58Check->encode($payload),
+                    );
                     if (!is_string($address) || $address === '') {
                         throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
                     }
                     break;
                 case 9:
-                    try {
-                        $address = $this->wiring->segwitV0->encode($boundNet->segwitHrp, $digest);
-                    } catch (\Throwable) {
-                        throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
-                    }
+                    $address = ProviderBoundary::call(
+                        ProviderBoundaryKind::INTERNAL_STAGE,
+                        fn () => $this->wiring->segwitV0->encode($boundNet->segwitHrp, $digest),
+                    );
                     if (!is_string($address) || $address === '') {
                         throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
                     }
                     break;
                 case 10:
-                    try {
-                        $tweak = $this->wiring->sha256->hash('TapTweak:' . substr($bytes, 1, 32));
-                    } catch (\Throwable) {
-                        throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
-                    }
+                    $tweakMsg = 'TapTweak:' . substr($bytes, 1, 32);
+                    $tweak = ProviderBoundary::call(
+                        ProviderBoundaryKind::INTERNAL_STAGE,
+                        fn () => $this->wiring->sha256->hash($tweakMsg),
+                    );
                     if (!is_string($tweak) || strlen($tweak) !== 32) {
                         throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
                     }
                     if (strcmp($tweak, SECP256K1_N_BIN) >= 0) {
                         throw new CoreException(CoreFailureReason::DERIVATION_REJECTED, 'taproot-tweak-overflow');
                     }
-                    try {
-                        $out = $this->wiring->pointOps->tweakXOnlyOutcome($bytes, $tweak);
-                    } catch (CoreException $e) {
-                        throw new CoreException($e->reason, $e->detailCode);
-                    } catch (\Throwable) {
-                        throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
-                    }
+                    $out = ProviderBoundary::call(
+                        ProviderBoundaryKind::INTERNAL_STAGE,
+                        fn () => $this->wiring->pointOps->tweakXOnlyOutcome($bytes, $tweak),
+                    );
                     if ($out->isInfinity()) {
                         throw new CoreException(CoreFailureReason::DERIVATION_REJECTED, 'taproot-point-infinity');
                     }
@@ -1597,11 +1593,10 @@ final readonly class BitcoinPublicAddressAssembly
                     if ($this->wiring->bech32m === null) {
                         throw new CoreException(CoreFailureReason::INTERNAL_FAILURE);
                     }
-                    try {
-                        $address = $this->wiring->bech32m->encode($boundNet->segwitHrp, 1, $xOnly);
-                    } catch (\Throwable) {
-                        throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
-                    }
+                    $address = ProviderBoundary::call(
+                        ProviderBoundaryKind::INTERNAL_STAGE,
+                        fn () => $this->wiring->bech32m->encode($boundNet->segwitHrp, 1, $xOnly),
+                    );
                     if (!is_string($address) || $address === '') {
                         throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
                     }
@@ -1690,11 +1685,10 @@ final readonly class BitcoinPublicAddressAssembly
 
     private function admitKey(#[\SensitiveParameter] BitcoinAdmittedRequest $req, BitcoinNetworkDefinition $net): BitcoinExtendedPublicNode
     {
-        try {
-            $decoded = $this->wiring->base58Check->decode($req->extendedPublicKey);
-        } catch (\Throwable) {
-            throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
-        }
+        $decoded = ProviderBoundary::call(
+            ProviderBoundaryKind::INPUT_ADMITTING,
+            fn () => $this->wiring->base58Check->decode($req->extendedPublicKey),
+        );
         if (!is_string($decoded) || $decoded === '') {
             throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
         }
@@ -1730,11 +1724,10 @@ final readonly class BitcoinPublicAddressAssembly
             if ($rawPubKey[0] !== "\x02" && $rawPubKey[0] !== "\x03") {
                 throw new CoreException(CoreFailureReason::MALFORMED_INPUT);
             }
-            try {
-                $admitted = $this->wiring->pointOps->admit($rawPubKey);
-            } catch (\Throwable) {
-                throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
-            }
+            $admitted = ProviderBoundary::call(
+                ProviderBoundaryKind::INPUT_ADMITTING,
+                fn () => $this->wiring->pointOps->admit($rawPubKey),
+            );
             if (!is_string($admitted) || strlen($admitted) !== 33 || $admitted !== $rawPubKey) {
                 throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
             }
@@ -1762,11 +1755,10 @@ final readonly class BitcoinPublicAddressAssembly
         }
         $depth = $keyText === 'fixture-key-depth-254' ? 254 : 3;
         $cand = "\x02" . substr(str_pad($keyText, 32, "\x00"), 0, 32);
-        try {
-            $admitted = $this->wiring->pointOps->admit($cand);
-        } catch (\Throwable) {
-            throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
-        }
+        $admitted = ProviderBoundary::call(
+            ProviderBoundaryKind::INPUT_ADMITTING,
+            fn () => $this->wiring->pointOps->admit($cand),
+        );
         if (!is_string($admitted) || $admitted !== $cand) {
             throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
         }
@@ -1787,11 +1779,10 @@ final readonly class BitcoinPublicAddressAssembly
         $lastChild = $parent->childNumber;
 
         foreach ($path as $idx => $coord) {
-            try {
-                $hmac = $this->wiring->hmacSha512->mac($curChain, $curPub . pack('N', $coord));
-            } catch (\Throwable) {
-                throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
-            }
+            $hmac = ProviderBoundary::call(
+                ProviderBoundaryKind::INTERNAL_STAGE,
+                fn () => $this->wiring->hmacSha512->mac($curChain, $curPub . pack('N', $coord)),
+            );
             if (!is_string($hmac) || strlen($hmac) !== 64) {
                 throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
             }
@@ -1800,11 +1791,11 @@ final readonly class BitcoinPublicAddressAssembly
             if (strcmp($il, SECP256K1_N_BIN) >= 0) {
                 throw new CoreException(CoreFailureReason::DERIVATION_REJECTED, 'invalid-child');
             }
-            try {
-                $outcome = $this->wiring->pointOps->addScalarOutcome($curPub, $il);
-            } catch (CoreException $e) {
-                throw new CoreException($e->reason, $e->detailCode);
-            } catch (\Throwable) {
+            $outcome = ProviderBoundary::call(
+                ProviderBoundaryKind::INTERNAL_STAGE,
+                fn () => $this->wiring->pointOps->addScalarOutcome($curPub, $il),
+            );
+            if (!$outcome instanceof PointAdditionOutcome) {
                 throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
             }
             if ($outcome->isInfinity()) {
@@ -1812,18 +1803,18 @@ final readonly class BitcoinPublicAddressAssembly
             }
             $nextPub = $outcome->compressedPublicKey();
             if ($idx === $steps - 1) {
-                try {
-                    $fpSha = $this->wiring->sha256->hash($curPub);
-                    if (strlen($fpSha) !== 32) {
-                        throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
-                    }
-                    $fpRipe = $this->wiring->ripemd160->hash($fpSha);
-                    if (strlen($fpRipe) !== 20) {
-                        throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
-                    }
-                } catch (CoreException $e) {
-                    throw $e;
-                } catch (\Throwable) {
+                $fpSha = ProviderBoundary::call(
+                    ProviderBoundaryKind::INTERNAL_STAGE,
+                    fn () => $this->wiring->sha256->hash($curPub),
+                );
+                if (!is_string($fpSha) || strlen($fpSha) !== 32) {
+                    throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
+                }
+                $fpRipe = ProviderBoundary::call(
+                    ProviderBoundaryKind::INTERNAL_STAGE,
+                    fn () => $this->wiring->ripemd160->hash($fpSha),
+                );
+                if (!is_string($fpRipe) || strlen($fpRipe) !== 20) {
                     throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
                 }
                 $parentFp = substr($fpRipe, 0, 4);

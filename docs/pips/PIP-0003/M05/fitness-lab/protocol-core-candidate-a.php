@@ -42,25 +42,181 @@ enum CoreFailureReason: string
 }
 
 /**
+ * Closed, bounded, validated setup diagnostic DTO (Issue #48 Finding 1).
+ * - Populated lazily ONLY on setup-time INVALID_DEFINITION failures (structurally null on runtime errors).
+ * - Rejects unvalidated identifiers, oversized strings (> 64 B), control characters / CRLF, and unknown fields
+ *   before storing them, preventing accidental secret echo or log injection.
+ */
+final readonly class SetupDiagnostic
+{
+    public const MAX_ID_BYTES = 64;
+    public const MAX_OCCURRENCE_SEGMENTS = 16;
+    public const MAX_ORDINAL = 65535;
+    public const ALLOWED_FIELDS = [
+        'id' => true,
+        'contract' => true,
+        'inputs' => true,
+        'parameters' => true,
+        'outputs' => true,
+        'steps' => true,
+        'target' => true,
+        'set' => true,
+        'at' => true,
+        'composition' => true,
+        'root' => true,
+        'targets' => true,
+        'limits' => true,
+    ];
+
+    /** @param ?list<string> $occurrencePath */
+    private function __construct(
+        public string $code,
+        public ?string $compositionId,
+        public ?string $field,
+        public ?int $entryIndex,
+        public ?int $duplicateEntryIndex,
+        public ?int $stepOrdinal,
+        public ?array $occurrencePath,
+        public ?string $bindingSetId,
+        public ?string $rootCompositionId,
+    ) {}
+
+    public static function create(
+        #[\SensitiveParameter] string $code,
+        #[\SensitiveParameter] ?string $compositionId = null,
+        #[\SensitiveParameter] ?string $field = null,
+        ?int $entryIndex = null,
+        ?int $duplicateEntryIndex = null,
+        ?int $stepOrdinal = null,
+        #[\SensitiveParameter] ?array $occurrencePath = null,
+        #[\SensitiveParameter] ?string $bindingSetId = null,
+        #[\SensitiveParameter] ?string $rootCompositionId = null,
+    ): self {
+        $safeCode = preg_match('/\A[a-z0-9._:-]{1,64}\z/', $code) === 1 ? $code : 'invalid-definition';
+        $safeField = ($field !== null && isset(self::ALLOWED_FIELDS[$field])) ? $field : null;
+        $safeEntry = ($entryIndex !== null && $entryIndex >= 1 && $entryIndex <= self::MAX_ORDINAL) ? $entryIndex : null;
+        $safeDupEntry = ($duplicateEntryIndex !== null && $duplicateEntryIndex >= 1 && $duplicateEntryIndex <= self::MAX_ORDINAL) ? $duplicateEntryIndex : null;
+        $safeStep = ($stepOrdinal !== null && $stepOrdinal >= 1 && $stepOrdinal <= self::MAX_ORDINAL) ? $stepOrdinal : null;
+
+        $safeOcc = null;
+        if ($occurrencePath !== null && array_is_list($occurrencePath) && count($occurrencePath) > 0 && count($occurrencePath) <= self::MAX_OCCURRENCE_SEGMENTS) {
+            $cleanOcc = [];
+            $allValid = true;
+            foreach ($occurrencePath as $seg) {
+                $s = is_string($seg) ? self::safeIdentifier($seg) : null;
+                if ($s === null) {
+                    $allValid = false;
+                    break;
+                }
+                $cleanOcc[] = $s;
+            }
+            if ($allValid) {
+                $safeOcc = $cleanOcc;
+            }
+        }
+
+        return new self(
+            $safeCode,
+            self::safeIdentifier($compositionId),
+            $safeField,
+            $safeEntry,
+            $safeDupEntry,
+            $safeStep,
+            $safeOcc,
+            self::safeIdentifier($bindingSetId),
+            self::safeIdentifier($rootCompositionId),
+        );
+    }
+
+    private static function safeIdentifier(#[\SensitiveParameter] ?string $val): ?string
+    {
+        if ($val === null || $val === '' || strlen($val) > self::MAX_ID_BYTES) {
+            return null;
+        }
+        return preg_match(IDENTIFIER_PATTERN, $val) === 1 ? $val : null;
+    }
+
+    public function __serialize(): array
+    {
+        throw new \BadMethodCallException('Serialization is disabled for immutable Primitives values.');
+    }
+
+    public function __unserialize(array $data): void
+    {
+        throw new \BadMethodCallException('Serialization is disabled for immutable Primitives values.');
+    }
+}
+
+/**
  * Protocol-agnostic core exception.
  * - Fixed safe message ($reason->value), code 0, previous = null.
  * - Never embeds sensitive values or vendor exception messages.
  * - Optional safe ASCII slug $detailCode carries setup or protocol-internal diagnostic codes.
+ * - Optional closed $setupDiagnostic is structurally null for every non-INVALID_DEFINITION reason.
  */
 final class CoreException extends \RuntimeException
 {
     public readonly ?string $detailCode;
+    public readonly ?SetupDiagnostic $setupDiagnostic;
 
     public function __construct(
         public readonly CoreFailureReason $reason,
         ?string $detailCode = null,
+        #[\SensitiveParameter] ?SetupDiagnostic $setupDiagnostic = null,
     ) {
         if ($detailCode !== null && preg_match('/\A[a-z0-9._:-]{1,64}\z/', $detailCode) === 1) {
-            $this->detailCode = '' . $detailCode;
+            $this->detailCode = $detailCode;
         } else {
             $this->detailCode = null;
         }
+        $this->setupDiagnostic = ($reason === CoreFailureReason::INVALID_DEFINITION) ? $setupDiagnostic : null;
         parent::__construct($reason->value, 0, null);
+    }
+}
+
+enum ProviderBoundaryKind: string
+{
+    case INPUT_ADMITTING = 'input-admitting';
+    case INTERNAL_STAGE = 'internal-stage';
+}
+
+/**
+ * Policy P3 unified provider boundary: every delegated provider call is wrapped by exactly one
+ * boundary kind. Allowed adapter-normalized reasons are preserved (fresh exception, no detail,
+ * no previous/foreign stack frames); everything else becomes PROVIDER_FAILURE.
+ */
+final class ProviderBoundary
+{
+    /** @var array<string, array<string, true>> */
+    private const ALLOWED = [
+        'input-admitting' => [
+            'malformed_input' => true,
+            'environment_failure' => true,
+            'provider_failure' => true,
+        ],
+        'internal-stage' => [
+            'environment_failure' => true,
+            'provider_failure' => true,
+        ],
+    ];
+
+    /**
+     * @template T
+     * @param callable(): T $call
+     * @return T
+     */
+    public static function call(ProviderBoundaryKind $kind, #[\SensitiveParameter] callable $call): mixed
+    {
+        try {
+            return $call();
+        } catch (CoreException $e) {
+            $reason = isset(self::ALLOWED[$kind->value][$e->reason->value])
+                ? $e->reason
+                : CoreFailureReason::PROVIDER_FAILURE;
+            throw new CoreException($reason);
+        } catch (\Throwable) {
+            throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
+        }
     }
 }
 
@@ -75,7 +231,7 @@ function validateIdentifier(#[\SensitiveParameter] mixed $value, string $detail 
     if (!is_string($value) || $value === '' || preg_match(IDENTIFIER_PATTERN, $value) !== 1) {
         throw new CoreException(CoreFailureReason::INVALID_DEFINITION, $detail);
     }
-    return '' . $value;
+    return $value;
 }
 
 function validateNonEmptyString(#[\SensitiveParameter] mixed $value, CoreFailureReason $reason = CoreFailureReason::MALFORMED_INPUT, ?string $detail = null): string
@@ -83,12 +239,14 @@ function validateNonEmptyString(#[\SensitiveParameter] mixed $value, CoreFailure
     if (!is_string($value) || $value === '') {
         throw new CoreException($reason, $detail);
     }
-    return '' . $value;
+    return $value;
 }
 
 /**
  * Validates either a \Closure or an immutable static method callable [class-string, methodName].
  * Static method callables avoid per-instance closure allocations while staying strictly stateless.
+ * Returns the original (immutable/COW) callable array when unaliased; copies only when it holds
+ * PHP references so caller mutation cannot reach stored callables.
  *
  * @return \Closure|array{0: class-string, 1: string}
  */
@@ -107,9 +265,9 @@ function validateCallable(mixed $fn, string $detail = 'invalid-callable'): \Clos
     ) {
         $rm = new \ReflectionMethod($fn[0], $fn[1]);
         if ($rm->isPublic() && $rm->isStatic()) {
-            /** @var class-string $cls */
-            $cls = '' . $fn[0];
-            return [$cls, '' . $fn[1]];
+            /** @var array{0: class-string, 1: string} $clean */
+            $clean = detachIfAliased($fn);
+            return $clean;
         }
     }
     throw new CoreException(CoreFailureReason::INVALID_DEFINITION, $detail);
@@ -118,14 +276,38 @@ function validateCallable(mixed $fn, string $detail = 'invalid-callable'): \Clos
 /**
  * Deeply detaches PHP reference aliases on arrays and scalar leaves.
  * Rejects resources and closures to keep pure data records immutable.
+ * Always produces an owned deep copy (cycle- and depth-guarded).
  */
 function detachDataDeep(#[\SensitiveParameter] mixed $value): mixed
 {
+    $active = [];
+    return detachDataDeepNode($value, $active, 0);
+}
+
+/**
+ * @param array<string, true> $active
+ */
+function detachDataDeepNode(#[\SensitiveParameter] mixed $value, array &$active, int $depth): mixed
+{
     if (is_array($value)) {
+        if ($depth > 256) {
+            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'nesting-too-deep');
+        }
         $copy = [];
         foreach ($value as $k => $v) {
-            $key = is_string($k) ? ('' . $k) : $k;
-            $copy[$key] = detachDataDeep($v);
+            $ref = \ReflectionReference::fromArrayElement($value, $k);
+            $rid = null;
+            if ($ref !== null) {
+                $rid = $ref->getId();
+                if (isset($active[$rid])) {
+                    throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'cyclic-data');
+                }
+                $active[$rid] = true;
+            }
+            $copy[$k] = detachDataDeepNode($v, $active, $depth + 1);
+            if ($rid !== null) {
+                unset($active[$rid]);
+            }
         }
         return $copy;
     }
@@ -138,6 +320,81 @@ function detachDataDeep(#[\SensitiveParameter] mixed $value): mixed
     throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'non-data-value');
 }
 
+/**
+ * Reference-aware immutable detachment: returns the input unchanged when no PHP `&`
+ * reference exists anywhere in the subtree (preserving immutable PHP constant arrays and
+ * interning), copying only aliased paths. Cycle- and depth-guarded.
+ */
+function detachIfAliased(#[\SensitiveParameter] mixed $value): mixed
+{
+    $active = [];
+    $copied = false;
+    return detachIfAliasedNode($value, $active, 0, $copied);
+}
+
+/**
+ * @param array<string, true> $active
+ */
+function detachIfAliasedNode(#[\SensitiveParameter] mixed $value, array &$active, int $depth, bool &$copied): mixed
+{
+    if (!is_array($value)) {
+        if (is_string($value) || is_int($value) || is_float($value) || is_bool($value) || $value === null) {
+            $copied = false;
+            return $value;
+        }
+        throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'non-data-value');
+    }
+    if ($depth > 256) {
+        throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'nesting-too-deep');
+    }
+    $started = false;
+    $out = [];
+    foreach ($value as $k => $v) {
+        $ref = \ReflectionReference::fromArrayElement($value, $k);
+        $rid = null;
+        $childCopied = false;
+        if (is_array($v)) {
+            if ($ref !== null) {
+                $rid = $ref->getId();
+                if (isset($active[$rid])) {
+                    throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'cyclic-data');
+                }
+                $active[$rid] = true;
+                $clean = detachIfAliasedNode($v, $active, $depth + 1, $childCopied);
+                unset($active[$rid]);
+                $elemCopied = true;
+            } else {
+                $clean = detachIfAliasedNode($v, $active, $depth + 1, $childCopied);
+                $elemCopied = $childCopied;
+            }
+        } elseif (is_string($v) || is_int($v) || is_float($v) || is_bool($v) || $v === null) {
+            $clean = $v;
+            $elemCopied = $ref !== null;
+        } else {
+            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'non-data-value');
+        }
+        if (!$started && $elemCopied) {
+            $out = [];
+            foreach ($value as $ek => $ev) {
+                if ($ek === $k) {
+                    break;
+                }
+                $out[$ek] = $ev;
+            }
+            $started = true;
+        }
+        if ($started) {
+            $out[$k] = $clean;
+        }
+    }
+    if ($started) {
+        $copied = true;
+        return $out;
+    }
+    $copied = false;
+    return $value;
+}
+
 function providerLabel(object $provider): string
 {
     if (property_exists($provider, 'label')) {
@@ -145,7 +402,7 @@ function providerLabel(object $provider): string
         if ($rp->isPublic()) {
             $val = $rp->getValue($provider);
             if (is_string($val) && $val !== '') {
-                return '' . $val;
+                return $val;
             }
         }
     }
@@ -265,7 +522,7 @@ final readonly class ProtocolNetworkDefinition implements FieldProjectable
             } catch (\Throwable) {
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'network-parameter-validation-failed');
             }
-            $validatedParams['' . $field] = detachDataDeep($normalized);
+            $validatedParams[$field] = detachIfAliased($normalized);
         }
         if (count($validatedParams) !== count($schema->requiredParameters)) {
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'missing-network-parameter');
@@ -289,12 +546,12 @@ final readonly class ProtocolNetworkDefinition implements FieldProjectable
                 if (!is_array($normMeta)) {
                     throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-policy-metadata');
                 }
-                $validatedMeta['' . $policy] = detachDataDeep($normMeta);
+                $validatedMeta[$policy] = detachIfAliased($normMeta);
             } else {
                 if (!is_array($rawMeta)) {
                     throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-policy-metadata');
                 }
-                $validatedMeta['' . $policy] = detachDataDeep($rawMeta);
+                $validatedMeta[$policy] = detachIfAliased($rawMeta);
             }
         }
         ksort($validatedMeta, SORT_STRING);
@@ -313,7 +570,7 @@ final readonly class ProtocolNetworkDefinition implements FieldProjectable
     /** @return array<string, mixed> */
     public function parameterRoles(): array
     {
-        return detachDataDeep($this->parameterRoles);
+        return detachIfAliased($this->parameterRoles);
     }
 
     /** @return ?array<string, mixed> */
@@ -322,13 +579,13 @@ final readonly class ProtocolNetworkDefinition implements FieldProjectable
         if (!array_key_exists($policy, $this->policyMetadata)) {
             return null;
         }
-        return detachDataDeep($this->policyMetadata[$policy]);
+        return detachIfAliased($this->policyMetadata[$policy]);
     }
 
     /** @return array<string, array<string, mixed>> */
     public function allPolicyMetadata(): array
     {
-        return detachDataDeep($this->policyMetadata);
+        return detachIfAliased($this->policyMetadata);
     }
 
     public function semanticallyEquals(self $other): bool
@@ -355,8 +612,27 @@ final readonly class ProtocolNetworkDefinition implements FieldProjectable
 
 final readonly class EnvironmentCheck
 {
-    /** @param array<string, bool> $facilities */
-    public function __construct(private array $facilities = []) {}
+    /** @var array<string, bool> */
+    private array $facilities;
+
+    /** @param mixed $facilities array<string, bool> validated & rebuilt to drop PHP reference aliases */
+    public function __construct(#[\SensitiveParameter] mixed $facilities = [])
+    {
+        if (!is_array($facilities)) {
+            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-environment-facilities');
+        }
+        $clean = [];
+        foreach ($facilities as $name => $ok) {
+            if (!is_string($name) || $name === '') {
+                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-environment-facility');
+            }
+            if (!is_bool($ok)) {
+                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-environment-facility');
+            }
+            $clean[$name] = $ok;
+        }
+        $this->facilities = $clean;
+    }
 
     public function verify(): void
     {
@@ -409,7 +685,7 @@ final readonly class GenericProviderWiring
             ) {
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-required-contracts');
             }
-            $contracts['' . $contractName] = '' . $interfaceName;
+            $contracts[$contractName] = $interfaceName;
         }
 
         $bound = [];
@@ -421,7 +697,7 @@ final readonly class GenericProviderWiring
             if (!is_object($provider) || $provider instanceof \Closure || !$provider instanceof $expected) {
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-provider-instance');
             }
-            $bound['' . $contractName] = $provider;
+            $bound[$contractName] = $provider;
         }
 
         if (count($bound) !== count($contracts)) {
@@ -474,7 +750,7 @@ final readonly class GenericProviderWiring
     {
         $labels = [];
         foreach ($this->providers as $contract => $provider) {
-            $labels['' . $contract] = providerLabel($provider);
+            $labels[$contract] = providerLabel($provider);
         }
         ksort($labels, SORT_STRING);
         return $labels;
@@ -576,9 +852,9 @@ final readonly class LineageFact
         public ?string $terminalPolicy = null,
         #[\SensitiveParameter] array $tags = [],
     ) {
-        $this->sourceOrigins = detachDataDeep($sourceOrigins);
-        $this->networkOrigins = detachDataDeep($networkOrigins);
-        $this->tags = detachDataDeep($tags);
+        $this->sourceOrigins = detachIfAliased($sourceOrigins);
+        $this->networkOrigins = detachIfAliased($networkOrigins);
+        $this->tags = detachIfAliased($tags);
     }
 
     public function __serialize(): array
@@ -673,7 +949,7 @@ final readonly class RouteRuntimeContext
         public array $allNetworks,
         #[\SensitiveParameter] array $meta = [],
     ) {
-        $this->meta = detachDataDeep($meta);
+        $this->meta = detachIfAliased($meta);
     }
 }
 
@@ -686,6 +962,8 @@ final readonly class RuntimeCapability
     /**
      * @param 'owned'|'delegated' $ownership
      * @param list<string> $providerContracts
+     * @param list<string> $inputPorts
+     * @param list<string> $paramPorts
      * @param list<string> $outputPorts
      * @param \Closure|array{0: class-string, 1: string} $handler
      * @param \Closure|array{0: class-string, 1: string} $outputValidator
@@ -696,6 +974,8 @@ final readonly class RuntimeCapability
         public string $securityTierName,
         public bool $clearsSensitivity,
         public array $providerContracts,
+        public array $inputPorts,
+        public array $paramPorts,
         public array $outputPorts,
         public \Closure|array $handler,
         public \Closure|array $outputValidator,
@@ -710,6 +990,34 @@ final readonly class RuntimeCapability
     {
         throw new \BadMethodCallException('Serialization is disabled for immutable Primitives values.');
     }
+}
+
+/**
+ * Validates an already-canonical port => list<semanticType> map of true flags without rebuilding it.
+ * Returns the original map (still to be reference-detached by caller) or null when legacy normalization is required.
+ *
+ * @param array<string, mixed> $map
+ * @return ?array<string, mixed>
+ */
+function canonicalAllowedTypeMap(array $map): ?array
+{
+    foreach ($map as $allowed) {
+        if (!is_array($allowed) || $allowed === []) {
+            return null;
+        }
+        foreach ($allowed as $type => $flag) {
+            if ($flag !== true || !is_string($type)) {
+                return null;
+            }
+        }
+    }
+    foreach ($map as $port => $allowed) {
+        validateIdentifier($port, 'invalid-port-name');
+        foreach ($allowed as $type => $flag) {
+            validateIdentifier($type, 'invalid-semantic-type');
+        }
+    }
+    return $map;
 }
 
 final readonly class CapabilityDescriptor
@@ -771,54 +1079,71 @@ final readonly class CapabilityDescriptor
         }
         $this->ownership = $ownership;
 
-        $cleanContracts = [];
         foreach ($providerContracts as $c) {
-            $cleanContracts[] = validateNonEmptyString($c, CoreFailureReason::INVALID_DEFINITION, 'invalid-provider-contract');
+            validateNonEmptyString($c, CoreFailureReason::INVALID_DEFINITION, 'invalid-provider-contract');
         }
-        $this->providerContracts = $cleanContracts;
+        if (array_is_list($providerContracts)) {
+            $this->providerContracts = detachIfAliased($providerContracts);
+        } else {
+            $cleanContracts = [];
+            foreach ($providerContracts as $c) {
+                $cleanContracts[] = $c;
+            }
+            $this->providerContracts = $cleanContracts;
+        }
 
-        $cleanIn = [];
-        foreach ($inputs as $port => $allowed) {
-            $pName = validateIdentifier($port, 'invalid-port-name');
-            $typeList = is_array($allowed) ? $allowed : [$allowed];
-            if ($typeList === []) {
-                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'empty-allowed-types');
+        $canonicalInputs = canonicalAllowedTypeMap($inputs);
+        if ($canonicalInputs !== null) {
+            $this->inputs = detachIfAliased($inputs);
+        } else {
+            $cleanIn = [];
+            foreach ($inputs as $port => $allowed) {
+                $pName = validateIdentifier($port, 'invalid-port-name');
+                $typeList = is_array($allowed) ? $allowed : [$allowed];
+                if ($typeList === []) {
+                    throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'empty-allowed-types');
+                }
+                $typeMap = [];
+                foreach ($typeList as $t) {
+                    $typeMap[validateIdentifier($t, 'invalid-semantic-type')] = true;
+                }
+                $cleanIn[$pName] = $typeMap;
             }
-            $typeMap = [];
-            foreach ($typeList as $t) {
-                $typeMap[validateIdentifier($t, 'invalid-semantic-type')] = true;
-            }
-            $cleanIn[$pName] = $typeMap;
+            $this->inputs = $cleanIn;
         }
-        $this->inputs = $cleanIn;
 
-        $cleanParams = [];
-        foreach ($parameters as $port => $allowed) {
-            $pName = validateIdentifier($port, 'invalid-port-name');
-            $typeList = is_array($allowed) ? $allowed : [$allowed];
-            if ($typeList === []) {
-                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'empty-allowed-types');
+        $canonicalParams = canonicalAllowedTypeMap($parameters);
+        if ($canonicalParams !== null) {
+            $this->parameters = detachIfAliased($parameters);
+        } else {
+            $cleanParams = [];
+            foreach ($parameters as $port => $allowed) {
+                $pName = validateIdentifier($port, 'invalid-port-name');
+                $typeList = is_array($allowed) ? $allowed : [$allowed];
+                if ($typeList === []) {
+                    throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'empty-allowed-types');
+                }
+                $typeMap = [];
+                foreach ($typeList as $t) {
+                    $typeMap[validateIdentifier($t, 'invalid-semantic-type')] = true;
+                }
+                $cleanParams[$pName] = $typeMap;
             }
-            $typeMap = [];
-            foreach ($typeList as $t) {
-                $typeMap[validateIdentifier($t, 'invalid-semantic-type')] = true;
-            }
-            $cleanParams[$pName] = $typeMap;
+            $this->parameters = $cleanParams;
         }
-        $this->parameters = $cleanParams;
 
         if ($outputs === []) {
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'capability-outputs-empty');
         }
-        $cleanOut = [];
         foreach ($outputs as $port => $semType) {
-            $cleanOut[validateIdentifier($port, 'invalid-port-name')] = validateIdentifier($semType, 'invalid-semantic-type');
+            validateIdentifier($port, 'invalid-port-name');
+            validateIdentifier($semType, 'invalid-semantic-type');
         }
-        $this->outputs = $cleanOut;
+        $this->outputs = detachIfAliased($outputs);
 
         $cleanInTiers = [];
         foreach ($inputTiers as $port => $tier) {
-            if (!isset($cleanIn[$port]) || !$tier instanceof SecurityTier) {
+            if (!isset($this->inputs[$port]) || !$tier instanceof SecurityTier) {
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-input-tier');
             }
             $cleanInTiers[$port] = $tier;
@@ -827,7 +1152,7 @@ final readonly class CapabilityDescriptor
 
         $cleanOutTiers = [];
         foreach ($outputTiers as $port => $tier) {
-            if (!isset($cleanOut[$port]) || !$tier instanceof SecurityTier) {
+            if (!isset($this->outputs[$port]) || !$tier instanceof SecurityTier) {
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-output-tier');
             }
             $cleanOutTiers[$port] = $tier;
@@ -851,6 +1176,8 @@ final readonly class CapabilityDescriptor
             $this->securityTier->name,
             $this->clearsSensitivity,
             $this->providerContracts,
+            array_keys($this->inputs),
+            array_keys($this->parameters),
             array_keys($this->outputs),
             $this->handler,
             $this->outputValidator,
@@ -908,28 +1235,28 @@ final readonly class ContractSpec
         bool $allowZeroStepExport = false,
     ) {
         $this->id = validateIdentifier($id, 'invalid-contract-id');
-        $cleanIn = [];
         foreach ($inputs as $p => $t) {
-            $cleanIn[validateIdentifier($p, 'invalid-port-name')] = validateIdentifier($t, 'invalid-semantic-type');
+            validateIdentifier($p, 'invalid-port-name');
+            validateIdentifier($t, 'invalid-semantic-type');
         }
-        $cleanParams = [];
         foreach ($parameters as $p => $t) {
-            $cleanParams[validateIdentifier($p, 'invalid-port-name')] = validateIdentifier($t, 'invalid-semantic-type');
+            validateIdentifier($p, 'invalid-port-name');
+            validateIdentifier($t, 'invalid-semantic-type');
         }
         if ($outputs === []) {
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'contract-outputs-empty');
         }
-        $cleanOut = [];
         foreach ($outputs as $p => $t) {
-            $cleanOut[validateIdentifier($p, 'invalid-port-name')] = validateIdentifier($t, 'invalid-semantic-type');
+            validateIdentifier($p, 'invalid-port-name');
+            validateIdentifier($t, 'invalid-semantic-type');
         }
-        $this->inputs = $cleanIn;
-        $this->parameters = $cleanParams;
-        $this->outputs = $cleanOut;
+        $this->inputs = detachIfAliased($inputs);
+        $this->parameters = detachIfAliased($parameters);
+        $this->outputs = detachIfAliased($outputs);
 
         $cleanInTiers = [];
         foreach ($inputTiers as $p => $tier) {
-            if (!isset($cleanIn[$p]) || !$tier instanceof SecurityTier) {
+            if (!isset($inputs[$p]) || !$tier instanceof SecurityTier) {
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-contract-input-tier');
             }
             $cleanInTiers[$p] = $tier;
@@ -938,21 +1265,22 @@ final readonly class ContractSpec
 
         $cleanOutTiers = [];
         foreach ($outputTiers as $p => $tier) {
-            if (!isset($cleanOut[$p]) || !$tier instanceof SecurityTier) {
+            if (!isset($outputs[$p]) || !$tier instanceof SecurityTier) {
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-contract-output-tier');
             }
             $cleanOutTiers[$p] = $tier;
         }
         $this->outputTiers = $cleanOutTiers;
-        $cleanSubjects = [];
         foreach ($inputRequiredSubjects as $p => $subjectType) {
-            $port = validateIdentifier($p, 'invalid-port-name');
-            if (!isset($cleanIn[$port])) {
+            if (!is_string($p) || !isset($inputs[$p])) {
+                // Preserve exact validation sequence: port identifier first, then membership.
+                validateIdentifier($p, 'invalid-port-name');
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'subject-port-not-in-inputs');
             }
-            $cleanSubjects[$port] = validateIdentifier($subjectType, 'invalid-subject-type');
+            validateIdentifier($p, 'invalid-port-name');
+            validateIdentifier($subjectType, 'invalid-subject-type');
         }
-        $this->inputRequiredSubjects = $cleanSubjects;
+        $this->inputRequiredSubjects = detachIfAliased($inputRequiredSubjects);
         $this->exportVerifier = $exportVerifier !== null
             ? validateCallable($exportVerifier, 'invalid-export-verifier')
             : null;
@@ -1001,7 +1329,7 @@ final readonly class RouteSpec
         $this->policy = validateIdentifier($policy, 'invalid-policy-id');
         $this->rootFlow = validateIdentifier($rootFlow, 'invalid-flow-id');
         $this->expectedBodyContract = validateIdentifier($expectedBodyContract, 'invalid-contract-id');
-        $this->targets = detachDataDeep($targets);
+        $this->targets = detachIfAliased($targets);
         $this->entryAdapter = $entryAdapter !== null ? validateCallable($entryAdapter, 'invalid-entry-adapter') : null;
         $this->resultAdapter = $resultAdapter !== null ? validateCallable($resultAdapter, 'invalid-result-adapter') : null;
     }
@@ -1119,10 +1447,10 @@ final readonly class ProtocolPack
             $cleanRoutes[] = $spec;
         }
 
-        $this->projections = detachDataDeep($projections);
-        $this->flows = detachDataDeep($flows);
+        $this->projections = detachIfAliased($projections);
+        $this->flows = detachIfAliased($flows);
         $this->routeSpecs = $cleanRoutes;
-        $this->requiredProviderContracts = detachDataDeep($requiredProviderContracts);
+        $this->requiredProviderContracts = detachIfAliased($requiredProviderContracts);
         $this->preludeLabel = $preludeLabel !== null ? validateIdentifier($preludeLabel, 'invalid-prelude-label') : null;
     }
 
@@ -1178,14 +1506,14 @@ final readonly class StepInspectionView
             if (!is_string($seg) || $seg === '') {
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-step-at');
             }
-            $cleanAt[] = '' . $seg;
+            $cleanAt[] = $seg;
         }
         $this->at = $cleanAt;
-        $this->providerContracts = detachDataDeep($providerContracts);
-        $this->providerLabels = detachDataDeep($providerLabels);
-        $this->inputs = detachDataDeep($inputs);
-        $this->parameters = detachDataDeep($parameters);
-        $this->outputs = detachDataDeep($outputs);
+        $this->providerContracts = detachIfAliased($providerContracts);
+        $this->providerLabels = detachIfAliased($providerLabels);
+        $this->inputs = detachIfAliased($inputs);
+        $this->parameters = detachIfAliased($parameters);
+        $this->outputs = detachIfAliased($outputs);
     }
 
     public function __serialize(): array
@@ -1229,7 +1557,7 @@ final readonly class RouteInspectionView
             $stepList[] = $stepView;
         }
         $this->steps = $stepList;
-        $this->outputs = detachDataDeep($outputs);
+        $this->outputs = detachIfAliased($outputs);
     }
 
     public function __serialize(): array
@@ -1272,16 +1600,16 @@ final readonly class AssemblyInspectionView
             if (!is_string($rk) || $rk === '') {
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-supported-routes');
             }
-            $cleanSupported[] = '' . $rk;
+            $cleanSupported[] = $rk;
         }
         $this->supportedRoutes = $cleanSupported;
-        $this->providerBindings = detachDataDeep($providerBindings);
+        $this->providerBindings = detachIfAliased($providerBindings);
         $routeMap = [];
         foreach ($routes as $rk => $routeView) {
             if (!is_string($rk) || $rk === '' || !$routeView instanceof RouteInspectionView) {
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-route-inspection-view');
             }
-            $routeMap['' . $rk] = $routeView;
+            $routeMap[$rk] = $routeView;
         }
         $this->routes = $routeMap;
     }
@@ -1374,18 +1702,31 @@ final readonly class VerifiedFlowCatalogue
             $networksById[$net->identifier] = $net;
         }
 
-        // 3. Parse & index flows ONCE (enforcing maxStepsPerFlow and contract existence).
+        // 3. Validate & hash flows ONCE in declaration order, retaining the already-detached raw flow arrays.
         $indexedFlows = [];
         $digestCtx = hash_init('sha256');
         hash_update($digestCtx, $pack->protocolId . "\0" . $pack->revisionId . "\0");
-        foreach ($pack->flows as $rawFlow) {
-            $parsed = self::parseFlow($rawFlow, $pack->contracts, $effectiveLimits->maxStepsPerFlow);
-            $id = $parsed['id'];
+        foreach ($pack->flows as $flowIdx => $rawFlow) {
+            $entryOrdinal = $flowIdx + 1;
+            $flow = self::validateFlow($rawFlow, $pack->contracts, $effectiveLimits->maxStepsPerFlow, $entryOrdinal);
+            $id = $flow['id'];
             if (isset($indexedFlows[$id])) {
-                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'duplicate-flow');
+                // Collision-only linear scan for first 1-based entry index (zero happy-path cost).
+                $firstIdx = array_search($id, array_keys($indexedFlows), true);
+                throw new CoreException(
+                    CoreFailureReason::INVALID_DEFINITION,
+                    'duplicate-flow',
+                    SetupDiagnostic::create(
+                        code: 'duplicate-flow',
+                        compositionId: $id,
+                        field: 'id',
+                        entryIndex: is_int($firstIdx) ? $firstIdx + 1 : 1,
+                        duplicateEntryIndex: $entryOrdinal,
+                    ),
+                );
             }
-            $indexedFlows[$id] = $parsed;
-            self::hashParsedFlow($digestCtx, $parsed);
+            $indexedFlows[$id] = $flow;
+            self::hashFlow($digestCtx, $flow);
         }
         $catalogueDigest = hash_final($digestCtx);
 
@@ -1400,182 +1741,236 @@ final readonly class VerifiedFlowCatalogue
     }
 
     /**
+     * Validates a raw C2 flow declaration in exact parse order without materializing a duplicate
+     * normalized flow tree; returns the validated raw flow array (already reference-detached by ProtocolPack).
+     *
      * @param array<string, ContractSpec> $contracts
      * @return array<string, mixed>
      */
-    private static function parseFlow(mixed $rawFlow, array $contracts, int $maxSteps): array
+    private static function validateFlow(mixed $rawFlow, array $contracts, int $maxSteps, int $entryOrdinal = 1): array
     {
         if (!is_array($rawFlow)) {
-            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'flow-not-array');
+            throw new CoreException(
+                CoreFailureReason::INVALID_DEFINITION,
+                'flow-not-array',
+                SetupDiagnostic::create(code: 'flow-not-array', entryIndex: $entryOrdinal),
+            );
         }
-        $id = validateIdentifier($rawFlow['id'] ?? null, 'invalid-flow-id');
+        $rawId = $rawFlow['id'] ?? null;
+        try {
+            $flowId = validateIdentifier($rawId, 'invalid-flow-id');
+        } catch (CoreException) {
+            throw new CoreException(
+                CoreFailureReason::INVALID_DEFINITION,
+                'invalid-flow-id',
+                SetupDiagnostic::create(
+                    code: 'invalid-flow-id',
+                    compositionId: is_string($rawId) ? $rawId : null,
+                    field: 'id',
+                    entryIndex: $entryOrdinal,
+                ),
+            );
+        }
         $contractId = validateIdentifier($rawFlow['contract'] ?? null, 'invalid-contract-id');
         if (!isset($contracts[$contractId])) {
-            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unknown-contract');
+            throw new CoreException(
+                CoreFailureReason::INVALID_DEFINITION,
+                'unknown-contract',
+                SetupDiagnostic::create(code: 'unknown-contract', compositionId: $flowId, field: 'contract', entryIndex: $entryOrdinal),
+            );
         }
         $steps = $rawFlow['steps'] ?? null;
         if (!is_array($steps) || !array_is_list($steps)) {
-            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'steps-not-list');
+            throw new CoreException(
+                CoreFailureReason::INVALID_DEFINITION,
+                'steps-not-list',
+                SetupDiagnostic::create(code: 'steps-not-list', compositionId: $flowId, field: 'steps', entryIndex: $entryOrdinal),
+            );
         }
         if (count($steps) > $maxSteps) {
-            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'resource-limit-exceeded');
+            throw new CoreException(
+                CoreFailureReason::INVALID_DEFINITION,
+                'resource-limit-exceeded',
+                SetupDiagnostic::create(code: 'resource-limit-exceeded', compositionId: $flowId, field: 'steps', entryIndex: $entryOrdinal),
+            );
         }
-        $parsedSteps = [];
         $seenSteps = [];
-        foreach ($steps as $rawStep) {
+        foreach ($steps as $stepIdx => $rawStep) {
+            $stepOrdinal = $stepIdx + 1;
             if (!is_array($rawStep)) {
-                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'step-not-array');
+                throw new CoreException(
+                    CoreFailureReason::INVALID_DEFINITION,
+                    'step-not-array',
+                    SetupDiagnostic::create(code: 'step-not-array', compositionId: $flowId, field: 'steps', entryIndex: $entryOrdinal, stepOrdinal: $stepOrdinal),
+                );
             }
             if (!array_key_exists('inputs', $rawStep) || !is_array($rawStep['inputs'])
                 || !array_key_exists('parameters', $rawStep) || !is_array($rawStep['parameters'])
             ) {
-                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-step-bindings');
+                throw new CoreException(
+                    CoreFailureReason::INVALID_DEFINITION,
+                    'invalid-step-bindings',
+                    SetupDiagnostic::create(code: 'invalid-step-bindings', compositionId: $flowId, field: 'steps', entryIndex: $entryOrdinal, stepOrdinal: $stepOrdinal),
+                );
             }
             $stepId = validateIdentifier($rawStep['id'] ?? null, 'invalid-step-id');
             if (isset($seenSteps[$stepId])) {
-                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'duplicate-step');
+                throw new CoreException(
+                    CoreFailureReason::INVALID_DEFINITION,
+                    'duplicate-step',
+                    SetupDiagnostic::create(code: 'duplicate-step', compositionId: $flowId, field: 'id', entryIndex: $entryOrdinal, stepOrdinal: $stepOrdinal),
+                );
             }
             $seenSteps[$stepId] = true;
 
             $kinds = 0;
-            $kind = '';
-            $target = '';
             foreach (['capability', 'composition', 'intent'] as $k) {
                 if (array_key_exists($k, $rawStep)) {
                     ++$kinds;
-                    $kind = $k;
-                    $target = validateIdentifier($rawStep[$k], 'invalid-step-target');
+                    validateIdentifier($rawStep[$k], 'invalid-step-target');
                 }
             }
             if ($kinds !== 1) {
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-step-kind');
             }
-            $parsedSteps[] = [
-                'id' => $stepId,
-                'kind' => $kind,
-                'target' => $target,
-                'inputs' => self::parseBindings($rawStep['inputs']),
-                'parameters' => self::parseBindings($rawStep['parameters']),
-            ];
+            self::validateBindings($rawStep['inputs']);
+            self::validateBindings($rawStep['parameters']);
         }
 
-        $outputs = self::parseBindings($rawFlow['outputs'] ?? null);
+        $outputs = $rawFlow['outputs'] ?? null;
+        self::validateBindings($outputs);
         if ($outputs === []) {
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'flow-outputs-empty');
         }
 
-        return [
-            'id' => $id,
-            'contract' => $contractId,
-            'steps' => $parsedSteps,
-            'outputs' => $outputs,
-        ];
+        return $rawFlow;
     }
 
-    /** @return array<string, array<string, mixed>> */
-    private static function parseBindings(mixed $raw): array
+    private static function validateBindings(mixed $raw): void
     {
         if (!is_array($raw)) {
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'bindings-not-array');
         }
         if ($raw === []) {
-            return [];
+            return;
         }
-        $out = [];
         if (array_is_list($raw)) {
+            $seen = [];
             foreach ($raw as $entry) {
                 if (!is_array($entry) || count($entry) !== 1) {
                     throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'malformed-binding-entry');
                 }
                 $port = array_key_first($entry);
                 $pName = validateIdentifier($port, 'invalid-port-name');
-                if (isset($out[$pName])) {
+                if (isset($seen[$pName])) {
                     throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'duplicate-port-binding');
                 }
-                $out[$pName] = self::parseRef($entry[$port]);
+                $seen[$pName] = true;
+                self::validateRefKind($entry[$port]);
             }
         } else {
             foreach ($raw as $port => $ref) {
-                $pName = validateIdentifier($port, 'invalid-port-name');
-                $out[$pName] = self::parseRef($ref);
+                validateIdentifier($port, 'invalid-port-name');
+                self::validateRefKind($ref);
             }
         }
-        return $out;
     }
 
-    /** @return array<string, mixed> */
-    private static function parseRef(mixed $ref): array
+    private static function validateRefKind(mixed $ref): string
     {
         if (!is_array($ref)) {
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-source-ref');
         }
         if (isset($ref['input']) && count($ref) === 1) {
-            return ['kind' => 'input', 'port' => validateIdentifier($ref['input'], 'invalid-port-name')];
+            validateIdentifier($ref['input'], 'invalid-port-name');
+            return 'input';
         }
         if (isset($ref['parameter']) && count($ref) === 1) {
-            return ['kind' => 'parameter', 'port' => validateIdentifier($ref['parameter'], 'invalid-port-name')];
+            validateIdentifier($ref['parameter'], 'invalid-port-name');
+            return 'parameter';
         }
         if (isset($ref['step'], $ref['output']) && count($ref) === 2) {
-            return [
-                'kind' => 'output',
-                'step' => validateIdentifier($ref['step'], 'invalid-step-id'),
-                'output' => validateIdentifier($ref['output'], 'invalid-port-name'),
-            ];
+            validateIdentifier($ref['step'], 'invalid-step-id');
+            validateIdentifier($ref['output'], 'invalid-port-name');
+            return 'output';
         }
         if (isset($ref['from'], $ref['field']) && count($ref) === 2) {
-            $inner = self::parseRef($ref['from']);
-            if ($inner['kind'] === 'field') {
+            $innerKind = self::validateRefKind($ref['from']);
+            if ($innerKind === 'field') {
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'nested-projection');
             }
-            return [
-                'kind' => 'field',
-                'from' => $inner,
-                'field' => validateIdentifier($ref['field'], 'invalid-field-name'),
-            ];
+            validateIdentifier($ref['field'], 'invalid-field-name');
+            return 'field';
         }
         throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unknown-reference-shape');
     }
 
-    /** @param array<string, mixed> $parsed */
-    private static function hashParsedFlow(\HashContext $ctx, array $parsed): void
+    /** @param array<string, mixed> $flow */
+    private static function hashFlow(\HashContext $ctx, array $flow): void
     {
-        $steps = $parsed['steps'];
-        $outputs = $parsed['outputs'];
-        hash_update($ctx, "F\0" . $parsed['id'] . "\0" . $parsed['contract'] . "\0" . count($steps) . "\0" . count($outputs) . "\0");
+        $steps = $flow['steps'];
+        $outputs = $flow['outputs'];
+        hash_update($ctx, "F\0" . $flow['id'] . "\0" . $flow['contract'] . "\0" . count($steps) . "\0" . count($outputs) . "\0");
         foreach ($steps as $step) {
+            if (isset($step['capability'])) {
+                $kind = 'capability';
+            } elseif (isset($step['composition'])) {
+                $kind = 'composition';
+            } else {
+                $kind = 'intent';
+            }
+            $target = $step[$kind];
             $inputs = $step['inputs'];
             $params = $step['parameters'];
-            hash_update($ctx, "S\0" . $step['id'] . "\0" . $step['kind'] . "\0" . $step['target'] . "\0" . count($inputs) . "\0" . count($params) . "\0");
-            foreach ($inputs as $port => $ref) {
-                hash_update($ctx, "I\0" . $port . "\0");
-                self::hashFlowRef($ctx, $ref);
-            }
-            foreach ($params as $port => $ref) {
-                hash_update($ctx, "P\0" . $port . "\0");
-                self::hashFlowRef($ctx, $ref);
-            }
+            hash_update($ctx, "S\0" . $step['id'] . "\0" . $kind . "\0" . $target . "\0" . count($inputs) . "\0" . count($params) . "\0");
+            self::hashBindings($ctx, 'I', $inputs);
+            self::hashBindings($ctx, 'P', $params);
         }
-        foreach ($outputs as $port => $ref) {
-            hash_update($ctx, "O\0" . $port . "\0");
-            self::hashFlowRef($ctx, $ref);
+        self::hashBindings($ctx, 'O', $outputs);
+    }
+
+    /** @param array<string, mixed> $raw */
+    private static function hashBindings(\HashContext $ctx, string $prefix, array $raw): void
+    {
+        if ($raw === []) {
+            return;
+        }
+        if (array_is_list($raw)) {
+            foreach ($raw as $entry) {
+                $port = array_key_first($entry);
+                hash_update($ctx, $prefix . "\0" . $port . "\0");
+                self::hashRawRef($ctx, $entry[$port]);
+            }
+            return;
+        }
+        foreach ($raw as $port => $ref) {
+            hash_update($ctx, $prefix . "\0" . $port . "\0");
+            self::hashRawRef($ctx, $ref);
         }
     }
 
     /** @param array<string, mixed> $ref */
-    private static function hashFlowRef(\HashContext $ctx, array $ref): void
+    private static function hashRawRef(\HashContext $ctx, array $ref): void
     {
-        $kind = $ref['kind'];
-        if ($kind === 'input' || $kind === 'parameter') {
-            hash_update($ctx, $kind . "\0" . $ref['port'] . "\0");
-        } elseif ($kind === 'output') {
-            hash_update($ctx, "output\0" . $ref['step'] . "\0" . $ref['output'] . "\0");
-        } elseif ($kind === 'field') {
-            hash_update($ctx, "field\0");
-            self::hashFlowRef($ctx, $ref['from']);
-            hash_update($ctx, $ref['field'] . "\0");
-        } else {
-            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unknown-reference-kind');
+        if (isset($ref['input']) && count($ref) === 1) {
+            hash_update($ctx, "input\0" . $ref['input'] . "\0");
+            return;
         }
+        if (isset($ref['parameter']) && count($ref) === 1) {
+            hash_update($ctx, "parameter\0" . $ref['parameter'] . "\0");
+            return;
+        }
+        if (isset($ref['step'], $ref['output']) && count($ref) === 2) {
+            hash_update($ctx, "output\0" . $ref['step'] . "\0" . $ref['output'] . "\0");
+            return;
+        }
+        if (isset($ref['from'], $ref['field']) && count($ref) === 2) {
+            hash_update($ctx, "field\0");
+            self::hashRawRef($ctx, $ref['from']);
+            hash_update($ctx, $ref['field'] . "\0");
+            return;
+        }
+        throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unknown-reference-kind');
     }
 
     public function __serialize(): array
@@ -1703,11 +2098,11 @@ final readonly class BoundRoute
 
         $rootInOrigins = [];
         foreach ($rootContract->inputs as $p => $_t) {
-            $rootInOrigins[$p] = [0, $p];
+            $rootInOrigins[$p] = 'i' . $p;
         }
         $rootParamOrigins = [];
         foreach ($rootContract->parameters as $p => $_t) {
-            $rootParamOrigins[$p] = [1, $p];
+            $rootParamOrigins[$p] = 'p' . $p;
         }
 
         $exports = self::expandFlow(
@@ -1741,11 +2136,11 @@ final readonly class BoundRoute
             $subContract = $pack->contracts[$subFlow['contract']];
             $subInOrigins = [];
             foreach ($subContract->inputs as $p => $_t) {
-                $subInOrigins[$p] = [0, $p];
+                $subInOrigins[$p] = 'i' . $p;
             }
             $subParamOrigins = [];
             foreach ($subContract->parameters as $p => $_t) {
-                $subParamOrigins[$p] = [1, $p];
+                $subParamOrigins[$p] = 'p' . $p;
             }
             $subNodes = [];
             $subUsed = [];
@@ -1790,7 +2185,7 @@ final readonly class BoundRoute
 
         // Verify every capability's required provider contracts are bound.
         foreach ($expandedNodes as $node) {
-            $desc = $pack->capabilities[$node['cap']];
+            $desc = $pack->capabilities[$node[1]];
             foreach ($desc->providerContracts as $reqContract) {
                 $wiring->get($reqContract);
             }
@@ -1910,10 +2305,30 @@ final readonly class BoundRoute
         }
 
         foreach ($steps as $step) {
-            if (!is_array($step) || !isset($step['kind']) || !is_string($step['kind'])) {
+            if (!is_array($step)) {
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-step');
             }
-            if ($step['kind'] === 'capability') {
+            if (array_key_exists('kind', $step)) {
+                if (!is_string($step['kind'])) {
+                    throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-step');
+                }
+                $kind = $step['kind'];
+                $target = $step['target'] ?? null;
+            } else {
+                if (isset($step['capability']) && is_string($step['capability'])) {
+                    $kind = 'capability';
+                    $target = $step['capability'];
+                } elseif (isset($step['composition']) && is_string($step['composition'])) {
+                    $kind = 'composition';
+                    $target = $step['composition'];
+                } elseif (isset($step['intent']) && is_string($step['intent'])) {
+                    $kind = 'intent';
+                    $target = $step['intent'];
+                } else {
+                    throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-step');
+                }
+            }
+            if ($kind === 'capability') {
                 if ($routeNodes >= $limits->maxExpandedNodesPerRoute || $totalNodes >= $limits->maxTotalExpandedNodes) {
                     throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'resource-limit-exceeded');
                 }
@@ -1925,14 +2340,23 @@ final readonly class BoundRoute
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-step');
             }
             $childAt = [...$prefix, $step['id']];
-            if ($step['kind'] === 'intent') {
+            if ($kind === 'intent') {
                 $pKey = implode("\0", $childAt);
                 if (!isset($bindings[$pKey])) {
-                    throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'missing-occurrence-binding');
+                    throw new CoreException(
+                        CoreFailureReason::INVALID_DEFINITION,
+                        'missing-occurrence-binding',
+                        SetupDiagnostic::create(
+                            code: 'missing-occurrence-binding',
+                            compositionId: $flowId,
+                            field: 'at',
+                            occurrencePath: $childAt,
+                        ),
+                    );
                 }
                 $childId = $bindings[$pKey];
-            } elseif ($step['kind'] === 'composition' && isset($step['target']) && is_string($step['target'])) {
-                $childId = $step['target'];
+            } elseif ($kind === 'composition' && isset($target) && is_string($target)) {
+                $childId = $target;
             } else {
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-step-kind');
             }
@@ -1948,13 +2372,13 @@ final readonly class BoundRoute
      * @param array<string, CapabilityDescriptor> $capabilities
      * @param array<string, string> $bindings
      * @param array<string, true> $usedBindings
-     * @param list<array{at: list<string>, key: string, cap: string, in: array<string, array<int, mixed>>, param: array<string, array<int, mixed>>}> $nodes
+     * @param list<array{0: string, 1: string, 2: array<string, string>, 3: array<string, string>}> $nodes
      * @param array<string, true> $reachedSubs
      * @param list<string> $at
      * @param array<string, array<int, mixed>> $inOrigins
      * @param array<string, array<int, mixed>> $paramOrigins
      * @param array<string, true> $stack
-     * @return array<string, array<int, mixed>>
+     * @return array<string, string>
      */
     private static function expandFlow(
         string $flowId,
@@ -1983,31 +2407,33 @@ final readonly class BoundRoute
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'steps-not-nonempty-list');
         }
 
-        /** @var array<string, array<string, array<int, mixed>>> $earlier */
+        /** @var array<string, array<string, string>> $earlier */
         $earlier = [];
 
         foreach ($flow['steps'] as $step) {
             $stepId = $step['id'];
-            $kind = $step['kind'];
-            $target = $step['target'];
+            if (isset($step['capability'])) {
+                $kind = 'capability';
+                $target = $step['capability'];
+            } elseif (isset($step['composition'])) {
+                $kind = 'composition';
+                $target = $step['composition'];
+            } else {
+                $kind = 'intent';
+                $target = $step['intent'];
+            }
             $pos = [...$at, $stepId];
 
             if ($kind === 'capability') {
                 $desc = $capabilities[$target]
                     ?? throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unknown-capability');
-                $boundIn = self::resolvePortBindings($step['inputs'], array_keys($desc->inputs), $inOrigins, $paramOrigins, $earlier);
-                $boundParams = self::resolvePortBindings($step['parameters'], array_keys($desc->parameters), $inOrigins, $paramOrigins, $earlier);
+                $boundIn = self::resolveRawPortBindingList($step['inputs'], array_keys($desc->inputs), $inOrigins, $paramOrigins, $earlier);
+                $boundParams = self::resolveRawPortBindingList($step['parameters'], array_keys($desc->parameters), $inOrigins, $paramOrigins, $earlier);
                 $nodeKey = implode("\0", $pos);
-                $nodes[] = [
-                    'at' => $pos,
-                    'key' => $nodeKey,
-                    'cap' => $target,
-                    'in' => $boundIn,
-                    'param' => $boundParams,
-                ];
+                $nodes[] = [$nodeKey, $target, $boundIn, $boundParams];
                 $stepOut = [];
                 foreach (array_keys($desc->outputs) as $outPort) {
-                    $stepOut[$outPort] = [2, $nodeKey, $outPort];
+                    $stepOut[$outPort] = 'o' . $nodeKey . "\0" . $outPort;
                 }
                 $earlier[$stepId] = $stepOut;
                 continue;
@@ -2016,7 +2442,16 @@ final readonly class BoundRoute
             if ($kind === 'intent') {
                 $pKey = implode("\0", $pos);
                 if (!isset($bindings[$pKey])) {
-                    throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'missing-occurrence-binding');
+                    throw new CoreException(
+                        CoreFailureReason::INVALID_DEFINITION,
+                        'missing-occurrence-binding',
+                        SetupDiagnostic::create(
+                            code: 'missing-occurrence-binding',
+                            compositionId: $flowId,
+                            field: 'at',
+                            occurrencePath: $pos,
+                        ),
+                    );
                 }
                 $expectedContract = $contracts[$target]
                     ?? throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unknown-contract');
@@ -2036,8 +2471,8 @@ final readonly class BoundRoute
             }
 
             $reachedSubs[$childFlowId] = true;
-            $boundIn = self::resolvePortBindings($step['inputs'], array_keys($childContract->inputs), $inOrigins, $paramOrigins, $earlier);
-            $boundParams = self::resolvePortBindings($step['parameters'], array_keys($childContract->parameters), $inOrigins, $paramOrigins, $earlier);
+            $boundIn = self::resolveRawPortBindings($step['inputs'], array_keys($childContract->inputs), $inOrigins, $paramOrigins, $earlier);
+            $boundParams = self::resolveRawPortBindings($step['parameters'], array_keys($childContract->parameters), $inOrigins, $paramOrigins, $earlier);
 
             $earlier[$stepId] = self::expandFlow(
                 $childFlowId,
@@ -2055,67 +2490,120 @@ final readonly class BoundRoute
             );
         }
 
-        return self::resolvePortBindings($flow['outputs'], array_keys($contract->outputs), $inOrigins, $paramOrigins, $earlier);
+        return self::resolveRawPortBindings($flow['outputs'], array_keys($contract->outputs), $inOrigins, $paramOrigins, $earlier);
     }
 
     /**
-     * @param array<string, array<string, mixed>> $bindings
+     * @param array<mixed> $bindings Raw C2 binding collection (assoc port => ref or list of single-entry maps)
      * @param list<string> $expectedPorts
-     * @param array<string, array<int, mixed>> $inOrigins
-     * @param array<string, array<int, mixed>> $paramOrigins
-     * @param array<string, array<string, array<int, mixed>>> $earlier
-     * @return array<string, array<int, mixed>>
+     * @param array<string, string> $inOrigins
+     * @param array<string, string> $paramOrigins
+     * @param array<string, array<string, string>> $earlier
+     * @return array<string, string>
      */
-    private static function resolvePortBindings(
+    private static function resolveRawPortBindings(
         array $bindings,
         array $expectedPorts,
         array $inOrigins,
         array $paramOrigins,
         array $earlier,
     ): array {
-        if (count($bindings) !== count($expectedPorts)) {
-            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'port-binding-count-mismatch');
-        }
+        $lookup = self::rawBindingLookup($bindings, $expectedPorts);
         $resolved = [];
         foreach ($expectedPorts as $port) {
-            if (!isset($bindings[$port])) {
+            if (!isset($lookup[$port])) {
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'missing-port-binding');
             }
-            $resolved[$port] = self::resolveRefOrigin($bindings[$port], $inOrigins, $paramOrigins, $earlier);
+            $resolved[$port] = self::resolveRawRefOrigin($lookup[$port], $inOrigins, $paramOrigins, $earlier);
         }
         return $resolved;
     }
 
     /**
-     * @param array<string, mixed> $ref
-     * @param array<string, array<int, mixed>> $inOrigins
-     * @param array<string, array<int, mixed>> $paramOrigins
-     * @param array<string, array<string, array<int, mixed>>> $earlier
-     * @return array<int, mixed>
+     * Packed origin list aligned to expected port order (compact node representation).
+     *
+     * @param array<mixed> $bindings
+     * @param list<string> $expectedPorts
+     * @param array<string, string> $inOrigins
+     * @param array<string, string> $paramOrigins
+     * @param array<string, array<string, string>> $earlier
+     * @return list<string>
      */
-    private static function resolveRefOrigin(
-        array $ref,
+    private static function resolveRawPortBindingList(
+        array $bindings,
+        array $expectedPorts,
         array $inOrigins,
         array $paramOrigins,
         array $earlier,
     ): array {
-        return match ($ref['kind']) {
-            'input' => $inOrigins[$ref['port']]
-                ?? throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unknown-input-port'),
-            'parameter' => $paramOrigins[$ref['port']]
-                ?? throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unknown-parameter-port'),
-            'output' => $earlier[$ref['step']][$ref['output']]
-                ?? throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unknown-or-future-output'),
-            'field' => [3, self::resolveRefOrigin($ref['from'], $inOrigins, $paramOrigins, $earlier), $ref['field']],
-            default => throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unknown-reference-kind'),
-        };
+        $lookup = self::rawBindingLookup($bindings, $expectedPorts);
+        $resolved = [];
+        foreach ($expectedPorts as $port) {
+            if (!isset($lookup[$port])) {
+                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'missing-port-binding');
+            }
+            $resolved[] = self::resolveRawRefOrigin($lookup[$port], $inOrigins, $paramOrigins, $earlier);
+        }
+        return $resolved;
+    }
+
+    /**
+     * @param array<mixed> $bindings
+     * @param list<string> $expectedPorts
+     * @return array<mixed>
+     */
+    private static function rawBindingLookup(array $bindings, array $expectedPorts): array
+    {
+        if (count($bindings) !== count($expectedPorts)) {
+            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'port-binding-count-mismatch');
+        }
+        if ($bindings !== [] && array_is_list($bindings)) {
+            $lookup = [];
+            foreach ($bindings as $entry) {
+                $port = array_key_first($entry);
+                $lookup[$port] = $entry[$port];
+            }
+            return $lookup;
+        }
+        return $bindings;
+    }
+
+    /**
+     * @param array<string, mixed> $ref Raw C2 reference declaration
+     * @param array<string, string> $inOrigins
+     * @param array<string, string> $paramOrigins
+     * @param array<string, array<string, string>> $earlier
+     * @return string Encoded origin: i<port>, p<port>, o<nodeKey>\0<outPort>, f<base>\0<field>
+     */
+    private static function resolveRawRefOrigin(
+        array $ref,
+        array $inOrigins,
+        array $paramOrigins,
+        array $earlier,
+    ): string {
+        if (isset($ref['input']) && count($ref) === 1) {
+            return $inOrigins[$ref['input']]
+                ?? throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unknown-input-port');
+        }
+        if (isset($ref['parameter']) && count($ref) === 1) {
+            return $paramOrigins[$ref['parameter']]
+                ?? throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unknown-parameter-port');
+        }
+        if (isset($ref['step'], $ref['output']) && count($ref) === 2) {
+            return $earlier[$ref['step']][$ref['output']]
+                ?? throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unknown-or-future-output');
+        }
+        if (isset($ref['from'], $ref['field']) && count($ref) === 2) {
+            return 'f' . self::resolveRawRefOrigin($ref['from'], $inOrigins, $paramOrigins, $earlier) . "\0" . $ref['field'];
+        }
+        throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unknown-reference-kind');
     }
 
     /**
      * Multi-input DAG lineage + SecurityTier verifier.
      *
-     * @param list<array{at: list<string>, key: string, cap: string, in: array<string, array<int, mixed>>, param: array<string, array<int, mixed>>}> $nodes
-     * @param array<string, array<int, mixed>> $exports
+     * @param list<array{0: string, 1: string, 2: array<string, string>, 3: array<string, string>}> $nodes
+     * @param array<string, string> $exports
      * @param array<string, CapabilityDescriptor> $capabilities
      * @param array<string, array<string, string>> $projections
      */
@@ -2168,15 +2656,17 @@ final readonly class BoundRoute
         $produced = [];
 
         foreach ($nodes as $node) {
-            $nodeKey = $node['key'];
+            $nodeKey = $node[0];
             if (isset($produced[$nodeKey])) {
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'duplicate-node-path');
             }
-            $desc = $capabilities[$node['cap']];
+            $desc = $capabilities[$node[1]];
 
             $inFacts = [];
+            $inIdx = 0;
             foreach ($desc->inputs as $port => $allowedTypes) {
-                $fact = self::resolveFact($node['in'][$port], $rootInputFacts, $rootParamFacts, $produced, $projections);
+                $fact = self::resolveFact($node[2][$inIdx], $rootInputFacts, $rootParamFacts, $produced, $projections);
+                ++$inIdx;
                 if (!isset($allowedTypes[$fact->type])) {
                     throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'incompatible-semantic-type');
                 }
@@ -2188,8 +2678,10 @@ final readonly class BoundRoute
             }
 
             $paramFacts = [];
+            $paramIdx = 0;
             foreach ($desc->parameters as $port => $allowedTypes) {
-                $fact = self::resolveFact($node['param'][$port], $rootInputFacts, $rootParamFacts, $produced, $projections);
+                $fact = self::resolveFact($node[3][$paramIdx], $rootInputFacts, $rootParamFacts, $produced, $projections);
+                ++$paramIdx;
                 if (!isset($allowedTypes[$fact->type])) {
                     throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'parameter-role-mismatch');
                 }
@@ -2280,35 +2772,41 @@ final readonly class BoundRoute
     }
 
     /**
-     * @param array<int, mixed> $origin
+     * @param string $origin Encoded origin tuple
      * @param array<string, LineageFact> $rootInputs
      * @param array<string, LineageFact> $rootParams
      * @param array<string, array<string, LineageFact>> $produced
      * @param array<string, array<string, string>> $projections
      */
     private static function resolveFact(
-        array $origin,
+        string $origin,
         array $rootInputs,
         array $rootParams,
         array $produced,
         array $projections,
     ): LineageFact {
         $tag = $origin[0];
-        if ($tag === 0) {
-            return $rootInputs[$origin[1]]
+        if ($tag === 'i') {
+            $port = substr($origin, 1);
+            return $rootInputs[$port]
                 ?? throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unknown-input-port');
         }
-        if ($tag === 1) {
-            return $rootParams[$origin[1]]
+        if ($tag === 'p') {
+            $port = substr($origin, 1);
+            return $rootParams[$port]
                 ?? throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unknown-parameter-port');
         }
-        if ($tag === 2) {
-            return $produced[$origin[1]][$origin[2]]
+        if ($tag === 'o') {
+            $last = strrpos($origin, "\0");
+            $key = substr($origin, 1, $last - 1);
+            $port = substr($origin, $last + 1);
+            return $produced[$key][$port]
                 ?? throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unknown-node-output');
         }
-        if ($tag === 3) {
-            $base = self::resolveFact($origin[1], $rootInputs, $rootParams, $produced, $projections);
-            $field = (string) $origin[2];
+        if ($tag === 'f') {
+            $last = strrpos($origin, "\0");
+            $base = self::resolveFact(substr($origin, 1, $last - 1), $rootInputs, $rootParams, $produced, $projections);
+            $field = substr($origin, $last + 1);
             $targetType = $projections[$base->type][$field]
                 ?? throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unknown-field-projection');
             return new LineageFact(
@@ -2368,23 +2866,34 @@ final class DirectFrameExecutor
         $frame = [];
 
         foreach ($route->nodes as $node) {
-            $capId = $node['cap'];
+            $capId = $node[1];
             $cap = $capabilities[$capId]
                 ?? throw new CoreException(CoreFailureReason::INTERNAL_FAILURE, 'missing-capability');
 
             $resolvedIn = [];
-            foreach ($node['in'] as $port => $origin) {
-                $resolvedIn[$port] = self::readOrigin($origin, $frame, $rootInputs, $rootParams);
+            $inIdx = 0;
+            foreach ($cap->inputPorts as $port) {
+                $resolvedIn[$port] = self::readOrigin($node[2][$inIdx], $frame, $rootInputs, $rootParams);
+                ++$inIdx;
             }
             $resolvedParams = [];
-            foreach ($node['param'] as $port => $origin) {
-                $resolvedParams[$port] = self::readOrigin($origin, $frame, $rootInputs, $rootParams);
+            $paramIdx = 0;
+            foreach ($cap->paramPorts as $port) {
+                $resolvedParams[$port] = self::readOrigin($node[3][$paramIdx], $frame, $rootInputs, $rootParams);
+                ++$paramIdx;
             }
 
             try {
                 $handler = $cap->handler;
                 $rawOut = $handler($resolvedIn, $resolvedParams, $wiring, $ctx);
             } catch (CoreException $e) {
+                if ($e->reason === CoreFailureReason::INVALID_DEFINITION) {
+                    throw new CoreException(
+                        $cap->ownership === 'delegated'
+                            ? CoreFailureReason::PROVIDER_FAILURE
+                            : CoreFailureReason::INTERNAL_FAILURE,
+                    );
+                }
                 throw new CoreException($e->reason, $e->detailCode);
             } catch (\Throwable) {
                 throw new CoreException(
@@ -2405,12 +2914,15 @@ final class DirectFrameExecutor
                 try {
                     $stepFrame[$outPort] = $validator($outPort, $rawOut[$outPort]);
                 } catch (CoreException $e) {
+                    if ($e->reason === CoreFailureReason::INVALID_DEFINITION) {
+                        throw new CoreException(CoreFailureReason::INTERNAL_FAILURE);
+                    }
                     throw new CoreException($e->reason, $e->detailCode);
                 } catch (\Throwable) {
                     throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
                 }
             }
-            $frame[$node['key']] = $stepFrame;
+            $frame[$node[0]] = $stepFrame;
         }
 
         $exported = [];
@@ -2421,46 +2933,48 @@ final class DirectFrameExecutor
     }
 
     /**
-     * @param array<int, mixed> $origin
+     * @param string $origin Encoded origin tuple
      * @param array<string, array<string, mixed>> $frame
      * @param array<string, mixed> $rootInputs
      * @param array<string, mixed> $rootParams
      */
     private static function readOrigin(
-        array $origin,
+        string $origin,
         #[\SensitiveParameter] array $frame,
         #[\SensitiveParameter] array $rootInputs,
         #[\SensitiveParameter] array $rootParams,
     ): mixed {
         $tag = $origin[0];
-        if ($tag === 2) {
-            $key = $origin[1];
-            $port = $origin[2];
+        if ($tag === 'o') {
+            $last = strrpos($origin, "\0");
+            $key = substr($origin, 1, $last - 1);
+            $port = substr($origin, $last + 1);
             if (!isset($frame[$key]) || !array_key_exists($port, $frame[$key])) {
                 throw new CoreException(CoreFailureReason::INTERNAL_FAILURE, 'uninitialized-frame-slot');
             }
             return $frame[$key][$port];
         }
-        if ($tag === 0) {
-            $port = $origin[1];
+        if ($tag === 'i') {
+            $port = substr($origin, 1);
             if (!array_key_exists($port, $rootInputs)) {
                 throw new CoreException(CoreFailureReason::INTERNAL_FAILURE, 'missing-root-input');
             }
             return $rootInputs[$port];
         }
-        if ($tag === 1) {
-            $port = $origin[1];
+        if ($tag === 'p') {
+            $port = substr($origin, 1);
             if (!array_key_exists($port, $rootParams)) {
                 throw new CoreException(CoreFailureReason::INTERNAL_FAILURE, 'missing-root-param');
             }
             return $rootParams[$port];
         }
-        if ($tag === 3) {
-            $base = self::readOrigin($origin[1], $frame, $rootInputs, $rootParams);
+        if ($tag === 'f') {
+            $last = strrpos($origin, "\0");
+            $base = self::readOrigin(substr($origin, 1, $last - 1), $frame, $rootInputs, $rootParams);
             if (!$base instanceof FieldProjectable) {
                 throw new CoreException(CoreFailureReason::INTERNAL_FAILURE, 'non-projectable-value');
             }
-            return $base->projectField((string) $origin[2]);
+            return $base->projectField(substr($origin, $last + 1));
         }
         throw new CoreException(CoreFailureReason::INTERNAL_FAILURE, 'unknown-origin-tag');
     }
@@ -2540,7 +3054,7 @@ final readonly class ProtocolAssembly
                 $verifiedTemplateCache,
             );
             foreach ($bound->nodes as $node) {
-                $usedCaps[$node['cap']] = true;
+                $usedCaps[$node[1]] = true;
             }
             $boundRoutes[$routeKey] = $bound;
         }
@@ -2612,6 +3126,9 @@ final readonly class ProtocolAssembly
                 $entryAdapter = $route->entryAdapter;
                 $adapted = $entryAdapter($boundNet, $policy, $request, $this->networksById);
             } catch (CoreException $e) {
+                if ($e->reason === CoreFailureReason::INVALID_DEFINITION) {
+                    throw new CoreException(CoreFailureReason::INTERNAL_FAILURE);
+                }
                 throw new CoreException($e->reason, $e->detailCode);
             } catch (\Throwable) {
                 throw new CoreException(CoreFailureReason::INTERNAL_FAILURE);
@@ -2649,6 +3166,9 @@ final readonly class ProtocolAssembly
                 $resultAdapter = $route->resultAdapter;
                 return $resultAdapter($exports, $boundNet, $policy, $contextMeta);
             } catch (CoreException $e) {
+                if ($e->reason === CoreFailureReason::INVALID_DEFINITION) {
+                    throw new CoreException(CoreFailureReason::INTERNAL_FAILURE);
+                }
                 throw new CoreException($e->reason, $e->detailCode);
             } catch (\Throwable) {
                 throw new CoreException(CoreFailureReason::INTERNAL_FAILURE);
@@ -2663,7 +3183,7 @@ final readonly class ProtocolAssembly
     {
         $out = [];
         foreach ($this->routeKeys as $k) {
-            $out[] = '' . $k;
+            $out[] = $k;
         }
         return $out;
     }
@@ -2674,14 +3194,14 @@ final readonly class ProtocolAssembly
         $providerBindings = $this->wiring->contractLabels();
         $routeViews = [];
         foreach ($this->routes as $routeKey => $route) {
-            $routeViews['' . $routeKey] = $this->buildRouteView($route, $providerBindings);
+            $routeViews[$routeKey] = $this->buildRouteView($route, $providerBindings);
         }
         return new AssemblyInspectionView(
-            '' . $this->protocolId,
-            '' . $this->revisionId,
+            $this->protocolId,
+            $this->revisionId,
             $this->maxSecurityTier->name,
-            '' . $this->catalogueDigest,
-            $this->preludeLabel !== null ? ('' . $this->preludeLabel) : null,
+            $this->catalogueDigest,
+            $this->preludeLabel,
             $this->supportedRoutes(),
             $providerBindings,
             $routeViews,
@@ -2718,34 +3238,35 @@ final readonly class ProtocolAssembly
     {
         $steps = [];
         foreach ($route->nodes as $node) {
-            $cap = $this->capabilities[$node['cap']];
+            $cap = $this->capabilities[$node[1]];
             $stepLabels = [];
             foreach ($cap->providerContracts as $contractName) {
-                $stepLabels['' . $contractName] = '' . ($providerBindings[$contractName] ?? 'unbound');
+                $stepLabels[$contractName] = $providerBindings[$contractName] ?? 'unbound';
             }
             $inView = [];
-            foreach ($node['in'] as $port => $origin) {
-                $inView['' . $port] = self::describeOrigin($origin);
+            $inIdx = 0;
+            foreach ($cap->inputPorts as $port) {
+                $inView[$port] = self::describeOrigin($node[2][$inIdx]);
+                ++$inIdx;
             }
             $paramView = [];
-            foreach ($node['param'] as $port => $origin) {
-                $paramView['' . $port] = self::describeOrigin($origin);
+            $paramIdx = 0;
+            foreach ($cap->paramPorts as $port) {
+                $paramView[$port] = self::describeOrigin($node[3][$paramIdx]);
+                ++$paramIdx;
             }
             $outPorts = [];
             foreach ($cap->outputPorts as $outPort) {
-                $outPorts[] = '' . $outPort;
+                $outPorts[] = $outPort;
             }
-            $atCopy = [];
-            foreach ($node['at'] as $seg) {
-                $atCopy[] = '' . $seg;
-            }
+            $atCopy = explode("\0", $node[0]);
             $contractsCopy = [];
             foreach ($cap->providerContracts as $c) {
-                $contractsCopy[] = '' . $c;
+                $contractsCopy[] = $c;
             }
             $steps[] = new StepInspectionView(
                 $atCopy,
-                '' . $cap->id,
+                $cap->id,
                 $cap->ownership,
                 $cap->securityTierName,
                 $cap->clearsSensitivity,
@@ -2759,30 +3280,47 @@ final readonly class ProtocolAssembly
 
         $outView = [];
         foreach ($route->outputs as $port => $origin) {
-            $outView['' . $port] = self::describeOrigin($origin);
+            $outView[$port] = self::describeOrigin($origin);
         }
 
         return new RouteInspectionView(
-            '' . $route->routeKey,
-            '' . $route->network->identifier,
-            '' . $route->policy,
-            '' . $route->bodyContract,
-            '' . $route->rootFlow,
+            $route->routeKey,
+            $route->network->identifier,
+            $route->policy,
+            $route->bodyContract,
+            $route->rootFlow,
             count($steps),
             $steps,
             $outView,
         );
     }
 
-    /** @param array<int, mixed> $origin */
-    private static function describeOrigin(array $origin): array
+    /** @param string $origin */
+    private static function describeOrigin(string $origin): array
     {
-        return match ($origin[0]) {
-            0 => ['kind' => 'input', 'port' => '' . $origin[1]],
-            1 => ['kind' => 'parameter', 'port' => '' . $origin[1]],
-            2 => ['kind' => 'output', 'at' => explode("\0", (string) $origin[1]), 'port' => '' . $origin[2]],
-            3 => ['kind' => 'field', 'from' => self::describeOrigin($origin[1]), 'field' => '' . $origin[2]],
-            default => ['kind' => 'unknown'],
-        };
+        $tag = $origin[0];
+        if ($tag === 'i') {
+            return ['kind' => 'input', 'port' => substr($origin, 1)];
+        }
+        if ($tag === 'p') {
+            return ['kind' => 'parameter', 'port' => substr($origin, 1)];
+        }
+        if ($tag === 'o') {
+            $last = strrpos($origin, "\0");
+            return [
+                'kind' => 'output',
+                'at' => explode("\0", substr($origin, 1, $last - 1)),
+                'port' => substr($origin, $last + 1),
+            ];
+        }
+        if ($tag === 'f') {
+            $last = strrpos($origin, "\0");
+            return [
+                'kind' => 'field',
+                'from' => self::describeOrigin(substr($origin, 1, $last - 1)),
+                'field' => substr($origin, $last + 1),
+            ];
+        }
+        return ['kind' => 'unknown'];
     }
 }

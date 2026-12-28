@@ -14,6 +14,8 @@ use PayCryptoMe\FitnessLab\CandidateA\LineageFact;
 use PayCryptoMe\FitnessLab\CandidateA\NetworkSchema;
 use PayCryptoMe\FitnessLab\CandidateA\ProtocolNetworkDefinition;
 use PayCryptoMe\FitnessLab\CandidateA\ProtocolPack;
+use PayCryptoMe\FitnessLab\CandidateA\ProviderBoundary;
+use PayCryptoMe\FitnessLab\CandidateA\ProviderBoundaryKind;
 use PayCryptoMe\FitnessLab\CandidateA\RouteRuntimeContext;
 use PayCryptoMe\FitnessLab\CandidateA\RouteSpec;
 use PayCryptoMe\FitnessLab\CandidateA\SecurityTier;
@@ -499,7 +501,7 @@ final readonly class LabMoneroBase58Provider implements MoneroBase58Provider
 // Protocol-Owned Immutable Value Objects (Implementing FieldProjectable)
 // =========================================================================
 
-final readonly class BitcoinAdmittedRequest implements FieldProjectable
+final readonly class ExtendedPublicKeyRequest implements FieldProjectable
 {
     public string $networkId;
     public string $policy;
@@ -555,7 +557,7 @@ final readonly class BitcoinAdmittedRequest implements FieldProjectable
     }
 }
 
-final readonly class BitcoinExtendedPublicNode implements FieldProjectable
+final readonly class ExtendedPublicNode implements FieldProjectable
 {
     public function __construct(
         #[\SensitiveParameter] public string $version,
@@ -584,6 +586,11 @@ final readonly class BitcoinExtendedPublicNode implements FieldProjectable
         throw new \BadMethodCallException('Serialization is disabled for immutable Primitives values.');
     }
 }
+
+// Legacy Bitcoin-scoped names remain aliases for existing Bitcoin-family consumers/tests.
+// Neutral shared packs/DTOs use ExtendedPublicKeyRequest / ExtendedPublicNode only.
+class_alias(ExtendedPublicKeyRequest::class, __NAMESPACE__ . '\\BitcoinAdmittedRequest');
+class_alias(ExtendedPublicNode::class, __NAMESPACE__ . '\\BitcoinExtendedPublicNode');
 
 final readonly class BitcoinPublicAddressResult
 {
@@ -678,7 +685,7 @@ final class PackValidators
         if (!is_string($raw) || preg_match('/\A[a-z0-9]{1,83}\z/', $raw) !== 1) {
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-hrp');
         }
-        return '' . $raw;
+        return $raw;
     }
 
     public static function bip32PolicyMeta(string $policy, #[\SensitiveParameter] mixed $raw): array
@@ -688,7 +695,10 @@ final class PackValidators
         ) {
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-public-version');
         }
-        return ['publicVersion' => '' . $raw['publicVersion']];
+        if (count($raw) === 1) {
+            return $raw;
+        }
+        return ['publicVersion' => $raw['publicVersion']];
     }
 
     public static function bytes32(string $port, #[\SensitiveParameter] mixed $val): string
@@ -726,9 +736,14 @@ final class PackValidators
         return (is_string($val) && $val !== '') ? $val : throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
     }
 
-    public static function btcNode(string $port, #[\SensitiveParameter] mixed $val): BitcoinExtendedPublicNode
+    public static function extendedNode(string $port, #[\SensitiveParameter] mixed $val): ExtendedPublicNode
     {
-        return $val instanceof BitcoinExtendedPublicNode ? $val : throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
+        return $val instanceof ExtendedPublicNode ? $val : throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
+    }
+
+    public static function btcNode(string $port, #[\SensitiveParameter] mixed $val): ExtendedPublicNode
+    {
+        return $val instanceof ExtendedPublicNode ? $val : throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
     }
 
     public static function btcResult(string $port, #[\SensitiveParameter] mixed $val): BitcoinPublicAddressResult
@@ -737,9 +752,9 @@ final class PackValidators
     }
 }
 
-final class BitcoinPackOps
+class Bip32PackOps
 {
-    /** @param array<string, ProtocolNetworkDefinition> $allNetworks */
+
     public static function entryAdapter(
         ProtocolNetworkDefinition $boundNet,
         string $policy,
@@ -767,21 +782,12 @@ final class BitcoinPackOps
         if (!is_string($xpub) || $xpub === '' || strlen($xpub) > 160) {
             throw new CoreException(CoreFailureReason::MALFORMED_INPUT, 'invalid-extended-key');
         }
-        $admitted = new BitcoinAdmittedRequest($boundNet->identifier, $policy, $xpub, $ownedPath);
+        $admitted = new ExtendedPublicKeyRequest($boundNet->identifier, $policy, $xpub, $ownedPath);
         return [
             'rootInputs' => ['request' => $admitted],
             'rootParams' => ['network' => $boundNet],
             'contextMeta' => ['expectedPath' => $ownedPath],
         ];
-    }
-
-    public static function resultAdapter(#[\SensitiveParameter] array $exports, ProtocolNetworkDefinition $net, string $policy, #[\SensitiveParameter] array $meta): BitcoinPublicAddressResult
-    {
-        $res = $exports['result'] ?? null;
-        if (!$res instanceof BitcoinPublicAddressResult) {
-            throw new CoreException(CoreFailureReason::INTERNAL_FAILURE, 'invalid-result-object');
-        }
-        return $res;
     }
 
     public static function admitKey(
@@ -792,7 +798,7 @@ final class BitcoinPackOps
     ): array {
         $req = $in['request'];
         $net = $params['network'];
-        if (!$req instanceof BitcoinAdmittedRequest || !$net instanceof ProtocolNetworkDefinition) {
+        if (!$req instanceof ExtendedPublicKeyRequest || !$net instanceof ProtocolNetworkDefinition) {
             throw new CoreException(CoreFailureReason::INTERNAL_FAILURE, 'invalid-admit-args');
         }
         /** @var Base58CheckProvider $b58 */
@@ -800,11 +806,10 @@ final class BitcoinPackOps
         /** @var Secp256k1PointProvider $ecc */
         $ecc = $wiring->get('secp256k1-point-ops');
 
-        try {
-            $decoded = $b58->decode($req->extendedPublicKey);
-        } catch (\Throwable) {
-            throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
-        }
+        $decoded = ProviderBoundary::call(
+            ProviderBoundaryKind::INPUT_ADMITTING,
+            static fn () => $b58->decode($req->extendedPublicKey),
+        );
         if (!is_string($decoded) || $decoded === '') {
             throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
         }
@@ -851,11 +856,10 @@ final class BitcoinPackOps
             if ($rawPubKey[0] !== "\x02" && $rawPubKey[0] !== "\x03") {
                 throw new CoreException(CoreFailureReason::MALFORMED_INPUT, 'invalid-compressed-prefix');
             }
-            try {
-                $admittedKey = $ecc->admit($rawPubKey);
-            } catch (\Throwable) {
-                throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
-            }
+            $admittedKey = ProviderBoundary::call(
+                ProviderBoundaryKind::INPUT_ADMITTING,
+                static fn () => $ecc->admit($rawPubKey),
+            );
             if (!is_string($admittedKey) || strlen($admittedKey) !== 33 || $admittedKey !== $rawPubKey) {
                 throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
             }
@@ -863,7 +867,7 @@ final class BitcoinPackOps
                 throw new CoreException(CoreFailureReason::INCOMPATIBLE_INTENT, 'policy-version-mismatch');
             }
 
-            return ['node' => new BitcoinExtendedPublicNode($versionBin, $depth, $parentFp, $childNum, $chainCode, $admittedKey)];
+            return ['node' => new ExtendedPublicNode($versionBin, $depth, $parentFp, $childNum, $chainCode, $admittedKey)];
         }
 
         $keyText = $req->extendedPublicKey;
@@ -890,15 +894,14 @@ final class BitcoinPackOps
         $depth = $keyText === 'fixture-key-depth-254' ? 254 : 3;
         $seedBytes = substr(str_pad($keyText, 32, "\x00"), 0, 32);
         $candidatePubKey = "\x02" . $seedBytes;
-        try {
-            $admittedKey = $ecc->admit($candidatePubKey);
-        } catch (\Throwable) {
-            throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
-        }
+        $admittedKey = ProviderBoundary::call(
+            ProviderBoundaryKind::INPUT_ADMITTING,
+            static fn () => $ecc->admit($candidatePubKey),
+        );
         if (!is_string($admittedKey) || strlen($admittedKey) !== 33 || $admittedKey !== $candidatePubKey) {
             throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
         }
-        return ['node' => new BitcoinExtendedPublicNode($versionBin, $depth, "\x00\x00\x00\x00", 0, str_repeat("\x11", 32), $admittedKey)];
+        return ['node' => new ExtendedPublicNode($versionBin, $depth, "\x00\x00\x00\x00", 0, str_repeat("\x11", 32), $admittedKey)];
     }
 
     public static function ckdPath(
@@ -909,7 +912,7 @@ final class BitcoinPackOps
     ): array {
         $parent = $in['parent'];
         $path = $in['path'];
-        if (!$parent instanceof BitcoinExtendedPublicNode || !is_array($path) || $path === [] || !array_is_list($path)) {
+        if (!$parent instanceof ExtendedPublicNode || !is_array($path) || $path === [] || !array_is_list($path)) {
             throw new CoreException(CoreFailureReason::INTERNAL_FAILURE, 'invalid-ckd-args');
         }
         $steps = count($path);
@@ -936,11 +939,10 @@ final class BitcoinPackOps
             if (!is_int($coord) || $coord < 0 || $coord > 2147483647) {
                 throw new CoreException(CoreFailureReason::BOUNDS_EXCEEDED, 'path-bounds');
             }
-            try {
-                $hmacOut = $hmac->mac($curChainCode, $curPubKey . pack('N', $coord));
-            } catch (\Throwable) {
-                throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
-            }
+            $hmacOut = ProviderBoundary::call(
+                ProviderBoundaryKind::INTERNAL_STAGE,
+                static fn () => $hmac->mac($curChainCode, $curPubKey . pack('N', $coord)),
+            );
             if (!is_string($hmacOut) || strlen($hmacOut) !== 64) {
                 throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
             }
@@ -951,32 +953,31 @@ final class BitcoinPackOps
                 throw new CoreException(CoreFailureReason::DERIVATION_REJECTED, 'invalid-child');
             }
 
-            try {
-                $outcome = $ecc->addScalarOutcome($curPubKey, $il);
-            } catch (CoreException $e) {
-                throw new CoreException($e->reason, $e->detailCode);
-            } catch (\Throwable) {
+            $outcome = ProviderBoundary::call(
+                ProviderBoundaryKind::INTERNAL_STAGE,
+                static fn () => $ecc->addScalarOutcome($curPubKey, $il),
+            );
+            if (!$outcome instanceof PointAdditionOutcome) {
                 throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
             }
-
             if ($outcome->isInfinity()) {
                 throw new CoreException(CoreFailureReason::DERIVATION_REJECTED, 'invalid-child');
             }
             $nextPubKey = $outcome->compressedPublicKey();
 
             if ($idx === $steps - 1) {
-                try {
-                    $fpSha = $sha->hash($curPubKey);
-                    if (strlen($fpSha) !== 32) {
-                        throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
-                    }
-                    $fpRipe = $ripe->hash($fpSha);
-                    if (strlen($fpRipe) !== 20) {
-                        throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
-                    }
-                } catch (CoreException $e) {
-                    throw $e;
-                } catch (\Throwable) {
+                $fpSha = ProviderBoundary::call(
+                    ProviderBoundaryKind::INTERNAL_STAGE,
+                    static fn () => $sha->hash($curPubKey),
+                );
+                if (!is_string($fpSha) || strlen($fpSha) !== 32) {
+                    throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
+                }
+                $fpRipe = ProviderBoundary::call(
+                    ProviderBoundaryKind::INTERNAL_STAGE,
+                    static fn () => $ripe->hash($fpSha),
+                );
+                if (!is_string($fpRipe) || strlen($fpRipe) !== 20) {
                     throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
                 }
                 $parentFp = substr($fpRipe, 0, 4);
@@ -988,128 +989,8 @@ final class BitcoinPackOps
             $lastChild = $coord;
         }
 
-        return ['node' => new BitcoinExtendedPublicNode($parent->version, $curDepth, $parentFp, $lastChild, $curChainCode, $curPubKey)];
+        return ['node' => new ExtendedPublicNode($parent->version, $curDepth, $parentFp, $lastChild, $curChainCode, $curPubKey)];
     }
-
-    public static function sha256(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
-    {
-        /** @var Sha256Provider $sha */
-        $sha = $wiring->get('sha256');
-        return ['digest' => $sha->hash((string) $in['bytes'])];
-    }
-
-    public static function ripemd160(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
-    {
-        /** @var Ripemd160Provider $ripe */
-        $ripe = $wiring->get('ripemd160');
-        return ['digest' => $ripe->hash((string) $in['bytes'])];
-    }
-
-    public static function p2pkhPayload(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
-    {
-        $kh = $in['keyHash'];
-        $ver = $params['version'];
-        if (!is_string($kh) || strlen($kh) !== 20 || !is_string($ver) || strlen($ver) !== 1) {
-            throw new CoreException(CoreFailureReason::INTERNAL_FAILURE);
-        }
-        return ['payload' => $ver . $kh];
-    }
-
-    public static function witnessV0Script(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
-    {
-        $kh = $in['keyHash'];
-        if (!is_string($kh) || strlen($kh) !== 20) {
-            throw new CoreException(CoreFailureReason::INTERNAL_FAILURE);
-        }
-        return ['script' => "\x00\x14" . $kh];
-    }
-
-    public static function p2shPayload(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
-    {
-        $sh = $in['scriptHash'];
-        $ver = $params['version'];
-        if (!is_string($sh) || strlen($sh) !== 20 || !is_string($ver) || strlen($ver) !== 1) {
-            throw new CoreException(CoreFailureReason::INTERNAL_FAILURE);
-        }
-        return ['payload' => $ver . $sh];
-    }
-
-    public static function base58Encode(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
-    {
-        /** @var Base58CheckProvider $b58 */
-        $b58 = $wiring->get('base58check');
-        return ['address' => $b58->encode((string) $in['payload'])];
-    }
-
-    public static function segwitV0Encode(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
-    {
-        /** @var SegwitV0EncoderProvider $segwit */
-        $segwit = $wiring->get('segwit-v0-keyhash-encoder');
-        return ['address' => $segwit->encode((string) $params['hrp'], (string) $in['program'])];
-    }
-
-    public static function publicAddressResult(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
-    {
-        $req = $in['request'];
-        $addr = $in['address'];
-        if (!$req instanceof BitcoinAdmittedRequest || !is_string($addr) || $addr === '') {
-            throw new CoreException(CoreFailureReason::INTERNAL_FAILURE);
-        }
-        if ($req->networkId !== $ctx->network->identifier || $req->policy !== $ctx->policy) {
-            throw new CoreException(CoreFailureReason::INTERNAL_FAILURE, 'context-mismatch');
-        }
-        return ['result' => new BitcoinPublicAddressResult($addr, $req->networkId, $req->policy, $req->relativePath)];
-    }
-
-    public static function taprootOutputKey(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
-    {
-        $pub = $in['publicKey'];
-        if (!is_string($pub) || strlen($pub) !== 33) {
-            throw new CoreException(CoreFailureReason::INTERNAL_FAILURE);
-        }
-        /** @var Sha256Provider $sha */
-        $sha = $wiring->get('sha256');
-        /** @var Secp256k1PointProvider $ecc */
-        $ecc = $wiring->get('secp256k1-point-ops');
-
-        $tweak = $sha->hash('TapTweak:' . substr($pub, 1, 32));
-        if (strlen($tweak) !== 32) {
-            throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
-        }
-        if (strcmp($tweak, SECP256K1_N_BIN) >= 0) {
-            throw new CoreException(CoreFailureReason::DERIVATION_REJECTED, 'taproot-tweak-overflow');
-        }
-        $outcome = $ecc->tweakXOnlyOutcome($pub, $tweak);
-        if ($outcome->isInfinity()) {
-            throw new CoreException(CoreFailureReason::DERIVATION_REJECTED, 'taproot-point-infinity');
-        }
-        return ['xOnlyKey' => $outcome->xOnlyKey()];
-    }
-
-    public static function bech32mEncode(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
-    {
-        /** @var Bech32mEncoderProvider $enc */
-        $enc = $wiring->get('bech32m-encoder');
-        return ['address' => $enc->encode((string) $params['hrp'], 1, (string) $in['program'])];
-    }
-
-    public static function cashAddrPayload(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
-    {
-        $kh = $in['keyHash'];
-        if (!is_string($kh) || strlen($kh) !== 20) {
-            throw new CoreException(CoreFailureReason::INTERNAL_FAILURE);
-        }
-        return ['payload' => "\x00" . $kh];
-    }
-
-    public static function cashAddrEncode(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
-    {
-        /** @var CashAddrEncoderProvider $enc */
-        $enc = $wiring->get('cashaddr-encoder');
-        return ['address' => $enc->encode((string) $params['prefix'], (string) $in['payload'])];
-    }
-
-    // --- Stateless Lineage Transfer & Export Verifiers ---
 
     public static function linAdmitKey(string $nodeKey, array $inFacts, array $paramFacts, string $policy): array
     {
@@ -1138,6 +1019,31 @@ final class BitcoinPackOps
                 tags: ['requestOrigin' => $inFacts['parent']->tags['requestOrigin'] ?? null],
             ),
         ];
+    }
+}
+
+final class HashPackOps
+{
+    public static function sha256(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
+    {
+        /** @var Sha256Provider $sha */
+        $sha = $wiring->get('sha256');
+        $bytes = (string) $in['bytes'];
+        return ['digest' => ProviderBoundary::call(
+            ProviderBoundaryKind::INTERNAL_STAGE,
+            static fn () => $sha->hash($bytes),
+        )];
+    }
+
+    public static function ripemd160(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
+    {
+        /** @var Ripemd160Provider $ripe */
+        $ripe = $wiring->get('ripemd160');
+        $bytes = (string) $in['bytes'];
+        return ['digest' => ProviderBoundary::call(
+            ProviderBoundaryKind::INTERNAL_STAGE,
+            static fn () => $ripe->hash($bytes),
+        )];
     }
 
     public static function linSha256(string $nodeKey, array $inFacts, array $paramFacts, string $policy): array
@@ -1173,6 +1079,172 @@ final class BitcoinPackOps
             ),
         ];
     }
+}
+
+final class BitcoinPackOps extends Bip32PackOps
+{
+    /** @param array<string, ProtocolNetworkDefinition> $allNetworks */
+
+
+    public static function resultAdapter(#[\SensitiveParameter] array $exports, ProtocolNetworkDefinition $net, string $policy, #[\SensitiveParameter] array $meta): BitcoinPublicAddressResult
+    {
+        $res = $exports['result'] ?? null;
+        if (!$res instanceof BitcoinPublicAddressResult) {
+            throw new CoreException(CoreFailureReason::INTERNAL_FAILURE, 'invalid-result-object');
+        }
+        return $res;
+    }
+
+
+
+
+
+
+
+
+
+    public static function p2pkhPayload(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
+    {
+        $kh = $in['keyHash'];
+        $ver = $params['version'];
+        if (!is_string($kh) || strlen($kh) !== 20 || !is_string($ver) || strlen($ver) !== 1) {
+            throw new CoreException(CoreFailureReason::INTERNAL_FAILURE);
+        }
+        return ['payload' => $ver . $kh];
+    }
+
+    public static function witnessV0Script(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
+    {
+        $kh = $in['keyHash'];
+        if (!is_string($kh) || strlen($kh) !== 20) {
+            throw new CoreException(CoreFailureReason::INTERNAL_FAILURE);
+        }
+        return ['script' => "\x00\x14" . $kh];
+    }
+
+    public static function p2shPayload(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
+    {
+        $sh = $in['scriptHash'];
+        $ver = $params['version'];
+        if (!is_string($sh) || strlen($sh) !== 20 || !is_string($ver) || strlen($ver) !== 1) {
+            throw new CoreException(CoreFailureReason::INTERNAL_FAILURE);
+        }
+        return ['payload' => $ver . $sh];
+    }
+
+    public static function base58Encode(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
+    {
+        /** @var Base58CheckProvider $b58 */
+        $b58 = $wiring->get('base58check');
+        $payload = (string) $in['payload'];
+        return ['address' => ProviderBoundary::call(
+            ProviderBoundaryKind::INTERNAL_STAGE,
+            static fn () => $b58->encode($payload),
+        )];
+    }
+
+    public static function segwitV0Encode(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
+    {
+        /** @var SegwitV0EncoderProvider $segwit */
+        $segwit = $wiring->get('segwit-v0-keyhash-encoder');
+        $hrp = (string) $params['hrp'];
+        $program = (string) $in['program'];
+        return ['address' => ProviderBoundary::call(
+            ProviderBoundaryKind::INTERNAL_STAGE,
+            static fn () => $segwit->encode($hrp, $program),
+        )];
+    }
+
+    public static function publicAddressResult(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
+    {
+        $req = $in['request'];
+        $addr = $in['address'];
+        if (!$req instanceof BitcoinAdmittedRequest || !is_string($addr) || $addr === '') {
+            throw new CoreException(CoreFailureReason::INTERNAL_FAILURE);
+        }
+        if ($req->networkId !== $ctx->network->identifier || $req->policy !== $ctx->policy) {
+            throw new CoreException(CoreFailureReason::INTERNAL_FAILURE, 'context-mismatch');
+        }
+        return ['result' => new BitcoinPublicAddressResult($addr, $req->networkId, $req->policy, $req->relativePath)];
+    }
+
+    public static function taprootOutputKey(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
+    {
+        $pub = $in['publicKey'];
+        if (!is_string($pub) || strlen($pub) !== 33) {
+            throw new CoreException(CoreFailureReason::INTERNAL_FAILURE);
+        }
+        /** @var Sha256Provider $sha */
+        $sha = $wiring->get('sha256');
+        /** @var Secp256k1PointProvider $ecc */
+        $ecc = $wiring->get('secp256k1-point-ops');
+
+        $tweakMsg = 'TapTweak:' . substr($pub, 1, 32);
+        $tweak = ProviderBoundary::call(
+            ProviderBoundaryKind::INTERNAL_STAGE,
+            static fn () => $sha->hash($tweakMsg),
+        );
+        if (!is_string($tweak) || strlen($tweak) !== 32) {
+            throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
+        }
+        if (strcmp($tweak, SECP256K1_N_BIN) >= 0) {
+            throw new CoreException(CoreFailureReason::DERIVATION_REJECTED, 'taproot-tweak-overflow');
+        }
+        $outcome = ProviderBoundary::call(
+            ProviderBoundaryKind::INTERNAL_STAGE,
+            static fn () => $ecc->tweakXOnlyOutcome($pub, $tweak),
+        );
+        if (!$outcome instanceof XOnlyPointOutcome) {
+            throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
+        }
+        if ($outcome->isInfinity()) {
+            throw new CoreException(CoreFailureReason::DERIVATION_REJECTED, 'taproot-point-infinity');
+        }
+        return ['xOnlyKey' => $outcome->xOnlyKey()];
+    }
+
+    public static function bech32mEncode(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
+    {
+        /** @var Bech32mEncoderProvider $enc */
+        $enc = $wiring->get('bech32m-encoder');
+        $hrp = (string) $params['hrp'];
+        $program = (string) $in['program'];
+        return ['address' => ProviderBoundary::call(
+            ProviderBoundaryKind::INTERNAL_STAGE,
+            static fn () => $enc->encode($hrp, 1, $program),
+        )];
+    }
+
+    public static function cashAddrPayload(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
+    {
+        $kh = $in['keyHash'];
+        if (!is_string($kh) || strlen($kh) !== 20) {
+            throw new CoreException(CoreFailureReason::INTERNAL_FAILURE);
+        }
+        return ['payload' => "\x00" . $kh];
+    }
+
+    public static function cashAddrEncode(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
+    {
+        /** @var CashAddrEncoderProvider $enc */
+        $enc = $wiring->get('cashaddr-encoder');
+        $prefix = (string) $params['prefix'];
+        $payload = (string) $in['payload'];
+        return ['address' => ProviderBoundary::call(
+            ProviderBoundaryKind::INTERNAL_STAGE,
+            static fn () => $enc->encode($prefix, $payload),
+        )];
+    }
+
+    // --- Stateless Lineage Transfer & Export Verifiers ---
+
+
+
+
+
+
+
+
 
     public static function linP2pkhPayload(string $nodeKey, array $inFacts, array $paramFacts, string $policy): array
     {
@@ -1474,11 +1546,22 @@ final class MoneroPackOps
         }
         /** @var Ed25519PointProvider $ed */
         $ed = $wiring->get('ed25519-point-ops');
-        try {
-            return ['admitted' => $ed->admitPoint($pt)];
-        } catch (\DomainException) {
+        $domainRejected = false;
+        $admitted = ProviderBoundary::call(
+            ProviderBoundaryKind::INPUT_ADMITTING,
+            static function () use ($ed, $pt, &$domainRejected): string {
+                try {
+                    return $ed->admitPoint($pt);
+                } catch (\DomainException) {
+                    $domainRejected = true;
+                    return '';
+                }
+            },
+        );
+        if ($domainRejected) {
             throw new CoreException(CoreFailureReason::MALFORMED_INPUT, 'ed25519-torsion-point');
         }
+        return ['admitted' => $admitted];
     }
 
     public static function subaddrScalar(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
@@ -1491,29 +1574,59 @@ final class MoneroPackOps
         }
         /** @var Keccak256Provider $keccak */
         $keccak = $wiring->get('keccak256');
-        return ['scalar' => $keccak->hash("SubAddr\x00" . $a . pack('VV', $major, $minor))];
+        $msg = "SubAddr\x00" . $a . pack('VV', $major, $minor);
+        return ['scalar' => ProviderBoundary::call(
+            ProviderBoundaryKind::INTERNAL_STAGE,
+            static fn () => $keccak->hash($msg),
+        )];
     }
 
     public static function addScalar(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
     {
         /** @var Ed25519PointProvider $ed */
         $ed = $wiring->get('ed25519-point-ops');
-        try {
-            return ['derivedPoint' => $ed->addScalarToPoint((string) $in['point'], (string) $in['scalar'])];
-        } catch (\DomainException) {
+        $pt = (string) $in['point'];
+        $sc = (string) $in['scalar'];
+        $domainRejected = false;
+        $out = ProviderBoundary::call(
+            ProviderBoundaryKind::INTERNAL_STAGE,
+            static function () use ($ed, $pt, $sc, &$domainRejected): string {
+                try {
+                    return $ed->addScalarToPoint($pt, $sc);
+                } catch (\DomainException) {
+                    $domainRejected = true;
+                    return '';
+                }
+            },
+        );
+        if ($domainRejected) {
             throw new CoreException(CoreFailureReason::DERIVATION_REJECTED, 'ed25519-torsion-point');
         }
+        return ['derivedPoint' => $out];
     }
 
     public static function scalarMult(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
     {
         /** @var Ed25519PointProvider $ed */
         $ed = $wiring->get('ed25519-point-ops');
-        try {
-            return ['derivedPoint' => $ed->scalarMultPoint((string) $in['scalar'], (string) $in['point'])];
-        } catch (\DomainException) {
+        $sc = (string) $in['scalar'];
+        $pt = (string) $in['point'];
+        $domainRejected = false;
+        $out = ProviderBoundary::call(
+            ProviderBoundaryKind::INTERNAL_STAGE,
+            static function () use ($ed, $sc, $pt, &$domainRejected): string {
+                try {
+                    return $ed->scalarMultPoint($sc, $pt);
+                } catch (\DomainException) {
+                    $domainRejected = true;
+                    return '';
+                }
+            },
+        );
+        if ($domainRejected) {
             throw new CoreException(CoreFailureReason::DERIVATION_REJECTED, 'ed25519-torsion-point');
         }
+        return ['derivedPoint' => $out];
     }
 
     public static function subaddrKeypair(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
@@ -1526,11 +1639,38 @@ final class MoneroPackOps
         $B = (string) $in['publicSpendKey'];
         $major = self::validateUint32($in['major']);
         $minor = self::validateUint32($in['minor']);
-        $m = $keccak->hash("SubAddr\x00" . $a . pack('VV', $major, $minor));
-        try {
-            $D = $ed->addScalarToPoint($B, $m);
-            $C = $ed->scalarMultPoint($a, $D);
-        } catch (\DomainException) {
+        $msg = "SubAddr\x00" . $a . pack('VV', $major, $minor);
+        $m = ProviderBoundary::call(
+            ProviderBoundaryKind::INTERNAL_STAGE,
+            static fn () => $keccak->hash($msg),
+        );
+        $domainRejected = false;
+        $D = ProviderBoundary::call(
+            ProviderBoundaryKind::INTERNAL_STAGE,
+            static function () use ($ed, $B, $m, &$domainRejected): string {
+                try {
+                    return $ed->addScalarToPoint($B, $m);
+                } catch (\DomainException) {
+                    $domainRejected = true;
+                    return '';
+                }
+            },
+        );
+        if ($domainRejected) {
+            throw new CoreException(CoreFailureReason::DERIVATION_REJECTED, 'ed25519-torsion-point');
+        }
+        $C = ProviderBoundary::call(
+            ProviderBoundaryKind::INTERNAL_STAGE,
+            static function () use ($ed, $a, $D, &$domainRejected): string {
+                try {
+                    return $ed->scalarMultPoint($a, $D);
+                } catch (\DomainException) {
+                    $domainRejected = true;
+                    return '';
+                }
+            },
+        );
+        if ($domainRejected) {
             throw new CoreException(CoreFailureReason::DERIVATION_REJECTED, 'ed25519-torsion-point');
         }
         return ['spendPubKey' => $D, 'viewPubKey' => $C];
@@ -1559,15 +1699,23 @@ final class MoneroPackOps
     {
         /** @var Keccak256Provider $k */
         $k = $wiring->get('keccak256');
-        return ['digest' => $k->hash((string) $in['bytes'])];
+        $bytes = (string) $in['bytes'];
+        return ['digest' => ProviderBoundary::call(
+            ProviderBoundaryKind::INTERNAL_STAGE,
+            static fn () => $k->hash($bytes),
+        )];
     }
 
     public static function moneroBase58Encode(#[\SensitiveParameter] array $in, #[\SensitiveParameter] array $params, #[\SensitiveParameter] GenericProviderWiring $wiring, #[\SensitiveParameter] RouteRuntimeContext $ctx): array
     {
         /** @var MoneroBase58Provider $b58 */
         $b58 = $wiring->get('monero-base58');
+        $payload = (string) $in['payload'];
         $checksum4 = substr((string) $in['checksum'], 0, 4);
-        return ['address' => $b58->encode((string) $in['payload'], $checksum4)];
+        return ['address' => ProviderBoundary::call(
+            ProviderBoundaryKind::INTERNAL_STAGE,
+            static fn () => $b58->encode($payload, $checksum4),
+        )];
     }
 
     // --- Stateless Monero Lineage Transfers & Verifiers ---
@@ -1659,63 +1807,83 @@ final class MoneroPackOps
 }
 
 // =========================================================================
-// Shared Reusable Bitcoin Family Building Blocks (Zero Duplication Across Packs 1, 2, 3)
+// Standard-Neutral Shared Capabilities & DTO Layer (zero Bitcoin symbols)
 // =========================================================================
 
 /** @return array<string, CapabilityDescriptor> */
-function bitcoinSharedCapabilities(): array
+function standardSharedCapabilities(): array
 {
     return [
         'extended-public-key-admission' => new CapabilityDescriptor(
             id: 'extended-public-key-admission',
             ownership: 'owned',
             providerContracts: ['base58check', 'secp256k1-point-ops'],
-            inputs: ['request' => ['admitted-public-request']],
-            parameters: ['network' => ['network-context']],
+            inputs: ['request' => ['admitted-public-request' => true]],
+            parameters: ['network' => ['network-context' => true]],
             outputs: ['node' => 'admitted-public-node'],
-            handler: [BitcoinPackOps::class, 'admitKey'],
-            outputValidator: [PackValidators::class, 'btcNode'],
-            lineageTransfer: [BitcoinPackOps::class, 'linAdmitKey'],
+            handler: [Bip32PackOps::class, 'admitKey'],
+            outputValidator: [PackValidators::class, 'extendedNode'],
+            lineageTransfer: [Bip32PackOps::class, 'linAdmitKey'],
         ),
         'ckd-public-path' => new CapabilityDescriptor(
             id: 'ckd-public-path',
             ownership: 'owned',
             providerContracts: ['hmac-sha512', 'sha256', 'ripemd160', 'secp256k1-point-ops'],
-            inputs: ['parent' => ['admitted-public-node'], 'path' => ['admitted-relative-path']],
+            inputs: ['parent' => ['admitted-public-node' => true], 'path' => ['admitted-relative-path' => true]],
             parameters: [],
             outputs: ['node' => 'derived-public-node'],
-            handler: [BitcoinPackOps::class, 'ckdPath'],
-            outputValidator: [PackValidators::class, 'btcNode'],
-            lineageTransfer: [BitcoinPackOps::class, 'linCkdPath'],
+            handler: [Bip32PackOps::class, 'ckdPath'],
+            outputValidator: [PackValidators::class, 'extendedNode'],
+            lineageTransfer: [Bip32PackOps::class, 'linCkdPath'],
         ),
         'sha256' => new CapabilityDescriptor(
             id: 'sha256',
             ownership: 'delegated',
             providerContracts: ['sha256'],
-            inputs: ['bytes' => ['bytes', 'derived-compressed-public-key', 'witness-v0-keyhash-script', 'sha256-digest', 'hash160-digest']],
+            inputs: ['bytes' => ['bytes' => true, 'derived-compressed-public-key' => true, 'witness-v0-keyhash-script' => true, 'sha256-digest' => true, 'hash160-digest' => true]],
             parameters: [],
             outputs: ['digest' => 'sha256-digest'],
-            handler: [BitcoinPackOps::class, 'sha256'],
+            handler: [HashPackOps::class, 'sha256'],
             outputValidator: [PackValidators::class, 'bytes32'],
-            lineageTransfer: [BitcoinPackOps::class, 'linSha256'],
+            lineageTransfer: [HashPackOps::class, 'linSha256'],
         ),
         'ripemd160' => new CapabilityDescriptor(
             id: 'ripemd160',
             ownership: 'delegated',
             providerContracts: ['ripemd160'],
-            inputs: ['bytes' => ['sha256-digest', 'bytes']],
+            inputs: ['bytes' => ['sha256-digest' => true, 'bytes' => true]],
             parameters: [],
             outputs: ['digest' => 'hash160-digest'],
-            handler: [BitcoinPackOps::class, 'ripemd160'],
+            handler: [HashPackOps::class, 'ripemd160'],
             outputValidator: [PackValidators::class, 'bytes20'],
-            lineageTransfer: [BitcoinPackOps::class, 'linRipemd160'],
+            lineageTransfer: [HashPackOps::class, 'linRipemd160'],
         ),
+    ];
+}
+
+/** @return array<string, array<string, string>> */
+function standardSharedProjections(): array
+{
+    return [
+        'admitted-public-request' => ['relativePath' => 'admitted-relative-path'],
+        'derived-public-node' => ['publicKey' => 'derived-compressed-public-key'],
+    ];
+}
+
+// =========================================================================
+// Shared Reusable Bitcoin Family Building Blocks (Zero Duplication Across Packs 1, 2, 3)
+// =========================================================================
+
+/** @return array<string, CapabilityDescriptor> */
+function bitcoinPolicyCapabilities(): array
+{
+    return [
         'p2pkh-payload' => new CapabilityDescriptor(
             id: 'p2pkh-payload',
             ownership: 'owned',
             providerContracts: [],
-            inputs: ['keyHash' => ['hash160-digest']],
-            parameters: ['version' => ['p2pkh-version']],
+            inputs: ['keyHash' => ['hash160-digest' => true]],
+            parameters: ['version' => ['p2pkh-version' => true]],
             outputs: ['payload' => 'p2pkh-payload'],
             handler: [BitcoinPackOps::class, 'p2pkhPayload'],
             outputValidator: [PackValidators::class, 'bytes21'],
@@ -1725,7 +1893,7 @@ function bitcoinSharedCapabilities(): array
             id: 'witness-v0-keyhash-script',
             ownership: 'owned',
             providerContracts: [],
-            inputs: ['keyHash' => ['hash160-digest']],
+            inputs: ['keyHash' => ['hash160-digest' => true]],
             parameters: [],
             outputs: ['script' => 'witness-v0-keyhash-script'],
             handler: [BitcoinPackOps::class, 'witnessV0Script'],
@@ -1736,8 +1904,8 @@ function bitcoinSharedCapabilities(): array
             id: 'p2sh-payload',
             ownership: 'owned',
             providerContracts: [],
-            inputs: ['scriptHash' => ['hash160-digest']],
-            parameters: ['version' => ['p2sh-version']],
+            inputs: ['scriptHash' => ['hash160-digest' => true]],
+            parameters: ['version' => ['p2sh-version' => true]],
             outputs: ['payload' => 'p2sh-payload'],
             handler: [BitcoinPackOps::class, 'p2shPayload'],
             outputValidator: [PackValidators::class, 'bytes21'],
@@ -1747,7 +1915,7 @@ function bitcoinSharedCapabilities(): array
             id: 'base58check-encode',
             ownership: 'delegated',
             providerContracts: ['base58check'],
-            inputs: ['payload' => ['p2pkh-payload', 'p2sh-payload']],
+            inputs: ['payload' => ['p2pkh-payload' => true, 'p2sh-payload' => true]],
             parameters: [],
             outputs: ['address' => 'address-text'],
             handler: [BitcoinPackOps::class, 'base58Encode'],
@@ -1758,8 +1926,8 @@ function bitcoinSharedCapabilities(): array
             id: 'segwit-v0-keyhash-encode',
             ownership: 'delegated',
             providerContracts: ['segwit-v0-keyhash-encoder'],
-            inputs: ['program' => ['hash160-digest']],
-            parameters: ['hrp' => ['segwit-hrp']],
+            inputs: ['program' => ['hash160-digest' => true]],
+            parameters: ['hrp' => ['segwit-hrp' => true]],
             outputs: ['address' => 'address-text'],
             handler: [BitcoinPackOps::class, 'segwitV0Encode'],
             outputValidator: [PackValidators::class, 'nonEmptyString'],
@@ -1769,7 +1937,7 @@ function bitcoinSharedCapabilities(): array
             id: 'public-address-result',
             ownership: 'owned',
             providerContracts: [],
-            inputs: ['request' => ['admitted-public-request'], 'address' => ['address-text']],
+            inputs: ['request' => ['admitted-public-request' => true], 'address' => ['address-text' => true]],
             parameters: [],
             outputs: ['result' => 'public-address-result'],
             handler: [BitcoinPackOps::class, 'publicAddressResult'],
@@ -1777,6 +1945,12 @@ function bitcoinSharedCapabilities(): array
             lineageTransfer: [BitcoinPackOps::class, 'linPublicAddressResult'],
         ),
     ];
+}
+
+/** @return array<string, CapabilityDescriptor> */
+function bitcoinSharedCapabilities(): array
+{
+    return standardSharedCapabilities() + bitcoinPolicyCapabilities();
 }
 
 /** @return array<string, mixed> */
@@ -1825,10 +1999,7 @@ function bitcoinSharedContracts(): array
 /** @return array<string, array<string, string>> */
 function bitcoinSharedProjections(): array
 {
-    return [
-        'admitted-public-request' => ['relativePath' => 'admitted-relative-path'],
-        'derived-public-node' => ['publicKey' => 'derived-compressed-public-key'],
-    ];
+    return standardSharedProjections();
 }
 
 /** @return list<array<string, mixed>> */
@@ -2113,7 +2284,7 @@ function buildBitcoinM07TaprootPack(): ProtocolPack
         id: 'taproot-output-key',
         ownership: 'owned',
         providerContracts: ['sha256', 'secp256k1-point-ops'],
-        inputs: ['publicKey' => ['derived-compressed-public-key']],
+        inputs: ['publicKey' => ['derived-compressed-public-key' => true]],
         parameters: [],
         outputs: ['xOnlyKey' => 'taproot-xonly-key'],
         handler: [BitcoinPackOps::class, 'taprootOutputKey'],
@@ -2124,8 +2295,8 @@ function buildBitcoinM07TaprootPack(): ProtocolPack
         id: 'bech32m-v1-encode',
         ownership: 'delegated',
         providerContracts: ['bech32m-encoder'],
-        inputs: ['program' => ['taproot-xonly-key']],
-        parameters: ['hrp' => ['segwit-hrp']],
+        inputs: ['program' => ['taproot-xonly-key' => true]],
+        parameters: ['hrp' => ['segwit-hrp' => true]],
         outputs: ['address' => 'address-text'],
         handler: [BitcoinPackOps::class, 'bech32mEncode'],
         outputValidator: [PackValidators::class, 'nonEmptyString'],
@@ -2290,7 +2461,7 @@ function buildBchCashAddrPack(): ProtocolPack
             id: 'cashaddr-payload',
             ownership: 'owned',
             providerContracts: [],
-            inputs: ['keyHash' => ['hash160-digest']],
+            inputs: ['keyHash' => ['hash160-digest' => true]],
             parameters: [],
             outputs: ['payload' => 'cashaddr-payload'],
             handler: [BitcoinPackOps::class, 'cashAddrPayload'],
@@ -2301,8 +2472,8 @@ function buildBchCashAddrPack(): ProtocolPack
             id: 'cashaddr-encode',
             ownership: 'delegated',
             providerContracts: ['cashaddr-encoder'],
-            inputs: ['payload' => ['cashaddr-payload']],
-            parameters: ['prefix' => ['cashaddr-prefix']],
+            inputs: ['payload' => ['cashaddr-payload' => true]],
+            parameters: ['prefix' => ['cashaddr-prefix' => true]],
             outputs: ['address' => 'address-text'],
             handler: [BitcoinPackOps::class, 'cashAddrEncode'],
             outputValidator: [PackValidators::class, 'nonEmptyString'],
@@ -2429,7 +2600,7 @@ function moneroCapabilities(): array
             id: 'ed25519-admit-point',
             ownership: 'delegated',
             providerContracts: ['ed25519-point-ops'],
-            inputs: ['point' => ['ed25519-raw-point']],
+            inputs: ['point' => ['ed25519-raw-point' => true]],
             parameters: [],
             outputs: ['admitted' => 'ed25519-admitted-point'],
             handler: [MoneroPackOps::class, 'admitPoint'],
@@ -2440,9 +2611,9 @@ function moneroCapabilities(): array
             ownership: 'owned',
             providerContracts: ['keccak256'],
             inputs: [
-                'privateViewKey' => ['monero-private-view-key'],
-                'major' => ['uint32-index'],
-                'minor' => ['uint32-index'],
+                'privateViewKey' => ['monero-private-view-key' => true],
+                'major' => ['uint32-index' => true],
+                'minor' => ['uint32-index' => true],
             ],
             parameters: [],
             outputs: ['scalar' => 'ed25519-scalar'],
@@ -2462,8 +2633,8 @@ function moneroCapabilities(): array
             ownership: 'delegated',
             providerContracts: ['ed25519-point-ops'],
             inputs: [
-                'point' => ['ed25519-admitted-point'],
-                'scalar' => ['ed25519-scalar'],
+                'point' => ['ed25519-admitted-point' => true],
+                'scalar' => ['ed25519-scalar' => true],
             ],
             parameters: [],
             outputs: ['derivedPoint' => 'ed25519-derived-spend-key'],
@@ -2482,8 +2653,8 @@ function moneroCapabilities(): array
             ownership: 'delegated',
             providerContracts: ['ed25519-point-ops'],
             inputs: [
-                'scalar' => ['monero-private-view-key'],
-                'point' => ['ed25519-derived-spend-key'],
+                'scalar' => ['monero-private-view-key' => true],
+                'point' => ['ed25519-derived-spend-key' => true],
             ],
             parameters: [],
             outputs: ['derivedPoint' => 'ed25519-derived-view-key'],
@@ -2502,10 +2673,10 @@ function moneroCapabilities(): array
             ownership: 'owned',
             providerContracts: [],
             inputs: [
-                'spendKey' => ['ed25519-admitted-point'],
-                'viewKey' => ['ed25519-admitted-point'],
+                'spendKey' => ['ed25519-admitted-point' => true],
+                'viewKey' => ['ed25519-admitted-point' => true],
             ],
-            parameters: ['prefix' => ['monero-standard-prefix']],
+            parameters: ['prefix' => ['monero-standard-prefix' => true]],
             outputs: ['payload' => 'monero-payload'],
             handler: [MoneroPackOps::class, 'standardPayload'],
             outputValidator: [PackValidators::class, 'bytes65'],
@@ -2516,11 +2687,11 @@ function moneroCapabilities(): array
             ownership: 'owned',
             providerContracts: [],
             inputs: [
-                'spendKey' => ['ed25519-admitted-point'],
-                'viewKey' => ['ed25519-admitted-point'],
-                'paymentId' => ['monero-payment-id'],
+                'spendKey' => ['ed25519-admitted-point' => true],
+                'viewKey' => ['ed25519-admitted-point' => true],
+                'paymentId' => ['monero-payment-id' => true],
             ],
-            parameters: ['prefix' => ['monero-integrated-prefix']],
+            parameters: ['prefix' => ['monero-integrated-prefix' => true]],
             outputs: ['payload' => 'monero-payload'],
             handler: [MoneroPackOps::class, 'integratedPayload'],
             outputValidator: [PackValidators::class, 'bytes73'],
@@ -2531,10 +2702,10 @@ function moneroCapabilities(): array
             ownership: 'owned',
             providerContracts: [],
             inputs: [
-                'spendKey' => ['ed25519-derived-spend-key'],
-                'viewKey' => ['ed25519-derived-view-key', 'monero-private-view-key'],
+                'spendKey' => ['ed25519-derived-spend-key' => true],
+                'viewKey' => ['ed25519-derived-view-key' => true, 'monero-private-view-key' => true],
             ],
-            parameters: ['prefix' => ['monero-subaddress-prefix']],
+            parameters: ['prefix' => ['monero-subaddress-prefix' => true]],
             outputs: ['payload' => 'monero-payload'],
             handler: [MoneroPackOps::class, 'subaddressPayload'],
             outputValidator: [PackValidators::class, 'bytes65'],
@@ -2544,7 +2715,7 @@ function moneroCapabilities(): array
             id: 'keccak256',
             ownership: 'delegated',
             providerContracts: ['keccak256'],
-            inputs: ['bytes' => ['monero-payload']],
+            inputs: ['bytes' => ['monero-payload' => true]],
             parameters: [],
             outputs: ['digest' => 'keccak256-digest'],
             handler: [MoneroPackOps::class, 'keccak256'],
@@ -2555,8 +2726,8 @@ function moneroCapabilities(): array
             ownership: 'delegated',
             providerContracts: ['monero-base58'],
             inputs: [
-                'payload' => ['monero-payload'],
-                'checksum' => ['keccak256-digest'],
+                'payload' => ['monero-payload' => true],
+                'checksum' => ['keccak256-digest' => true],
             ],
             parameters: [],
             outputs: ['address' => 'monero-address-text'],
@@ -2865,10 +3036,10 @@ function buildMoneroMultiOutputPack(): ProtocolPack
         ownership: 'owned',
         providerContracts: ['keccak256', 'ed25519-point-ops'],
         inputs: [
-            'privateViewKey' => ['monero-private-view-key'],
-            'publicSpendKey' => ['ed25519-admitted-point'],
-            'major' => ['uint32-index'],
-            'minor' => ['uint32-index'],
+            'privateViewKey' => ['monero-private-view-key' => true],
+            'publicSpendKey' => ['ed25519-admitted-point' => true],
+            'major' => ['uint32-index' => true],
+            'minor' => ['uint32-index' => true],
         ],
         parameters: [],
         outputs: [
