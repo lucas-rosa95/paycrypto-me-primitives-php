@@ -60,9 +60,9 @@ flowchart TB
 
     subgraph M6["Rule 6 — sealed state"]
         direction LR
-        r6["Required plan state<br/>Only C3/C4-verified plan runs<br/>or C3-proven opt-in root export"]
-        a6["Mutation attempt<br/>Forged nodes, caller post-admission<br/>mutation, or smuggled origin path"]
-        d6["Defense (verified)<br/>Detachment keeps plan intact;<br/>Unopted plan: 4A INTERNAL_FAILURE;<br/>MALFORMED_INPUT on bad origin"]
+        r6["Sealed plan and origin rules<br/>C3/C4-verified plan; opt-in needs<br/>C3 export-origin proof"]
+        a6["Forged plan nodes, caller array<br/>mutation, invalid origin shape,<br/>or semantic origin smuggling"]
+        d6["Detachment keeps plan intact<br/>Unopted 4A: INTERNAL_FAILURE<br/>Bad origin shape: MALFORMED_INPUT<br/>C3 smuggle: INVALID_DEFINITION"]
         r6 --> a6 --> d6
     end
 

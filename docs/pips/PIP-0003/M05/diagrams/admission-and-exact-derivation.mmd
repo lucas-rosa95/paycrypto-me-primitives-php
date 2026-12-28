@@ -61,20 +61,27 @@ flowchart TB
     subgraph S7["Stage 6 — CKD loop"]
         direction LR
         s7a["Bounded iteration (3A)<br/>Internal deriveChild per element<br/>HMAC-SHA512 then I_L ≥ n pre-ECC<br/>or confirmed point infinity"]
-        s7b["INVALID_CHILD<br/>At exact failing index<br/>No next-index search or skip"]
+        s7b["INVALID_CHILD: I_L ≥ n or infinity<br/>PROVIDER_FAILURE: HMAC / point<br/>adapter throw or bad output<br/>Exact index, no next-index skip"]
         s7a -. "reject" .-> s7b
     end
 
-    subgraph S8["Stage 7 — result"]
+    subgraph SKH["Stage 7 — keyhash"]
         direction LR
-        s8a["encode intent terminal +<br/>public-address-result<br/>Same network, policy, relativePath"]
-        s8b["Codec: PROVIDER_FAILURE<br/>Env: ENVIRONMENT_FAILURE<br/>Result mismatch: INTERNAL_FAILURE"]
+        ska["hash160 composition<br/>keyhash.sha (sha256) then<br/>keyhash.ripe (ripemd160)<br/>bytes = derive.node.publicKey"]
+        skb["PROVIDER_FAILURE<br/>ENVIRONMENT_FAILURE<br/>Exact abort on hash fault"]
+        ska -. "reject" .-> skb
+    end
+
+    subgraph S8["Stage 8 — result"]
+        direction LR
+        s8a["Step 4 encode intent terminal<br/>and Step 5 public-address-result<br/>Same network, policy, relativePath"]
+        s8b["Encode: PROVIDER_FAILURE<br/>or ENVIRONMENT_FAILURE<br/>Result mismatch: INTERNAL_FAILURE"]
         s8a -. "reject" .-> s8b
     end
 
-    S0 --> S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> S8
+    S0 --> S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> SKH --> S8
 
     classDef pass fill:#eaf2ff,stroke:#2456a6,stroke-width:1.5px,color:#14233b
     classDef err fill:#fff0ee,stroke:#b33d32,stroke-width:1.5px,color:#57231e
-    class s0a,s1a,s2a,s3a,s4a,s5a,s6a,s7a,s8a pass
-    class s0b,s1b,s2b,s3b,s4b,s5b,s6b,s7b,s8b err
+    class s0a,s1a,s2a,s3a,s4a,s5a,s6a,s7a,ska,s8a pass
+    class s0b,s1b,s2b,s3b,s4b,s5b,s6b,s7b,skb,s8b err

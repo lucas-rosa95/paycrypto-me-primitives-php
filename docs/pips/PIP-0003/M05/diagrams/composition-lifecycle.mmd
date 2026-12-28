@@ -20,7 +20,7 @@ flowchart TB
 
     subgraph VER["2. Verify and seal"]
         direction LR
-        c2["C2 + C4 binding<br/>resolvePlan materialized by<br/>bindAdmitNetworkParameter:<br/>admit.network = @network<br/>path = $request.relativePath"]
+        c2["C2 + C4 binding<br/>resolvePlan (indexOnce = true O2)<br/>then bindAdmitNetworkParameter:<br/>admit.network = @network<br/>path = $request.relativePath"]
         c3["C3 lineage proof<br/>BoundedLineageChecker<br/>networkOrigin + field roles<br/>reached subcompositions<br/>steps ≥ 1 gates"]
         prov["C5 provenance (3A)<br/>PlanProvenance exact hash<br/>SourceRecovery +<br/>AuditSourceCapture"]
         seal["Sealed plan<br/>BoundRoutePlan<br/>Private constructor<br/>zeroNodeOptIn flag sealed"]
@@ -29,16 +29,16 @@ flowchart TB
 
     subgraph RUN["3. Runtime (1A)"]
         direction LR
-        r0["derivePublic<br/>Raw args admitted<br/>to C6AdmittedPublicRequest"]
-        r1["DirectNodeFrameExecutor<br/>Single-read node walk<br/>Zero stored AST (O1)<br/>4A zero-node gate<br/>Slot check on publish"]
-        r2["C6PublicAddressResult<br/>Immutable result<br/>Detached relativePath<br/>Same request context"]
+        r0["derivePublic call<br/>C6AdmittedPublicRequest<br/>Fresh private frame"]
+        r1["DirectNodeFrameExecutor<br/>Direct node-frame walk<br/>Output validated on publish<br/>Frame slot check on read<br/>4A zero-node gate"]
+        r2["C6PublicAddressResult<br/>Immutable result<br/>Detached relativePath"]
         r0 --> r1 --> r2
     end
 
-    subgraph INSP["4. Audit view (2A)"]
+    subgraph INSP["2A audit view (no execute)"]
         direction LR
-        i1["inspect / inspectRoute<br/>Runs against sealed plan<br/>Zero live provider objects<br/>in returned structure"]
-        i2["Detached readonly DTOs<br/>AssemblyInspectionView<br/>RouteInspectionView<br/>StepInspectionView<br/>Deep origin rebuild"]
+        i1["inspect / inspectRoute<br/>Reads sealed boundPlans<br/>Directly (0 derivePublic calls)<br/>Zero live providers"]
+        i2["Detached readonly DTOs<br/>AssemblyInspectionView<br/>RouteInspectionView<br/>StepInspectionView"]
         i1 --> i2
     end
 
@@ -51,9 +51,9 @@ flowchart TB
     end
 
     SETUP --> VER
-    VER --> RUN
-    RUN -. "2A read-only view of plan" .-> INSP
-    INSP ~~~ NOTES
+    VER -->|1A execution path| RUN
+    VER -. "2A read-only path (no run)" .-> INSP
+    RUN --> NOTES
 
     classDef setup fill:#eaf2ff,stroke:#2456a6,stroke-width:1.5px,color:#14233b
     classDef comp fill:#f3edff,stroke:#6b46c1,stroke-width:1.5px,color:#2a1a5e

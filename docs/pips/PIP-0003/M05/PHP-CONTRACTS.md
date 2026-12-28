@@ -71,7 +71,7 @@ Schemas establish structure; semantic validation establishes compatible connecti
 
 ![C1–C6 setup and ownership to sealed BoundRoutePlan, 1A node-frame execution, and optional 2A read-only inspection](diagrams/composition-lifecycle.png)
 
-*([Source `.mmd`](diagrams/composition-lifecycle.mmd) · [links table](#visual-counter-proofs-for-joint-review)) — **Synchronized with C4–C6 and `PIP00061`** on 2026-12-27 ([Issue #77](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/77)). Solid arrows follow setup to sealed plan, `1A` `DirectNodeFrameExecutor` execution, and result; the dashed arrow shows the optional read-only `2A` view (not a derivation step). Lifecycle obligations only — selects no compiler, interpreter, PHP layout, or prelude packaging; structural validation runs no crypto/codec work. Receiving-source provisioning was superseded by [PIP00061](../../PIP00061/PIP00061.md).*
+*([Source `.mmd`](diagrams/composition-lifecycle.mmd) · [links table](#visual-counter-proofs-for-joint-review)) — **Synchronized with C4–C6 and `PIP00061`** on 2026-12-27 ([Issue #77](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/77)). Both `1A` execution and `2A` inspection branch directly from `2. Verify and seal` (sealed `BoundRoutePlan`): solid arrows follow `derivePublic` (`1A`) to result, while the dashed `2A` branch reads sealed `boundPlans` directly with zero `derivePublic` execution. Lifecycle obligations only — selects no compiler, interpreter, PHP layout, or prelude packaging; structural validation runs no crypto/codec work; receiving-source provisioning was superseded by [PIP00061](../../PIP00061/PIP00061.md).*
 
 ### Audit and reproducibility
 
@@ -588,7 +588,7 @@ Verified in [probe-c6-limits-f3.php](probe-c6-limits-f3.php) on PHP 8.3.36/8.4.2
 
 ![Verified C3/C4 lineage chain and six verified mutation counter-proofs](diagrams/c3-lineage-counterproofs.png)
 
-*([MMD](diagrams/c3-lineage-counterproofs.mmd) · [SVG](diagrams/c3-lineage-counterproofs.svg) · [PNG](diagrams/c3-lineage-counterproofs.png)) — solid arrows inside each row show a rule → mutation → defense trace (rows are independent checks, not a sequence of attacks); visualized from the lineage and challenge tables below ([Issue #77](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/77)).*
+*([`.mmd`](diagrams/c3-lineage-counterproofs.mmd) · [links](#visual-counter-proofs-for-joint-review)) — in the top row, solid arrows trace verified lineage/data flow from `$request` and `@network` to `encode.address`; in each `Rule` row, arrows trace one independent `[rule → mutation → defense]` case (rows do not flow into each other). The lineage and challenge tables below remain the full authoritative record ([Issue #77](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/77)).*
 
 | Produced value | Required consuming relation |
 |---|---|
@@ -603,7 +603,7 @@ Verified in [probe-c6-limits-f3.php](probe-c6-limits-f3.php) on PHP 8.3.36/8.4.2
 
 ### Preliminary challenge cases and limits
 
-Proposed downstream tests (**not yet executed in production**); rows 1–5 and the post-admission mutation guard are visualized above in `c3-lineage-counterproofs` ([Issue #77](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/77)). Rows 6, 8, and 9 carry additional non-visual or provenance limits summarized after the table:
+Proposed downstream tests (**not yet executed in production**). The 9-row table below is the authoritative list of all mutation/fault cases; the `c3-lineage-counterproofs` diagram above illustrates representative lineage and defense traces (while independent synthetic-root fitness, stage-fault abort propagation across admission/depth/CKDpub/hash/encoder, and provider plausible-wrong-output vector limits remain specified in the table — [Issue #77](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/77)):
 
 | Mutation or fault | Required outcome & gate |
 |---|---|
@@ -702,21 +702,21 @@ Original Oct 2026 export used `rsvg-convert 2.63.2` @ 1280px wide and was visual
 
 **Generation 2 — 2026-12-27 consolidated post-`PIP00061` / C1–C6 sets (5 stems rendered via local `mermaid` MCP and visually inspected):**
 
-Rendered 2026-12-27 ([Issue #77](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/77)) via local `mermaid` MCP (`generate_mermaid_diagram`, `theme: default`, `backgroundColor: white`, `outputType: svg` config), with `rsvg-convert 2.63.4` replacing `2.63.2`, `pngquant 3.0.3` quality 90–100, speed 1, no dithering, stripped metadata).
+Rendered 2026-12-27 ([Issue #77](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/77)) with the shared `mermaid` MCP settings above, using `rsvg-convert 2.63.4` (replacing `2.63.2`) and `pngquant 3.0.3` with the shared flags above.
 
-- **Source config (in each `.mmd`):** `htmlLabels: false` and `flowchart.htmlLabels: false`, `flowchart.wrappingWidth: 330`, short single-line subgraph titles.
-- **Verification per PNG:** visually inspected (labels, spacing, contrast, arrows, crossings, contract correspondence); mechanical check for zero `foreignObject`, zero entity text, and zero auto-wrapping beyond `<br/>`.
-- **Arrow key:** solid arrows = pass flow; dashed `reject` arrows = failure branch; dashed non-`reject` arrows = optional read-only audit view; `~~~` invisible links = layout spacing only.
+- **Source config and widths:** each `.mmd` uses `htmlLabels: false` and `flowchart.htmlLabels: false`, `flowchart.wrappingWidth: 330`, and short single-line subgraph titles. Export width is `--width 1280` for all Generation 2 sets except `composition-lifecycle`, which uses `--width 1600` so its two side-by-side branches (`1A` runtime and `2A` audit view) stay fully legible.
+- **Verification per PNG:** visually inspected (labels, spacing, contrast, arrows, crossings, contract correspondence); mechanical check for zero `foreignObject`, zero entity text, and zero auto-wrapping beyond `<br/>`; byte-identical reproduction verified via `export_artifacts.py` from committed `.svg`. Table values give raw PNG (from `rsvg-convert`) to optimized PNG (`pngquant`) in KiB and final `.svg` size on disk.
+- **Arrow key:** solid arrows = pass execution/setup flow; dashed `reject` arrows = failure branch; dashed non-`reject` arrows = optional read-only path from the sealed plan (no derivation execution); `~~~` invisible links = layout spacing only.
 
-| Diagram basename | PNG dimensions | Raw SVG → optimized PNG |
-|---|---|---|
-| `bitcoin-current-policy-flow` | 1280 × 1182 | 52.8 → 79.1 KiB |
-| `c3-lineage-counterproofs` | 1280 × 1319 | 63.1 → 81.4 KiB |
-| `c6-failure-taxonomy` | 1280 × 1427 | 43.2 → 87.4 KiB |
-| `composition-lifecycle` | 1280 × 1107 | 51.8 → 75.3 KiB |
-| `admission-and-exact-derivation` | 1280 × 2809 | 60.6 → 160.5 KiB |
+| Diagram basename | PNG dimensions | Raw PNG (rsvg-convert) → optimized PNG | Final `.svg` size |
+|---|---|---|---|
+| `bitcoin-current-policy-flow` | 1280 × 1198 | 285.7 → 79.8 KiB | 53.0 KiB |
+| `c3-lineage-counterproofs` | 1280 × 1319 | 278.6 → 81.4 KiB | 63.5 KiB |
+| `c6-failure-taxonomy` | 1280 × 1427 | 311.2 → 87.4 KiB | 43.4 KiB |
+| `composition-lifecycle` | 1600 × 852 (`--width 1600`) | 255.2 → 73.6 KiB | 52.7 KiB |
+| `admission-and-exact-derivation` | 1280 × 3132 | 596.6 → 181.8 KiB | 67.7 KiB |
 
-Regeneration from each committed `.mmd` (render through the pinned `mermaid` MCP to a temporary raw `.svg`, then run):
+Regeneration from each committed `.mmd` (render through the pinned `mermaid` MCP to a raw `.svg`, then run the exporter — its `--output-dir` updates both `.svg` and `.png` from the same input; pass `--width 1600` for `composition-lifecycle` and `--width 1280` for the other four):
 
 ```sh
 python3 tools/skills/diagram-artifacts/scripts/export_artifacts.py \

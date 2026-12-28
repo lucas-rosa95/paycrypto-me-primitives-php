@@ -20,7 +20,7 @@ flowchart TB
 
     subgraph BODY["2. public-address (5 steps)"]
         direction LR
-        admit["admit (owned)<br/>extended-public-key-admission<br/>decode → version → point → intent<br/>request = $request<br/>network = @network (A1)"]
+        admit["admit (owned)<br/>extended-public-key-admission<br/>decode → metadata → version<br/>→ point → intent<br/>request = $request<br/>network = @network (A1)"]
         derive["derive (owned)<br/>ckd-public-path (2C)<br/>Pre-HMAC depth guard:<br/>count(path) ≤ 255 − parent.depth<br/>path = $request.relativePath"]
         keyhash["keyhash (composition)<br/>hash160 of derive.node.publicKey<br/>Expands to 2 leaf nodes:<br/>keyhash.sha (sha256)<br/>→ keyhash.ripe (ripemd160)"]
         admit --> derive --> keyhash
