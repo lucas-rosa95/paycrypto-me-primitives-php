@@ -1,0 +1,53 @@
+---
+config:
+  htmlLabels: false
+  flowchart:
+    htmlLabels: false
+    wrappingWidth: 330
+  themeVariables:
+    clusterBkg: '#f8fafc'
+    clusterBorder: '#94a3b8'
+---
+flowchart TB
+    subgraph R1["R1 — Extension seam"]
+        direction LR
+        a1["Candidate A (left)<br/>Protocol-agnostic core<br/>Plug-in ProtocolPack modules<br/>4 packs verified on 1 core"]
+        b1["Candidate B (right)<br/>Lean Bitcoin-scoped engine<br/>Fixed declarative seams<br/>Bitcoin routes only"]
+        a1 ~~~ b1
+    end
+
+    subgraph R2["R2 — Verification"]
+        direction LR
+        a2["Full flow parse + limits<br/>Lineage + SecurityTier gates<br/>Exact-order hash (F-2)<br/>Cache limits on hit (F-4)"]
+        b2["Full declarative C2 parse<br/>AssemblyLimits + C3 lineage<br/>5B verify + exact hash (F-2)<br/>Fault Line 5 memory cleanup"]
+        a2 ~~~ b2
+    end
+
+    subgraph R3["R3 — Warm budgets"]
+        direction LR
+        a3["Candidate A warm (p95, peak)<br/>M07 6r: 686–710 µs / 95,288 B<br/>Taproot 8r: 797–818 µs / 111,888 B<br/>Monero 6r: 468 µs / 87,384 B<br/>BCH 2r: 286 µs / 57,672 B"]
+        b3["Candidate B and C6 baseline<br/>B 6r: 385–395 µs / 79,264–79,280 B<br/>B 8r: 468 µs / 92,640 B<br/>C6 baseline: 1,655 µs / 127,072 B<br/>All strict modes under 2 ms and 128 KiB"]
+        a3 ~~~ b3
+    end
+
+    subgraph R4["R4 — Open limits"]
+        direction LR
+        a4["Candidate A open limits<br/>Cold buildPack + fromPack peak:<br/>6r 194,568 B; 8r 234,216 B<br/>Monero 180,680 B (over 128 KiB)<br/>Needs static pack cache;<br/>Monero requires VIEW_ONLY ceiling"]
+        b4["Candidate B open limits<br/>Smallest warm peak on Bitcoin<br/>Scope limited to Bitcoin seams<br/>Multi-chain not in Candidate B<br/>No ProtocolPack plug-in API"]
+        a4 ~~~ b4
+    end
+
+    subgraph OPEN["Decision status"]
+        direction LR
+        o1["OPEN joint decision under Issue #69<br/>Candidate A vs Candidate B is NOT selected<br/>4 pre-freeze requirements agreed separately<br/>Left column = A, right = B (comparison rows)"]
+    end
+
+    R1 ~~~ R2 ~~~ R3 ~~~ R4 ~~~ OPEN
+
+    classDef candA fill:#eaf2ff,stroke:#2456a6,stroke-width:1.5px,color:#14233b
+    classDef candB fill:#eaf7ed,stroke:#28783b,stroke-width:1.5px,color:#173b20
+    classDef open fill:#fff8e6,stroke:#b7791f,stroke-width:1.5px,color:#4a2f06
+
+    class a1,a2,a3,a4 candA
+    class b1,b2,b3,b4 candB
+    class o1 open

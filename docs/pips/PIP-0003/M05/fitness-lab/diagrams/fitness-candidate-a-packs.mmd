@@ -1,0 +1,54 @@
+---
+config:
+  htmlLabels: false
+  flowchart:
+    htmlLabels: false
+    wrappingWidth: 330
+  themeVariables:
+    clusterBkg: '#f8fafc'
+    clusterBorder: '#94a3b8'
+---
+flowchart TB
+    subgraph PACKS["1. Four Protocol Packs"]
+        direction LR
+        p1["Bitcoin M07 pack<br/>6 routes · PUBLIC_ONLY<br/>Exact C6 parity<br/>Admission, CKDpub, hash160"]
+        p2["Bitcoin + Taproot<br/>8 routes · PUBLIC_ONLY<br/>Reuses M07 + output-key<br/>bech32m-v1-encode<br/>0 HASH160 on p2tr"]
+        p3["BCH CashAddr pack<br/>2 routes · PUBLIC_ONLY<br/>Reuses Bitcoin admit<br/>and CKDpub + hash160<br/>CashAddr terminal"]
+        p4["Monero XMR pack<br/>6 routes · VIEW_ONLY<br/>mainnet and stagenet<br/>standard, integrated,<br/>subaddress contracts"]
+        p1 ~~~ p2 ~~~ p3 ~~~ p4
+    end
+
+    subgraph CORE["2. Agnostic core"]
+        direction LR
+        c1["Spec and schema layer<br/>ProtocolPack, ContractSpec,<br/>RouteSpec (deep-detached F-6)<br/>NetworkSchema + FieldProjectable<br/>validateIdentifier (F-5)"]
+        c2["Catalogue and lineage<br/>VerifiedFlowCatalogue<br/>Exact-order stream hash (F-2)<br/>BoundRoute cache limits (F-4)<br/>LineageFact multi-origin facts"]
+        c3["Policy and bounds<br/>SecurityTier 3-level enum<br/>AssemblyLimits 5 axes<br/>Pack maxSecurityTier ceiling<br/>0 protocol symbols in core"]
+        c1 ~~~ c2 ~~~ c3
+    end
+
+    subgraph EXEC["3. Runtime and audit"]
+        direction LR
+        e1["ProtocolAssembly<br/>fromPack / fromVerifiedCatalogue<br/>Static-cached pack on warm path<br/>Two-tier wiring (owned/delegated)"]
+        e2["DirectFrameExecutor<br/>Node-frame execution<br/>Static method callables<br/>[Class, method] — 0 closures<br/>in packs"]
+        e3["Inspection and result<br/>2A readonly DTOs detached<br/>AssemblyInspectionView<br/>RouteInspectionView<br/>StepInspectionView"]
+        e1 ~~~ e2 ~~~ e3
+    end
+
+    subgraph OPEN["Decision status"]
+        direction LR
+        o1["Candidate A — OPEN candidate<br/>Not agreed or frozen<br/>Issue #69 fitness evidence only<br/>Provider doubles, no real crypto"]
+    end
+
+    PACKS -->|4 packs on 1 shared core| CORE
+    CORE --> EXEC
+    EXEC ~~~ OPEN
+
+    classDef pack fill:#f3edff,stroke:#6b46c1,stroke-width:1.5px,color:#2a1a5e
+    classDef core fill:#eaf2ff,stroke:#2456a6,stroke-width:1.5px,color:#14233b
+    classDef exec fill:#eaf7ed,stroke:#28783b,stroke-width:1.5px,color:#173b20
+    classDef open fill:#fff8e6,stroke:#b7791f,stroke-width:1.5px,color:#4a2f06
+
+    class p1,p2,p3,p4 pack
+    class c1,c2,c3 core
+    class e1,e2,e3 exec
+    class o1 open

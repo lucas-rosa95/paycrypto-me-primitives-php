@@ -19,7 +19,7 @@
 **Navigation into [PHP-CONTRACTS.md](PHP-CONTRACTS.md):**
 
 - C1–C6 agreements and review records: [reading status](PHP-CONTRACTS.md#reading-and-decision-status), [C2 review cases](PHP-CONTRACTS.md#remaining-joint-work), [C2 review record](PHP-CONTRACTS.md#independent-review-and-follow-up), [C3 checkpoint](PHP-CONTRACTS.md#c3-joint-checkpoint--semantic-compatibility), [C4 checkpoint](PHP-CONTRACTS.md#c4-joint-checkpoint--composition-granularity), [C5 checkpoint](PHP-CONTRACTS.md#c5-joint-checkpoint--ownership--extension), [C6 checkpoint](PHP-CONTRACTS.md#c6-joint-checkpoint--setup--runtime), and [choice table](PHP-CONTRACTS.md#preliminary-choices-for-joint-discussion).
-- Fitness & visuals (bounded symbolic evidence; not Taproot/CashAddr qualification or O02 change): [fitness evidence](PHP-CONTRACTS.md#exploratory-reuse-fitness-challenges--outside-pip-0003-delivery), [extended-key cross-check](PHP-CONTRACTS.md#extended-public-key-to-address-fitness--contract-cross-check), and [visual index](PHP-CONTRACTS.md#visual-counter-proofs-for-joint-review).
+- Fitness & visuals (bounded symbolic evidence; not Taproot/CashAddr qualification or O02 change): [fitness evidence](PHP-CONTRACTS.md#exploratory-reuse-fitness-challenges--outside-pip-0003-delivery), [extended-key cross-check](PHP-CONTRACTS.md#extended-public-key-to-address-fitness--contract-cross-check), and [visual index](PHP-CONTRACTS.md#visual-counter-proofs-for-joint-review). Architectural fitness candidate visuals and fault-line maps (exploratory, non-normative; Candidate A vs. B open): [fitness-lab visual guide](fitness-lab/README.md) (via PR #71).
 
 ## Current package suitability
 
