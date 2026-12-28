@@ -4,8 +4,10 @@ declare(strict_types=1);
 namespace M05C6Lab;
 
 use M05C2Lab\ProbeCapabilityNode;
+use M05C2Lab\ProbeFieldProjection;
 use M05C2Lab\ProbeOutputOrigin;
 use M05C2Lab\ProbeRootInput;
+use M05C2Lab\ProbeRootParameter;
 use M05C3Lab\ImmutableNetworkDefinition as Network;
 use M05C5Lab\AuditExecutionLog;
 use M05C5Lab\CapabilityDouble;
@@ -676,6 +678,185 @@ $check('area2_inspection', '2.5-nb2-private-and-protected-provider-label-safe-no
     && $nb2Dto->routes['mainnet/p2pkh']->steps[2]->providerLabel === $nb2ShaClass
     && $nb2Dto->routes['mainnet/p2pkh']->steps[3]->providerLabel === $nb2RipeClass
 );
+
+// 2.6 Issue #70 (#7) regression: detachArrayDeep(), StepInspectionView, RouteInspectionView, and
+// BoundRoutePlan::unoptedZeroNodeControl() MUST reject arbitrary objects (\stdClass) and resources
+// (open or closed) with MALFORMED_INPUT, while still permitting readonly C2 origins on unoptedZeroNodeControl().
+$openRes = fopen('php://memory', 'r');
+$closedRes = fopen('php://memory', 'r');
+if (is_resource($closedRes)) {
+    fclose($closedRes);
+}
+foreach ([
+    'stdClass-direct' => ['nested' => new \stdClass()],
+    'stdClass-deep' => ['a' => ['b' => new \stdClass()]],
+    'open-resource' => ['res' => $openRes],
+    'closed-resource' => ['res' => $closedRes],
+] as $badLbl => $badPayload) {
+    $rejectsC6('area2_inspection', "2.6-issue70-7-stepDto-inputs-rejects-$badLbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => new StepInspectionView(0, ['s'], 'sha256', 'owned', null, null, [], [], null, ['bytes' => $badPayload], []));
+    $rejectsC6('area2_inspection', "2.6-issue70-7-stepDto-parameters-rejects-$badLbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => new StepInspectionView(0, ['s'], 'sha256', 'owned', null, null, [], [], null, [], ['version' => $badPayload]));
+    $rejectsC6('area2_inspection', "2.6-issue70-7-routeDto-exports-rejects-$badLbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => new RouteInspectionView('mainnet/p2pkh', 'mainnet', 'p2pkh', 'root', 'set', 'digest', [], [], ['result' => $badPayload]));
+    $rejectsC6('area2_inspection', "2.6-issue70-7-unoptedZeroNodeControl-outputs-rejects-$badLbl", C6FailureReason::MALFORMED_INPUT,
+        static fn () => BoundRoutePlan::unoptedZeroNodeControl($mainnet, 'p2pkh', ['address' => $badPayload], '1A'));
+}
+$rejectsC6('area2_inspection', '2.6-issue70-7-unoptedZeroNodeControl-direct-stdClass-rejected', C6FailureReason::MALFORMED_INPUT,
+    static fn () => BoundRoutePlan::unoptedZeroNodeControl($mainnet, 'p2pkh', ['address' => new \stdClass()], '1A'));
+$validProjControl = BoundRoutePlan::unoptedZeroNodeControl(
+    $mainnet,
+    'p2pkh',
+    ['publicKey' => new ProbeFieldProjection(new ProbeRootInput('node'), 'publicKey')],
+    '1A',
+);
+$check('area2_inspection', '2.6-issue70-7-unoptedZeroNodeControl-accepts-readonly-c2-origins',
+    $validProjControl->outputs['publicKey'] instanceof ProbeFieldProjection
+    && !$validProjControl->zeroNodeOptIn
+);
+// PR #72 blind-review Blocking fix: ProbeOutputOrigin & ProbeFieldProjection deep validation & `&`-alias rebuild across 1A/1B/1C!
+foreach (['1A', '1B', '1C'] as $unoptedMode) {
+    foreach ([
+        'origin-stdClass' => new ProbeOutputOrigin([new \stdClass()], 'out'),
+        'origin-resource' => new ProbeOutputOrigin([$openRes], 'out'),
+        'origin-nested-array' => new ProbeOutputOrigin([['a']], 'out'),
+        'origin-empty-path' => new ProbeOutputOrigin([], 'out'),
+        'projection-origin-stdClass' => new ProbeFieldProjection(new ProbeOutputOrigin([new \stdClass()], 'out'), 'f'),
+        'projection-raw-array-from' => new ProbeFieldProjection(['raw'], 'f'),
+    ] as $originLbl => $badOrigin) {
+        $rejectsC6('area2_inspection', "2.6-pr72-unoptedZeroNodeControl-$unoptedMode-rejects-$originLbl", C6FailureReason::MALFORMED_INPUT,
+            static fn () => BoundRoutePlan::unoptedZeroNodeControl($mainnet, 'p2pkh', ['address' => $badOrigin], $unoptedMode));
+    }
+}
+foreach (['1A', '1C'] as $detachMode) {
+    $aliasedSeg = 'orig-step';
+    $aliasedOrigin = new ProbeOutputOrigin([&$aliasedSeg], 'out');
+    $aliasedProj = new ProbeFieldProjection(new ProbeOutputOrigin([&$aliasedSeg], 'out'), 'f');
+    $detachedPlan = BoundRoutePlan::unoptedZeroNodeControl(
+        $mainnet,
+        'p2pkh',
+        ['address' => $aliasedOrigin, 'proj' => $aliasedProj],
+        $detachMode,
+    );
+    $aliasedSeg = 'TAMPERED';
+    $check('area2_inspection', "2.6-pr72-unoptedZeroNodeControl-$detachMode-detaches-ProbeOutputOrigin-path-ref",
+        $detachedPlan->outputs['address'] instanceof ProbeOutputOrigin
+        && $detachedPlan->outputs['address'] !== $aliasedOrigin
+        && $detachedPlan->outputs['address']->path === ['orig-step']
+        && $detachedPlan->outputs['proj'] instanceof ProbeFieldProjection
+        && $detachedPlan->outputs['proj']->from instanceof ProbeOutputOrigin
+        && $detachedPlan->outputs['proj']->from->path === ['orig-step']
+    );
+}
+// PR #72 Round 2 NB #4: 1B compiles 0 nodes, so ProbeOutputOrigin exports are rejected at compileBinding()
+// with owned INTERNAL_FAILURE (never raw \Error), while ProbeRootInput origins remain constructible in 1B
+// and stay deep-detached from caller `&` aliases in both the plan outputs and compiled bindings.
+$nb4ExOrigin = $rejectsC6('area2_inspection', '2.6-r2-nb4-1B-ProbeOutputOrigin-rejected-internal-failure', C6FailureReason::INTERNAL_FAILURE,
+    static fn () => BoundRoutePlan::unoptedZeroNodeControl($mainnet, 'p2pkh', ['address' => new ProbeOutputOrigin(['s'], 'out')], '1B'));
+$rejectsC6('area2_inspection', '2.6-r2-nb4-1B-ProbeFieldProjection-of-OutputOrigin-rejected-internal-failure', C6FailureReason::INTERNAL_FAILURE,
+    static fn () => BoundRoutePlan::unoptedZeroNodeControl(
+        $mainnet,
+        'p2pkh',
+        ['publicKey' => new ProbeFieldProjection(new ProbeOutputOrigin(['s'], 'node'), 'publicKey')],
+        '1B',
+    ));
+$check('area2_inspection', '2.6-r2-nb4-1B-ProbeOutputOrigin-owned-exception-no-raw-error',
+    get_class($nb4ExOrigin) === C6PrimitivesException::class
+    && $nb4ExOrigin->reason === C6FailureReason::INTERNAL_FAILURE
+    && $nb4ExOrigin->getMessage() === 'internal_failure'
+    && $nb4ExOrigin->getCode() === 0
+    && $nb4ExOrigin->getPrevious() === null
+    && $nb4ExOrigin->setupDetail === null
+);
+
+$nb4AliasOrigin = new ProbeRootInput('left');
+$nb4AliasParamOrigin = new ProbeRootParameter('network', 'mainnet');
+$nb4OutputsAlias = [
+    'address' => &$nb4AliasOrigin,
+    'net' => &$nb4AliasParamOrigin,
+];
+$nb4Plan1B = BoundRoutePlan::unoptedZeroNodeControl($mainnet, 'p2pkh', $nb4OutputsAlias, '1B');
+$nb4AliasOrigin = new ProbeRootInput('TAMPERED');
+$nb4AliasParamOrigin = new ProbeRootParameter('TAMPERED', 'TAMPERED');
+$nb4OutputsAlias['net'] = 'TAMPERED';
+$check('area2_inspection', '2.6-r2-nb4-1B-constructible-ProbeRootInput-outputs-alias-detached',
+    $nb4Plan1B->zeroNodeOptIn === false
+    && $nb4Plan1B->nodes === []
+    && $nb4Plan1B->outputs['address'] instanceof ProbeRootInput
+    && $nb4Plan1B->outputs['address']->port === 'left'
+    && $nb4Plan1B->outputs['net'] instanceof ProbeRootParameter
+    && $nb4Plan1B->outputs['net']->port === 'network'
+);
+$nb4Exports1B = $nb4Plan1B->compiledPlan?->exports ?? [];
+$check('area2_inspection', '2.6-r2-nb4-1B-constructible-origin-compiled-bindings-detached',
+    isset($nb4Exports1B['address'], $nb4Exports1B['net'])
+    && $nb4Exports1B['address'] instanceof CompiledBinding
+    && $nb4Exports1B['address']->kind === CompiledBinding::SOURCE_ROOT_INPUT
+    && $nb4Exports1B['address']->sourceRef === 'left'
+    && $nb4Exports1B['net'] instanceof CompiledBinding
+    && $nb4Exports1B['net']->sourceRef === 'network'
+);
+unset($nb4ExOrigin, $nb4AliasOrigin, $nb4AliasParamOrigin, $nb4OutputsAlias, $nb4Plan1B, $nb4Exports1B);
+
+// Issue #74 M-2: strict cross-mode 1A/1B/1C parity & complete C2 origin validation on unoptedZeroNodeControl()
+$m2InvalidOutputMaps = [
+    'bare-string-scalar' => ['x' => 'scalar'],
+    'bare-int-scalar' => ['x' => 42],
+    'bare-bool-scalar' => ['x' => true],
+    'bare-null-scalar' => ['x' => null],
+    'nested-raw-array' => ['x' => ['k' => 'v']],
+    'empty-raw-array' => ['x' => []],
+    'int-output-key' => [0 => new ProbeRootInput('a')],
+    'empty-output-key' => ['' => new ProbeRootInput('a')],
+    'nul-output-key' => ["a\0b" => new ProbeRootInput('a')],
+    'empty-root-input-port' => ['x' => new ProbeRootInput('')],
+    'nul-root-input-port' => ['x' => new ProbeRootInput("a\0b")],
+    'empty-root-param-port' => ['x' => new ProbeRootParameter('', 'mainnet')],
+    'empty-root-param-context' => ['x' => new ProbeRootParameter('network', '')],
+    'nul-root-param-context' => ['x' => new ProbeRootParameter('network', "main\0net")],
+    'empty-output-origin-port' => ['x' => new ProbeOutputOrigin(['s'], '')],
+    'nul-output-origin-port' => ['x' => new ProbeOutputOrigin(['s'], "out\0")],
+    'empty-projection-field' => ['x' => new ProbeFieldProjection(new ProbeRootInput('node'), '')],
+    'nul-projection-field' => ['x' => new ProbeFieldProjection(new ProbeRootInput('node'), "pub\0Key")],
+    'nested-double-projection' => ['x' => new ProbeFieldProjection(new ProbeFieldProjection(new ProbeRootInput('node'), 'a'), 'b')],
+    'projection-of-empty-root-input' => ['x' => new ProbeFieldProjection(new ProbeRootInput(''), 'publicKey')],
+    'projection-of-empty-root-param-ctx' => ['x' => new ProbeFieldProjection(new ProbeRootParameter('network', ''), 'p2pkhVersion')],
+    'projection-of-empty-output-origin-port' => ['x' => new ProbeFieldProjection(new ProbeOutputOrigin(['s'], ''), 'publicKey')],
+];
+foreach (['1A', '1B', '1C'] as $m2Mode) {
+    foreach ($m2InvalidOutputMaps as $m2Lbl => $m2BadMap) {
+        $rejectsC6('area2_inspection', "2.6-issue74-m2-unoptedZeroNodeControl-$m2Mode-rejects-$m2Lbl", C6FailureReason::MALFORMED_INPUT,
+            static fn () => BoundRoutePlan::unoptedZeroNodeControl($mainnet, 'p2pkh', $m2BadMap, $m2Mode));
+    }
+    $origIn = new ProbeRootInput('left');
+    $origParam = new ProbeRootParameter('network', 'mainnet');
+    $origProj = new ProbeFieldProjection($origIn, 'publicKey');
+    $m2RebuiltPlan = BoundRoutePlan::unoptedZeroNodeControl(
+        $mainnet,
+        'p2pkh',
+        ['in' => $origIn, 'param' => $origParam, 'proj' => $origProj],
+        $m2Mode,
+    );
+    $check('area2_inspection', "2.6-issue74-m2-unoptedZeroNodeControl-$m2Mode-rebuilds-all-valid-origins-by-value",
+        $m2RebuiltPlan->outputs['in'] instanceof ProbeRootInput
+        && $m2RebuiltPlan->outputs['in'] !== $origIn
+        && $m2RebuiltPlan->outputs['in']->port === 'left'
+        && $m2RebuiltPlan->outputs['param'] instanceof ProbeRootParameter
+        && $m2RebuiltPlan->outputs['param'] !== $origParam
+        && $m2RebuiltPlan->outputs['param']->port === 'network'
+        && $m2RebuiltPlan->outputs['param']->context === 'mainnet'
+        && $m2RebuiltPlan->outputs['proj'] instanceof ProbeFieldProjection
+        && $m2RebuiltPlan->outputs['proj'] !== $origProj
+        && $m2RebuiltPlan->outputs['proj']->from instanceof ProbeRootInput
+        && $m2RebuiltPlan->outputs['proj']->from !== $origIn
+        && $m2RebuiltPlan->outputs['proj']->field === 'publicKey'
+    );
+}
+unset($m2InvalidOutputMaps, $origIn, $origParam, $origProj, $m2RebuiltPlan);
+
+if (is_resource($openRes)) {
+    fclose($openRes);
+}
 
 // =========================================================================
 // AREA 3 — Failure Taxonomy (3.1A/3.1B, 3.2A/3.2B, 3.3A/3.3B),
@@ -1461,6 +1642,449 @@ foreach (['1A', '1B', '1C'] as $b2Mode) {
         !in_array('compressedPublicKey', $b2Tier2Fns, true)
     );
 }
+
+// 3) Issue #70 (#5b) regressions: #[\SensitiveParameter] coverage on $rootParams, $parameters, and $address!
+$canaryParamSecret = 'CANARY_ROOT_PARAM_SECRET_70_5B';
+$canaryParamNode = new ProbeCapabilityNode(
+    ['p'],
+    'p2pkh-payload',
+    ['keyHash' => new ProbeRootInput('keyHash')],
+    ['version' => new ProbeRootParameter('secretParam', 'mainnet')],
+);
+$issue70ParamEx = $assertTraceClean(
+    'issue70-5b-executeRawPlan-rootParams-and-parameters',
+    C6FailureReason::INTERNAL_FAILURE,
+    static fn () => DirectNodeFrameExecutor::executeRawPlan(
+        [$canaryParamNode],
+        ['payload' => new ProbeOutputOrigin(['p'], 'payload')],
+        false,
+        ['keyHash' => str_repeat("\xaa", 20)],
+        ['secretParam' => $canaryParamSecret],
+        $wiringM07,
+        [],
+        $mainnet,
+        'p2pkh',
+    ),
+    [$canaryParamSecret],
+);
+$issue70ParamTraceJson = json_encode($issue70ParamEx->getTrace(), JSON_PARTIAL_OUTPUT_ON_ERROR);
+$check('area3_failures', '3.5-issue70-5b-executeRawPlan-trace-json-zero-canary',
+    is_string($issue70ParamTraceJson) && !str_contains($issue70ParamTraceJson, $canaryParamSecret)
+);
+
+$canarySynthAddr = 'CANARY_SYNTH_ADDRESS_SECRET_70_5B';
+$issue70SynthEx = $assertTraceClean(
+    'issue70-5b-executeSyntheticRoute-address',
+    C6FailureReason::UNSUPPORTED_INTENT,
+    static fn () => $synthAsm1A->executeSyntheticRoute($syntheticNet, 'no-such-policy', $canarySynthAddr),
+    [$canarySynthAddr],
+);
+$issue70SynthTraceJson = json_encode($issue70SynthEx->getTrace(), JSON_PARTIAL_OUTPUT_ON_ERROR);
+$check('area3_failures', '3.5-issue70-5b-executeSyntheticRoute-trace-json-zero-canary',
+    is_string($issue70SynthTraceJson) && !str_contains($issue70SynthTraceJson, $canarySynthAddr)
+);
+
+$hasSensitiveAttr = static function (\ReflectionFunctionAbstract $fn, string $paramName): bool {
+    foreach ($fn->getParameters() as $param) {
+        if ($param->getName() === $paramName) {
+            return $param->getAttributes(\SensitiveParameter::class) !== [];
+        }
+    }
+    return false;
+};
+$reflectionTargets5b = [
+    'DirectNodeFrameExecutor::execute#rootParams' => [new \ReflectionMethod(DirectNodeFrameExecutor::class, 'execute'), 'rootParams'],
+    'DirectNodeFrameExecutor::executeRawPlan#rootParams' => [new \ReflectionMethod(DirectNodeFrameExecutor::class, 'executeRawPlan'), 'rootParams'],
+    'DirectNodeFrameExecutor::readOrigin#rootParams' => [new \ReflectionMethod(DirectNodeFrameExecutor::class, 'readOrigin'), 'rootParams'],
+    'SlotCompiledExecutor::execute#rootParams' => [new \ReflectionMethod(SlotCompiledExecutor::class, 'execute'), 'rootParams'],
+    'SlotCompiledExecutor::readBinding#rootParams' => [new \ReflectionMethod(SlotCompiledExecutor::class, 'readBinding'), 'rootParams'],
+    'ClosurePipelineExecutor::execute#rootParams' => [new \ReflectionMethod(ClosurePipelineExecutor::class, 'execute'), 'rootParams'],
+    'CompactSlotLoweringControl::executeTuplePlan#rootParams' => [new \ReflectionMethod(CompactSlotLoweringControl::class, 'executeTuplePlan'), 'rootParams'],
+    'CompactSlotLoweringControl::readTupleBinding#rootParams' => [new \ReflectionMethod(CompactSlotLoweringControl::class, 'readTupleBinding'), 'rootParams'],
+    'UncheckedRouteArrayPlan::invokeDirect#rootParams' => [new \ReflectionMethod(UncheckedRouteArrayPlan::class, 'invokeDirect'), 'rootParams'],
+    'dispatchBoundRoutePlan#rootParams' => [new \ReflectionFunction(__NAMESPACE__ . '\\dispatchBoundRoutePlan'), 'rootParams'],
+    'ZeroNodeDispatchGate::dispatch#rootParams' => [new \ReflectionMethod(ZeroNodeDispatchGate::class, 'dispatch'), 'rootParams'],
+    'invokeCapabilityStep#parameters' => [new \ReflectionFunction(__NAMESPACE__ . '\\invokeCapabilityStep'), 'parameters'],
+    'QualificationAssemblyV6::executeSyntheticRoute#address' => [new \ReflectionMethod(QualificationAssemblyV6::class, 'executeSyntheticRoute'), 'address'],
+    'C6PublicAddressResult::__construct#address' => [new \ReflectionMethod(C6PublicAddressResult::class, '__construct'), 'address'],
+    'detachArrayDeep#input' => [new \ReflectionFunction(__NAMESPACE__ . '\\detachArrayDeep'), 'input'],
+    'detachUnoptedControlOutputs#input' => [new \ReflectionFunction(__NAMESPACE__ . '\\detachUnoptedControlOutputs'), 'input'],
+    'StepInspectionView::__construct#inputs' => [new \ReflectionMethod(StepInspectionView::class, '__construct'), 'inputs'],
+    'StepInspectionView::__construct#parameters' => [new \ReflectionMethod(StepInspectionView::class, '__construct'), 'parameters'],
+    'RouteInspectionView::__construct#exports' => [new \ReflectionMethod(RouteInspectionView::class, '__construct'), 'exports'],
+    'BoundRoutePlan::unoptedZeroNodeControl#outputs' => [new \ReflectionMethod(BoundRoutePlan::class, 'unoptedZeroNodeControl'), 'outputs'],
+    // PR #72 Round 2 Blocking #1 + NB #2 transitive/sibling #[\SensitiveParameter] coverage
+    'detachImmutableC2Origin#value' => [new \ReflectionFunction(__NAMESPACE__ . '\\detachImmutableC2Origin'), 'value'],
+    'validateExecutionMode#executionMode' => [new \ReflectionFunction(__NAMESPACE__ . '\\validateExecutionMode'), 'executionMode'],
+    'validateAndIndexTargets#targets' => [new \ReflectionFunction(__NAMESPACE__ . '\\validateAndIndexTargets'), 'targets'],
+    'enforceExpansionLimits#normalizedTargets' => [new \ReflectionFunction(__NAMESPACE__ . '\\enforceExpansionLimits'), 'normalizedTargets'],
+    'expandFlowWithLimits#source' => [new \ReflectionFunction(__NAMESPACE__ . '\\expandFlowWithLimits'), 'source'],
+    'expandFlowWithLimits#targets' => [new \ReflectionFunction(__NAMESPACE__ . '\\expandFlowWithLimits'), 'targets'],
+    'ZeroNodeDispatchGate::buildUnoptedZeroNodePlanForControl#outputs' => [new \ReflectionMethod(ZeroNodeDispatchGate::class, 'buildUnoptedZeroNodePlanForControl'), 'outputs'],
+    'ZeroNodeDispatchGate::buildUnoptedZeroNodePlanForControl#policy' => [new \ReflectionMethod(ZeroNodeDispatchGate::class, 'buildUnoptedZeroNodePlanForControl'), 'policy'],
+    'ZeroNodeDispatchGate::buildOptInZeroNodePlan#normalizedFlows' => [new \ReflectionMethod(ZeroNodeDispatchGate::class, 'buildOptInZeroNodePlan'), 'normalizedFlows'],
+    'ZeroNodeDispatchGate::buildOptInZeroNodePlan#targets' => [new \ReflectionMethod(ZeroNodeDispatchGate::class, 'buildOptInZeroNodePlan'), 'targets'],
+    'BoundRoutePlan::fromVerifiedZeroNodeOptIn#normalizedFlows' => [new \ReflectionMethod(BoundRoutePlan::class, 'fromVerifiedZeroNodeOptIn'), 'normalizedFlows'],
+    'BoundRoutePlan::fromVerifiedCustomRoute#normalizedFlows' => [new \ReflectionMethod(BoundRoutePlan::class, 'fromVerifiedCustomRoute'), 'normalizedFlows'],
+    'CompiledRoutePlan::compile#outputs' => [new \ReflectionMethod(CompiledRoutePlan::class, 'compile'), 'outputs'],
+    'CompiledRoutePlan::compileBinding#origin' => [new \ReflectionMethod(CompiledRoutePlan::class, 'compileBinding'), 'origin'],
+    'ClosureRoutePipeline::compile#outputs' => [new \ReflectionMethod(ClosureRoutePipeline::class, 'compile'), 'outputs'],
+    'ClosureRoutePipeline::buildOriginResolver#origin' => [new \ReflectionMethod(ClosureRoutePipeline::class, 'buildOriginResolver'), 'origin'],
+    'invokeCapabilityStep#at' => [new \ReflectionFunction(__NAMESPACE__ . '\\invokeCapabilityStep'), 'at'],
+    'DirectNodeFrameExecutor::executeRawPlan#nodes' => [new \ReflectionMethod(DirectNodeFrameExecutor::class, 'executeRawPlan'), 'nodes'],
+    'DirectNodeFrameExecutor::executeRawPlan#outputs' => [new \ReflectionMethod(DirectNodeFrameExecutor::class, 'executeRawPlan'), 'outputs'],
+    'DirectNodeFrameExecutor::readOrigin#origin' => [new \ReflectionMethod(DirectNodeFrameExecutor::class, 'readOrigin'), 'origin'],
+    'SlotCompiledExecutor::readBinding#binding' => [new \ReflectionMethod(SlotCompiledExecutor::class, 'readBinding'), 'binding'],
+    'dispatchBoundRoutePlan#plan' => [new \ReflectionFunction(__NAMESPACE__ . '\\dispatchBoundRoutePlan'), 'plan'],
+    'ZeroNodeDispatchGate::dispatch#plan' => [new \ReflectionMethod(ZeroNodeDispatchGate::class, 'dispatch'), 'plan'],
+    'projectFieldValue#field' => [new \ReflectionFunction(__NAMESPACE__ . '\\projectFieldValue'), 'field'],
+    'handleOwnedDefect#diagnostic' => [new \ReflectionFunction(__NAMESPACE__ . '\\handleOwnedDefect'), 'diagnostic'],
+    'StepInspectionView::__construct#occurrencePath' => [new \ReflectionMethod(StepInspectionView::class, '__construct'), 'occurrencePath'],
+    'StepInspectionView::__construct#providerContracts' => [new \ReflectionMethod(StepInspectionView::class, '__construct'), 'providerContracts'],
+    'StepInspectionView::__construct#providerLabels' => [new \ReflectionMethod(StepInspectionView::class, '__construct'), 'providerLabels'],
+    'StepInspectionView::__construct#providerLabel' => [new \ReflectionMethod(StepInspectionView::class, '__construct'), 'providerLabel'],
+    'StepInspectionView::__construct#providerContract' => [new \ReflectionMethod(StepInspectionView::class, '__construct'), 'providerContract'],
+    'RouteInspectionView::__construct#targetsDigest' => [new \ReflectionMethod(RouteInspectionView::class, '__construct'), 'targetsDigest'],
+    'RouteInspectionView::__construct#occurrenceCompositionMap' => [new \ReflectionMethod(RouteInspectionView::class, '__construct'), 'occurrenceCompositionMap'],
+    'RouteInspectionView::__construct#steps' => [new \ReflectionMethod(RouteInspectionView::class, '__construct'), 'steps'],
+    'AssemblyInspectionView::__construct#providerBindings' => [new \ReflectionMethod(AssemblyInspectionView::class, '__construct'), 'providerBindings'],
+    'AssemblyInspectionView::__construct#capabilityDoubles' => [new \ReflectionMethod(AssemblyInspectionView::class, '__construct'), 'capabilityDoubles'],
+    'AssemblyInspectionView::__construct#supportedRoutes' => [new \ReflectionMethod(AssemblyInspectionView::class, '__construct'), 'supportedRoutes'],
+    'AssemblyInspectionView::__construct#routes' => [new \ReflectionMethod(AssemblyInspectionView::class, '__construct'), 'routes'],
+    // Issue #74 M-1 / M-3 #[\SensitiveParameter] coverage
+    'assertValidC3CatalogueShape#c3Catalogue' => [new \ReflectionFunction(__NAMESPACE__ . '\\assertValidC3CatalogueShape'), 'c3Catalogue'],
+    'BoundRoutePlan::buildVerifiedAssemblyData#executionMode' => [new \ReflectionMethod(BoundRoutePlan::class, 'buildVerifiedAssemblyData'), 'executionMode'],
+    'buildVerifiedAssemblyDataV6#source' => [new \ReflectionFunction(__NAMESPACE__ . '\\buildVerifiedAssemblyDataV6'), 'source'],
+    'buildVerifiedAssemblyDataV6#bindingRows' => [new \ReflectionFunction(__NAMESPACE__ . '\\buildVerifiedAssemblyDataV6'), 'bindingRows'],
+    'buildVerifiedAssemblyDataV6#allowedPolicies' => [new \ReflectionFunction(__NAMESPACE__ . '\\buildVerifiedAssemblyDataV6'), 'allowedPolicies'],
+    'buildVerifiedAssemblyDataV6#executionMode' => [new \ReflectionFunction(__NAMESPACE__ . '\\buildVerifiedAssemblyDataV6'), 'executionMode'],
+];
+$all5bMarked = true;
+foreach ($reflectionTargets5b as $reflLabel => [$reflFn, $paramName]) {
+    if (!$hasSensitiveAttr($reflFn, $paramName)) {
+        $all5bMarked = false;
+        break;
+    }
+}
+$check('area3_failures', '3.5-issue70-5b-reflection-all-executors-and-synthetic-marked-sensitive', $all5bMarked);
+
+// PR #72 blind-review NB #4: malformed StepInspectionView / RouteInspectionView with canary + \stdClass
+// MUST NOT leak the canary in json_encode($e->getTrace()) or $e->getTraceAsString()!
+$canaryDtoSecret = 'CANARY_DTO_DETACH_SECRET_PR72_NB4';
+$dtoInputsCanaryEx = $assertTraceClean(
+    'pr72-nb4-stepDto-inputs-canary-redacted',
+    C6FailureReason::MALFORMED_INPUT,
+    static fn () => new StepInspectionView(
+        0, ['s'], 'sha256', 'owned', null, null, [], [], null,
+        ['bytes' => ['secret' => $canaryDtoSecret, 'bad' => new \stdClass()]],
+        [],
+    ),
+    [$canaryDtoSecret],
+);
+$dtoInputsJson = json_encode($dtoInputsCanaryEx->getTrace(), JSON_PARTIAL_OUTPUT_ON_ERROR);
+$check('area3_failures', '3.5-pr72-nb4-stepDto-inputs-trace-json-zero-canary',
+    is_string($dtoInputsJson) && !str_contains($dtoInputsJson, $canaryDtoSecret)
+);
+$dtoParamsCanaryEx = $assertTraceClean(
+    'pr72-nb4-stepDto-parameters-canary-redacted',
+    C6FailureReason::MALFORMED_INPUT,
+    static fn () => new StepInspectionView(
+        0, ['s'], 'sha256', 'owned', null, null, [], [], null,
+        [],
+        ['ver' => ['secret' => $canaryDtoSecret, 'bad' => new \stdClass()]],
+    ),
+    [$canaryDtoSecret],
+);
+$dtoParamsJson = json_encode($dtoParamsCanaryEx->getTrace(), JSON_PARTIAL_OUTPUT_ON_ERROR);
+$check('area3_failures', '3.5-pr72-nb4-stepDto-parameters-trace-json-zero-canary',
+    is_string($dtoParamsJson) && !str_contains($dtoParamsJson, $canaryDtoSecret)
+);
+$dtoExportsCanaryEx = $assertTraceClean(
+    'pr72-nb4-routeDto-exports-canary-redacted',
+    C6FailureReason::MALFORMED_INPUT,
+    static fn () => new RouteInspectionView(
+        'mainnet/p2pkh', 'mainnet', 'p2pkh', 'root', 'set', 'digest', [], [],
+        ['result' => ['secret' => $canaryDtoSecret, 'bad' => new \stdClass()]],
+    ),
+    [$canaryDtoSecret],
+);
+$dtoExportsJson = json_encode($dtoExportsCanaryEx->getTrace(), JSON_PARTIAL_OUTPUT_ON_ERROR);
+$check('area3_failures', '3.5-pr72-nb4-routeDto-exports-trace-json-zero-canary',
+    is_string($dtoExportsJson) && !str_contains($dtoExportsJson, $canaryDtoSecret)
+);
+
+// PR #72 Round 2 Blocking #1 & NB #2: transitive #[\SensitiveParameter] audit — canaries in outputs/origins
+// (path, from, field), wrapper params, targets, policy, and DTO sibling params must NEVER appear in
+// getTraceAsString(), json_encode(getTrace()), or deep recursive (array) scans of getTrace()[*]['args'].
+$assertR2TraceClean = static function (
+    string $label,
+    C6FailureReason $expectedReason,
+    callable $fn,
+    #[\SensitiveParameter] array $needles = [],
+) use ($assertTraceClean, $check): C6PrimitivesException {
+    $e = $assertTraceClean('r2-' . $label, $expectedReason, $fn, $needles);
+    $json = json_encode($e->getTrace(), JSON_PARTIAL_OUTPUT_ON_ERROR);
+    $jsonClean = is_string($json);
+    if ($jsonClean) {
+        foreach ($needles as $needle) {
+            if ($needle !== '' && str_contains($json, $needle)) {
+                $jsonClean = false;
+                break;
+            }
+        }
+    }
+    $check('area3_failures', "3.5-r2-json-trace-zero-canary-$label", $jsonClean && !str_contains((string) $json, 'CANARY'));
+    return $e;
+};
+
+(static function (callable $assertR2TraceClean, Network $mainnet, ProviderWiring $wiringM07): void {
+    $r2PathCanary = 'CANARY_R2_ORIGIN_PATH_SECRET_9f8e7d6c';
+    $r2ProjRawCanary = 'CANARY_R2_PROJ_FROM_ARRAY_SECRET_1a2b3c';
+    $r2FieldCanary = 'CANARY_R2_PROJ_FIELD_SECRET_4d5e6f7g';
+    $r2OutCanary = 'CANARY_R2_WRAPPER_OUTPUTS_SECRET_8h9j0k';
+    $r2PolicyCanary = 'CANARY_R2_WRAPPER_POLICY_SECRET_1m2n3o';
+    $r2TargetCanary = 'CANARY_R2_TARGET_COMPOSITION_SECRET_4p5q';
+
+    // OutputOrigin path & FieldProjection from/field vectors on unoptedZeroNodeControl()
+    $assertR2TraceClean('b1-unopted-outputOrigin-path', C6FailureReason::MALFORMED_INPUT,
+        static fn () => BoundRoutePlan::unoptedZeroNodeControl($mainnet, 'p2pkh',
+            ['address' => new ProbeOutputOrigin([$r2PathCanary, new \stdClass()], 'out')], '1A'),
+        [$r2PathCanary]);
+    $assertR2TraceClean('b1-unopted-projection-inner-from-path', C6FailureReason::MALFORMED_INPUT,
+        static fn () => BoundRoutePlan::unoptedZeroNodeControl($mainnet, 'p2pkh',
+            ['p' => new ProbeFieldProjection(new ProbeOutputOrigin([$r2PathCanary, new \stdClass()], 'out'), 'publicKey')], '1A'),
+        [$r2PathCanary]);
+    $assertR2TraceClean('b1-unopted-projection-raw-array-from', C6FailureReason::MALFORMED_INPUT,
+        static fn () => BoundRoutePlan::unoptedZeroNodeControl($mainnet, 'p2pkh',
+            ['p' => new ProbeFieldProjection(['raw' => $r2ProjRawCanary], 'publicKey')], '1A'),
+        [$r2ProjRawCanary]);
+    $assertR2TraceClean('b1-projection-field-string-executor-defect', C6FailureReason::INTERNAL_FAILURE,
+        static fn () => DirectNodeFrameExecutor::executeRawPlan(
+            [new ProbeCapabilityNode(['p'], 'sha256', ['bytes' => new ProbeFieldProjection(new ProbeRootInput('src'), $r2FieldCanary)], [])],
+            [],
+            true,
+            ['src' => 'plain-scalar-not-projectable'],
+            [],
+            $wiringM07,
+            [],
+            $mainnet,
+            'p2pkh',
+        ),
+        [$r2FieldCanary]);
+
+    // buildUnoptedZeroNodePlanForControl wrapper $outputs & sibling $policy canaries
+    $assertR2TraceClean('b1-wrapper-unopted-outputs-and-policy', C6FailureReason::MALFORMED_INPUT,
+        static fn () => ZeroNodeDispatchGate::buildUnoptedZeroNodePlanForControl($mainnet, $r2PolicyCanary,
+            ['keep' => $r2OutCanary, 'bad' => new \stdClass()], '1A'),
+        [$r2OutCanary, $r2PolicyCanary]);
+
+    // Issue #74 M-2: bare scalar outputs rejected uniformly with MALFORMED_INPUT across 1A/1B/1C with zero canary leaks,
+    // while direct CompiledRoutePlan::compile() / ClosureRoutePipeline::compile() and 1B unbound ProbeOutputOrigin still
+    // redact canaries on INTERNAL_FAILURE!
+    $assertR2TraceClean('b1-unopted-1B-scalar-output-compile', C6FailureReason::MALFORMED_INPUT,
+        static fn () => BoundRoutePlan::unoptedZeroNodeControl($mainnet, 'p2pkh', ['address' => $r2OutCanary], '1B'),
+        [$r2OutCanary]);
+    $assertR2TraceClean('b1-unopted-1C-scalar-output-compile', C6FailureReason::MALFORMED_INPUT,
+        static fn () => BoundRoutePlan::unoptedZeroNodeControl($mainnet, 'p2pkh', ['address' => $r2OutCanary], '1C'),
+        [$r2OutCanary]);
+    $assertR2TraceClean('m2-direct-1B-scalar-output-compile', C6FailureReason::INTERNAL_FAILURE,
+        static fn () => CompiledRoutePlan::compile([], ['address' => $r2OutCanary]),
+        [$r2OutCanary]);
+    $assertR2TraceClean('m2-direct-1C-scalar-output-compile', C6FailureReason::INTERNAL_FAILURE,
+        static fn () => ClosureRoutePipeline::compile([], ['address' => $r2OutCanary]),
+        [$r2OutCanary]);
+    $r2OriginPortCanary = 'CANARY_R2_ORIGIN_PORT_SECRET_6r7s8t';
+    $assertR2TraceClean('b1-unopted-1B-origin-port-compile', C6FailureReason::INTERNAL_FAILURE,
+        static fn () => BoundRoutePlan::unoptedZeroNodeControl($mainnet, 'p2pkh',
+            ['first' => new ProbeOutputOrigin(['s'], $r2OriginPortCanary), 'second' => new ProbeRootInput($r2OutCanary)], '1B'),
+        [$r2OriginPortCanary, $r2OutCanary]);
+
+    // $targets canaries + sibling $policy canaries through custom / zero-opt-in builders
+    $r2TargetFlows = [[
+        'id' => 'c1',
+        'contract' => 'issue70-custom',
+        'inputs' => [],
+        'parameters' => [],
+        'steps' => [],
+        'outputs' => [],
+    ]];
+    $r2C2 = \M05C2Lab\contracts();
+    $r2C2['issue70-custom'] = \M05C2Lab\signature([], [], []) + ['testEmptySteps' => true];
+    $r2C3 = \M05C3Lab\semanticCatalogue();
+    $r2C3['contracts']['issue70-custom'] = ['inputs' => [], 'parameters' => [], 'outputs' => [], 'allowZeroStepExport' => true];
+    $badR2Targets = [['at' => ['pick'], 'composition' => $r2TargetCanary . ' invalid']];
+    $assertR2TraceClean('b1-fromVerifiedCustomRoute-targets-policy', C6FailureReason::INVALID_DEFINITION,
+        static fn () => BoundRoutePlan::fromVerifiedCustomRoute($r2TargetFlows, 'c1', $badR2Targets, $mainnet, $r2PolicyCanary, $r2C2, $r2C3, '1A'),
+        [$r2TargetCanary, $r2PolicyCanary]);
+
+    $r2Suite = ZeroNodeDispatchGate::buildFixtureSuite();
+    $assertR2TraceClean('b1-fromVerifiedZeroNodeOptIn-targets-policy', C6FailureReason::INVALID_DEFINITION,
+        static fn () => BoundRoutePlan::fromVerifiedZeroNodeOptIn($r2Suite['flows'], 'parent', $badR2Targets, $mainnet, $r2PolicyCanary, $r2Suite['c2Contracts'], $r2Suite['c3Catalogue'], true, '1A'),
+        [$r2TargetCanary, $r2PolicyCanary]);
+    $assertR2TraceClean('b1-gate-buildOptIn-targets-policy', C6FailureReason::INVALID_DEFINITION,
+        static fn () => ZeroNodeDispatchGate::buildOptInZeroNodePlan($r2Suite['flows'], 'parent', $badR2Targets, $mainnet, $r2PolicyCanary, $r2Suite['c2Contracts'], $r2Suite['c3Catalogue'], true, '1A'),
+        [$r2TargetCanary, $r2PolicyCanary]);
+    $assertR2TraceClean('b1-enforceExpansionLimits-targets', C6FailureReason::INVALID_DEFINITION,
+        static function () use ($badR2Targets): void {
+            $b = 0;
+            enforceExpansionLimits(['c1' => ['id' => 'c1', 'steps' => []]], 'c1', $badR2Targets, AssemblyLimits::defaultLimits(), $b);
+        },
+        [$r2TargetCanary]);
+
+    // Executors & dispatchBoundRoutePlan $plan / $at / $origin / $policy frames
+    $r2MissingPortCanary = 'CANARY_R2_MISSING_ROOT_INPUT_PORT_9u0v';
+    $assertR2TraceClean('b1-executeRawPlan-origin-port-and-policy', C6FailureReason::INTERNAL_FAILURE,
+        static fn () => DirectNodeFrameExecutor::executeRawPlan(
+            [new ProbeCapabilityNode(['p'], 'sha256', ['bytes' => new ProbeRootInput($r2MissingPortCanary)], [])],
+            [],
+            false,
+            [],
+            [],
+            $wiringM07,
+            [],
+            $mainnet,
+            $r2PolicyCanary,
+        ),
+        [$r2MissingPortCanary, $r2PolicyCanary]);
+    $r2AtCanary = 'CANARY_R2_OCCURRENCE_AT_SEGMENT_2w3x';
+    $assertR2TraceClean('b1-invokeCapabilityStep-at-segment', C6FailureReason::INTERNAL_FAILURE,
+        static fn () => invokeCapabilityStep(CapabilityOp::SHA256, 'sha256', [$r2AtCanary], ['bytes' => 123], [], $wiringM07, [], $mainnet, 'p2pkh', null, null),
+        [$r2AtCanary]);
+    foreach (['1A', '1B', '1C'] as $r2Mode) {
+        $r2PlanOriginCanary = 'CANARY_R2_PLAN_EXPORT_ORIGIN_' . $r2Mode . '_4y5z';
+        $assertR2TraceClean("b1-dispatch-unopted-plan-origin-$r2Mode", C6FailureReason::INTERNAL_FAILURE,
+            static function () use ($r2Mode, $mainnet, $wiringM07, $r2PlanOriginCanary): void {
+                $p = BoundRoutePlan::unoptedZeroNodeControl($mainnet, 'p2pkh', ['address' => new ProbeRootInput($r2PlanOriginCanary)], $r2Mode);
+                dispatchBoundRoutePlan($r2Mode, $p, [], [], $wiringM07);
+            },
+            [$r2PlanOriginCanary]);
+    }
+})($assertR2TraceClean, $mainnet, $wiringM07);
+
+// NB #2: all caller-supplied array/mixed (and string-bearing) constructor params on the 3 inspection DTOs
+(static function (callable $assertR2TraceClean): void {
+    $s = 'CANARY_R2_DTO_SIBLING_SECRET_6a7b8c9d';
+    $dtoVectors = [
+        'step-occurrencePath-guard' => static fn () => new StepInspectionView(0, [$s], '', 'owned', null, null, [], [], null, [], []),
+        'step-occurrencePath-loop' => static fn () => new StepInspectionView(0, [$s, 123], 'sha256', 'owned', null, null, [], [], null, [], []),
+        'step-providerContracts-guard' => static fn () => new StepInspectionView(0, ['s'], 'sha256', 'external', null, null, [$s], [], null, [], []),
+        'step-providerContracts-loop' => static fn () => new StepInspectionView(0, ['s'], 'sha256', 'owned', null, null, [$s, 123], [], null, [], []),
+        'step-providerLabels-guard' => static fn () => new StepInspectionView(-1, ['s'], 'sha256', 'owned', null, null, [], ['sha256' => $s], null, [], []),
+        'step-providerLabels-loop' => static fn () => new StepInspectionView(0, ['s'], 'sha256', 'owned', null, null, [], ['sha256' => $s, 0 => 'x'], null, [], []),
+        'step-providerLabel-string' => static fn () => new StepInspectionView(0, ['s'], 'sha256', 'owned', null, $s, [], [], null, ['x' => 'not-array'], []),
+        'step-providerContract-string' => static fn () => new StepInspectionView(0, ['s'], 'sha256', 'delegated', $s, null, 'not-array', [], null, [], []),
+        'step-capability-string' => static fn () => new StepInspectionView(0, ['s'], $s, 'owned', null, null, [], [], '', [], []),
+        'route-targetsDigest' => static fn () => new RouteInspectionView('', 'mainnet', 'p2pkh', 'r', 'set', $s, [], [], []),
+        'route-occurrenceCompositionMap-guard' => static fn () => new RouteInspectionView('rk', 'mainnet', 'p2pkh', 'r', 'set', 'd', ['k' => $s], 'not-array', []),
+        'route-occurrenceCompositionMap-loop' => static fn () => new RouteInspectionView('rk', 'mainnet', 'p2pkh', 'r', 'set', 'd', ['k' => $s, 0 => 'v'], [], []),
+        'route-steps' => static fn () => new RouteInspectionView('rk', 'mainnet', 'p2pkh', 'r', 'set', 'd', [], [$s], []),
+        'route-policy' => static fn () => new RouteInspectionView('rk', 'mainnet', $s, 'r', '', 'd', [], [], []),
+        'asm-providerBindings-guard' => static fn () => new AssemblyInspectionView(null, '', '1A', 'd', null, [], ['sha256' => $s], [], []),
+        'asm-providerBindings-loop' => static fn () => new AssemblyInspectionView(null, 'b', '1A', 'd', null, [], ['sha256' => $s, 1 => 'x'], [], []),
+        'asm-capabilityDoubles' => static fn () => new AssemblyInspectionView(null, 'b', '', 'd', null, [], [], ['sha256' => $s], []),
+        'asm-supportedRoutes' => static fn () => new AssemblyInspectionView(null, 'b', '1A', '', null, [$s, 123], [], [], []),
+        'asm-routes' => static fn () => new AssemblyInspectionView(null, 'b', '1A', 'd', null, [], [], [], ['r' => $s]),
+        'asm-catalogueDigest' => static fn () => new AssemblyInspectionView(null, 'b', '1A', $s, '', [], [], [], []),
+    ];
+    foreach ($dtoVectors as $vLabel => $fn) {
+        $assertR2TraceClean("nb2-$vLabel", C6FailureReason::MALFORMED_INPUT, $fn, [$s]);
+    }
+})($assertR2TraceClean);
+
+// Issue #74 M-3: isolated zero-arg IIFE proving #1 buildVerifiedAssemblyDataV6() redacts canaries in
+// $source, $bindingRows, $allowedPolicies, and $executionMode with zero leaks in trace string / JSON / args!
+(static function () use ($check, $shippedDefs): void {
+    $srcCanary = 'CANARY_M3_BUILD_VERIFIED_SOURCE_918273';
+    $rowCanary = 'CANARY_M3_BUILD_VERIFIED_ROWS_456789';
+    $polCanary = 'CANARY_M3_BUILD_VERIFIED_POLS_314159';
+    $modeCanary = 'CANARY_M3_BUILD_VERIFIED_MODE_271828';
+    $needles = [$srcCanary, $rowCanary, $polCanary, $modeCanary];
+
+    $scanTree = static function (mixed $v) use (&$scanTree, $needles): bool {
+        if (is_string($v)) {
+            foreach ($needles as $n) {
+                if (str_contains($v, $n)) {
+                    return true;
+                }
+            }
+            return str_contains($v, 'CANARY_M3_');
+        }
+        if (is_array($v)) {
+            foreach ($v as $k => $val) {
+                if ((is_string($k) && $scanTree($k)) || $scanTree($val)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        if (is_object($v) && !($v instanceof \SensitiveParameterValue)) {
+            return $scanTree((array) $v);
+        }
+        return false;
+    };
+
+    $vectors = [
+        'bad-source-and-rows' => [
+            C6FailureReason::INVALID_DEFINITION,
+            static fn () => buildVerifiedAssemblyDataV6(
+                [['id' => $srcCanary, 'contract' => 'public-address', 'steps' => 'bad', 'outputs' => []]],
+                $shippedDefs,
+                [['network' => 'mainnet', 'policy' => $rowCanary, 'set' => 's', 'root' => 'r', 'targets' => []]],
+                [$polCanary => true],
+                'public-address',
+                true,
+                true,
+                '1A',
+                'rev-m3',
+                null,
+            ),
+        ],
+        'bad-execution-mode' => [
+            C6FailureReason::INVALID_DEFINITION,
+            static fn () => buildVerifiedAssemblyDataV6(
+                [['id' => $srcCanary]],
+                $shippedDefs,
+                [['network' => 'mainnet', 'policy' => $rowCanary]],
+                [$polCanary => true],
+                'public-address',
+                true,
+                true,
+                $modeCanary,
+                'rev-m3',
+                null,
+            ),
+        ],
+    ];
+
+    foreach ($vectors as $vLabel => [$expectedReason, $fn]) {
+        $caught = null;
+        try {
+            $fn();
+        } catch (C6PrimitivesException $e) {
+            $caught = $e;
+        }
+        $hasV6Frame = false;
+        if ($caught !== null) {
+            foreach ($caught->getTrace() as $frame) {
+                if (isset($frame['function']) && str_ends_with((string) $frame['function'], 'buildVerifiedAssemblyDataV6')) {
+                    $hasV6Frame = true;
+                    break;
+                }
+            }
+        }
+        $traceStr = $caught?->getTraceAsString() ?? '';
+        $traceJson = $caught !== null ? (json_encode($caught->getTrace(), JSON_PARTIAL_OUTPUT_ON_ERROR) ?: '') : '';
+        $argsLeaked = $caught !== null && $scanTree($caught->getTrace());
+        $strClean = $caught !== null && !$scanTree($traceStr) && !$scanTree($traceJson) && !$argsLeaked;
+        $check('area3_failures', "3.5-issue74-m3-buildVerifiedAssemblyDataV6-zero-canary-$vLabel",
+            $caught instanceof C6PrimitivesException
+            && $caught->reason === $expectedReason
+            && $hasV6Frame
+            && $strClean
+        );
+    }
+})();
+unset($assertR2TraceClean);
 
 // =========================================================================
 // BENCHMARKS — 10,000-op Runtime derivePublic() (1A vs 1B vs 1C)
