@@ -3,31 +3,66 @@ config:
   htmlLabels: false
   flowchart:
     htmlLabels: false
+    wrappingWidth: 330
+  themeVariables:
+    clusterBkg: '#f8fafc'
+    clusterBorder: '#94a3b8'
 ---
 flowchart TB
-    data["Definitions + composition declarations<br/>Explicit intent and parameter bindings"]
-    wiring["Owned contracts + explicit provider wiring<br/>Required environment; receiving source if used"]
-    setup["Validate and resolve every advertised flow<br/>Reject ambiguous bindings, cycles and incompatible connections<br/>Complete required setup/source admission"]
-    ready["Immutable usable operation<br/>No partially assembled operation"]
-    request["New invocation: preserve original caller values"]
-    admit["Admit raw arguments and explicit intent<br/>No prefix-based policy selection"]
-    selected["Use the resolved complete flow for that intent<br/>Fresh invocation state; only the selected route runs"]
-    execute["Execute declared steps in order<br/>Check capability inputs and completed outputs"]
-    result["Publish the complete immutable result<br/>Address and context from this same request"]
-    setupfail["Owned setup failure<br/>No usable operation returned"]
-    abort["Owned invocation failure<br/>No later stage, alternate attempt or partial result"]
-    data --> setup
-    wiring --> setup
-    setup -->|success| ready
-    setup -->|failure| setupfail
-    ready --> request --> admit
-    admit -->|admitted| selected --> execute
-    admit -->|failure| abort
-    execute -->|failure| abort
-    execute -->|complete success| result
-    classDef contract fill:#eaf2ff,stroke:#2456a6,color:#14233b
-    classDef outcome fill:#eaf7ed,stroke:#28783b,color:#173b20
-    classDef failure fill:#fff0f0,stroke:#a52b2b,color:#6b1515
-    class data,wiring,setup,request,admit,selected,execute contract
-    class ready,result outcome
-    class setupfail,abort failure
+    subgraph SETUP["1. Setup and limits"]
+        direction LR
+        cat["Closed catalogue<br/>ShippedCatalogues (1A)<br/>NetworkDefinitions shipped<br/>for production surface"]
+        sel["Atomic pairing (2A)<br/>PairedCatalogueSelector<br/>Network + policy bound<br/>as one pair"]
+        wir["Provider wiring (5A)<br/>ProviderWiring explicit<br/>5 M06 / 6 M07 contracts<br/>Environment verified"]
+        lim["AssemblyLimits (4B)<br/>Pre-allocation guards<br/>flows 32, steps 64<br/>nodes/route 128, total 512<br/>occurrence depth 16"]
+        cat --> sel --> wir --> lim
+    end
+
+    subgraph VER["2. Verify and seal"]
+        direction LR
+        c2["C2 + C4 binding<br/>resolvePlan materialized by<br/>bindAdmitNetworkParameter:<br/>admit.network = @network<br/>path = $request.relativePath"]
+        c3["C3 lineage proof<br/>BoundedLineageChecker<br/>networkOrigin + field roles<br/>reached subcompositions<br/>steps ≥ 1 gates"]
+        prov["C5 provenance (3A)<br/>PlanProvenance exact hash<br/>SourceRecovery +<br/>AuditSourceCapture"]
+        seal["Sealed plan<br/>BoundRoutePlan<br/>Private constructor<br/>zeroNodeOptIn flag sealed"]
+        c2 --> c3 --> prov --> seal
+    end
+
+    subgraph RUN["3. Runtime (1A)"]
+        direction LR
+        r0["derivePublic<br/>Raw args admitted<br/>to C6AdmittedPublicRequest"]
+        r1["DirectNodeFrameExecutor<br/>Single-read node walk<br/>Zero stored AST (O1)<br/>4A zero-node gate<br/>Slot check on publish"]
+        r2["C6PublicAddressResult<br/>Immutable result<br/>Detached relativePath<br/>Same request context"]
+        r0 --> r1 --> r2
+    end
+
+    subgraph INSP["4. Audit view (2A)"]
+        direction LR
+        i1["inspect / inspectRoute<br/>Runs against sealed plan<br/>Zero live provider objects<br/>in returned structure"]
+        i2["Detached readonly DTOs<br/>AssemblyInspectionView<br/>RouteInspectionView<br/>StepInspectionView<br/>Deep origin rebuild"]
+        i1 --> i2
+    end
+
+    subgraph NOTES["Failure boundaries"]
+        direction LR
+        f1["Setup rejection<br/>INVALID_DEFINITION or env<br/>No partially assembled<br/>operation returned"]
+        f2["Runtime unwind<br/>3.1A INTERNAL_FAILURE owned<br/>PROVIDER_FAILURE vendor<br/>3.3A BadMethodCall serialize"]
+        f3["Scope and boundary<br/>PIP00061: no receiving flow<br/>3.2A infinity misuse is<br/>INTERNAL_FAILURE"]
+        f1 ~~~ f2 ~~~ f3
+    end
+
+    SETUP --> VER
+    VER --> RUN
+    RUN -. "2A read-only view of plan" .-> INSP
+    INSP ~~~ NOTES
+
+    classDef setup fill:#eaf2ff,stroke:#2456a6,stroke-width:1.5px,color:#14233b
+    classDef comp fill:#f3edff,stroke:#6b46c1,stroke-width:1.5px,color:#2a1a5e
+    classDef outcome fill:#eaf7ed,stroke:#28783b,stroke-width:1.5px,color:#173b20
+    classDef error fill:#fff0ee,stroke:#b33d32,stroke-width:1.5px,color:#57231e
+    classDef note fill:#f1f5f9,stroke:#64748b,stroke-width:1.2px,color:#1e293b
+
+    class cat,sel,wir,lim,c2,r0,r1,i1 setup
+    class c3,prov comp
+    class seal,r2,i2 outcome
+    class f1,f2 error
+    class f3 note

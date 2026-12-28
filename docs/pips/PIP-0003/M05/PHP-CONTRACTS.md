@@ -1,9 +1,24 @@
 # M05 — Composition decisions and PHP contract proposals
 
-> **Status & Ownership:** Merged stages — **C1** ([Issue #41](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/41) / [PR #44](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/44) at [`ee542e9`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/ee542e905b1b83f662356091bb2b4e59254186f5)), **C2** ([Issue #45](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45) / [PR #46](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/46) at [`fe02905`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/fe029050e746069e8f3f27a2899a294f8a5ae080), approved `cf8d9ad`), **C3** ([Issue #52](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/52) / [PR #54](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/54) at [`8c78af7`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/8c78af71bed9e1098cdd8aa1b0e98c466319df9e), reviewed `e769858`/`4f9fc71`/`1f0879c`, `195/195` on PHP 8.3.36/8.4.27), **C4** ([Issue #55](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/55) / [PR #56](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/56) at [`d771d9d`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/d771d9d0abf2aeefdfe232ff173ded14d903e80e), agreed **2026-12-14**, approved `970ee39`, `355/355` on PHP 8.3.36/8.4.27), **C5** ([Issue #58](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/58) / [PR #59](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/59) at [`06282e1`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/06282e1aadb8b513e4d921b618031082a1a59b38), agreed **2026-12-18**, dual-model `APPROVE` at `97c7c72`/`2e57483`, `408/408` on PHP 8.3.36/8.4.27), and **C6** ([Issue #66](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/66) / [PR #67](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/67) at [`13cc593`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/13cc59393041e9806dc5a1bd6d84f74f0e7187e3), agreed **2026-12-19**, dual-model `APPROVE` at `722fcf4`, `668/668` at merge; hardened & merged via [PR #72](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/72) at [`5e134f4`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/5e134f459408571b1de39902c1492755ac91151b) to `1,328/1,328` on PHP 8.3.36/8.4.27, [Issue #70](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/70); residual hardening merged via [PR #75](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/75) at [`add19b3`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/add19b37dd7a9efcdf3bae45f2f458a1b2534226) to `1,511/1,511` ([Issue #74](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/74))).
->
-> **Scope & Active Stage:** Approved [**PIP00061**](../../PIP00061/PIP00061.md) ([Issue #61](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/61), [`fb7b461`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/fb7b46101c48f2a1b945ffad3e927fa8a9fb055e), merged via [PR #63](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/63) at [`e0e8b34`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/e0e8b345d1ebf4964315708dd3582246114197df), **2026-12-18**) formally supersedes [PIP00010](../../PIP00010/PIP00010.md), restoring the single stateless generic public-address boundary and returning account cataloging plus `[0, index]` receiving policy to Core. **C1–C6** are all merged and C6 edge cases & residuals hardened ([PR #72](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/72) at [`5e134f4`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/5e134f459408571b1de39902c1492755ac91151b), [PR #75](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/75) at [`add19b3`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/add19b37dd7a9efcdf3bae45f2f458a1b2534226)). Next open M05 gates before freeze: the architectural decision on Candidate A vs. B under [Issue #69](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/69) ([partial agreement](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/69#issuecomment-7888159858) agreed 4 mandatory pre-freeze structural requirements; `fitness-lab/` hardening on Draft [PR #71](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/71) at `1ce2e0d`, `456/456`), followed by concrete public PHP API freeze, consumer PHP deployment constraints, and joint provider/runtime selection.
->
+**Status & Ownership:** Merged stages — C1–C6 (all merged on `main`; per-stage links, SHAs, and PHP 8.3.36/8.4.27 check counts below):
+
+| Stage | Merged and hardening evidence |
+|---|---|
+| C1 | **C1** ([Issue #41](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/41) / [PR #44](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/44) at [`ee542e9`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/ee542e905b1b83f662356091bb2b4e59254186f5)) |
+| C2 | **C2** ([Issue #45](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/45) / [PR #46](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/46) at [`fe02905`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/fe029050e746069e8f3f27a2899a294f8a5ae080), approved `cf8d9ad`) |
+| C3 | **C3** ([Issue #52](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/52) / [PR #54](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/54) at [`8c78af7`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/8c78af71bed9e1098cdd8aa1b0e98c466319df9e), reviewed `e769858`/`4f9fc71`/`1f0879c`, `195/195` on PHP 8.3.36/8.4.27) |
+| C4 | **C4** ([Issue #55](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/55) / [PR #56](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/56) at [`d771d9d`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/d771d9d0abf2aeefdfe232ff173ded14d903e80e), agreed **2026-12-14**, approved `970ee39`, `355/355` on PHP 8.3.36/8.4.27) |
+| C5 | **C5** ([Issue #58](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/58) / [PR #59](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/59) at [`06282e1`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/06282e1aadb8b513e4d921b618031082a1a59b38), agreed **2026-12-18**, dual-model `APPROVE` at `97c7c72`/`2e57483`, `408/408` on PHP 8.3.36/8.4.27) |
+| C6 | **C6** ([Issue #66](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/66) / [PR #67](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/67) at [`13cc593`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/13cc59393041e9806dc5a1bd6d84f74f0e7187e3), agreed **2026-12-19**, dual-model `APPROVE` at `722fcf4`, `668/668` at merge; hardened & merged via [PR #72](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/72) at [`5e134f4`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/5e134f459408571b1de39902c1492755ac91151b) to `1,328/1,328` on PHP 8.3.36/8.4.27, [Issue #70](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/70); residual hardening merged via [PR #75](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/75) at [`add19b3`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/add19b37dd7a9efcdf3bae45f2f458a1b2534226) to `1,511/1,511` ([Issue #74](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/74))) |
+
+**Scope & Active Stage:**
+
+Approved [**PIP00061**](../../PIP00061/PIP00061.md) ([Issue #61](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/61), [`fb7b461`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/fb7b46101c48f2a1b945ffad3e927fa8a9fb055e), merged via [PR #63](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/63) at [`e0e8b34`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/e0e8b345d1ebf4964315708dd3582246114197df), **2026-12-18**) formally supersedes [PIP00010](../../PIP00010/PIP00010.md), restoring the single stateless generic public-address boundary and returning account cataloging plus `[0, index]` receiving policy to Core.
+
+**C1–C6** are all merged and C6 edge cases & residuals hardened ([PR #72](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/72) at [`5e134f4`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/5e134f459408571b1de39902c1492755ac91151b), [PR #75](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/75) at [`add19b3`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/add19b37dd7a9efcdf3bae45f2f458a1b2534226)).
+
+Next open M05 gates before freeze: the architectural decision on Candidate A vs. B under [Issue #69](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/69) ([partial agreement](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/69#issuecomment-7888159858) agreed 4 mandatory pre-freeze structural requirements; `fitness-lab/` hardening on Draft [PR #71](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/71) at `3bc8e6a`, `456/456` (after `1ce2e0d`, synced with `main` `87c18c3` — [sync checkpoint](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/69#issuecomment-8134080605))), followed by concrete public PHP API freeze, consumer PHP deployment constraints, and joint provider/runtime selection.
+
 > This document owns composition agreements, concrete PHP contract proposals, and downstream acceptance obligations. [M05/README.md](README.md) owns provider/runtime comparison and reproduction; [EXECUTION-PLAN.md](../EXECUTION-PLAN.md) owns milestone status and roadmap. [M02 O01–O06](../M02/M02-PROTOCOL.md) (with O03/receiving superseded by [PIP00061](../../PIP00061/PIP00061.md)), [PIP00061](../../PIP00061/PIP00061.md), and [Canonical v1.8](../../../canonicals/primitives/paycrypto-primitives-canonical-architecture-reference-v1.8.md) remain authoritative. No cryptographic algorithm or standardized codec is implemented here; M05 freeze and production qualification remain downstream gates.
 
 ## Reading and decision status
@@ -54,9 +69,9 @@ Initial delivery covers `p2pkh`, `p2sh-p2wpkh`, and `p2wpkh` on `mainnet`/`testn
 
 Schemas establish structure; semantic validation establishes compatible connections and operation invariants. Validated records never retain mutable caller references. No public workflow language, arbitrary extension loader, or universal `mixed -> mixed` stage interface is approved.
 
-![Composition lifecycle: validated assembly, raw request admission, one selected flow and a complete result or owned failure](diagrams/composition-lifecycle.png)
+![C1–C6 setup and ownership to sealed BoundRoutePlan, 1A node-frame execution, and optional 2A read-only inspection](diagrams/composition-lifecycle.png)
 
-*(Lifecycle obligations only — does not select a compiler, interpreter, PHP layout, or prelude packaging. Structural validation runs no crypto/codec work; optional receiving-source provisioning was superseded by [PIP00061](../../PIP00061/PIP00061.md).)*
+*([Source `.mmd`](diagrams/composition-lifecycle.mmd) · [links table](#visual-counter-proofs-for-joint-review)) — **Synchronized with C4–C6 and `PIP00061`** on 2026-12-27 ([Issue #77](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/77)). Solid arrows follow setup to sealed plan, `1A` `DirectNodeFrameExecutor` execution, and result; the dashed arrow shows the optional read-only `2A` view (not a derivation step). Lifecycle obligations only — selects no compiler, interpreter, PHP layout, or prelude packaging; structural validation runs no crypto/codec work. Receiving-source provisioning was superseded by [PIP00061](../../PIP00061/PIP00061.md).*
 
 ### Audit and reproducibility
 
@@ -86,7 +101,9 @@ For the three initial policies, the shared public flow orders: request/definitio
 
 *(Superseded by [PIP00061](../../PIP00061/PIP00061.md) at `fb7b461` / `e0e8b34`: receiving previously added ordered `(account, index)` admission and exact `(network, policy, account)` source selection delegating to generic `[0, index]` with logical `(account, 0, index)` coordinates; account cataloging and `[0, index]` receiving policy now belong to Core.)*
 
-![Current Bitcoin policies share exact derivation and key HASH160, then use only their directly selected terminal](diagrams/bitcoin-current-policy-flow.png)
+![Post-PIP00061 public-address flow: 5B entry and intent router, 5-step admitted body (admit, derive, keyhash, encode, result) and three key-hash terminals totaling 46 M07 nodes](diagrams/bitcoin-current-policy-flow.png)
+
+*([Source `.mmd`](diagrams/bitcoin-current-policy-flow.mmd) · [C4 flow tables](#preliminary-complete-composition-and-intent-bindings--c3c4)) — **Synchronized on 2026-12-27** with C4 `1A/2C/3A/5B` + `A1`/`A2` and `PIP00061` ([Issue #77](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/77)); replaces the 2026-10-28 view missing `keyhash` in the shared spine. `encode` is step 4 and `result` step 5. Counts (`7`/`10`/`6` per route; `2 × (7 + 10 + 6) = 46` M07 nodes) verified live via `ShippedAssemblyV6::inspectRoute()` (`PHP 8.3.36` double). `bindAdmitNetworkParameter()` ([source](c4-lab/prelude-receiving-checker.php)) materializes `@network` and `$request.relativePath`; `BoundedLineageChecker` proves `networkOrigin`.*
 
 ### Independent policy-flow declarations — agreed C1 direction
 
@@ -303,6 +320,8 @@ Joint decisions reached on **2026-12-14** under [Issue #55](https://github.com/p
 
 ### Agreed C4 decisions (`1A / 2C / 3A / 4A / 5B` + Enhancements A1–A4, B, C)
 
+> **Visual first:** [Post-`PIP00061` `public-address` flow and 3 policy terminals](diagrams/bitcoin-current-policy-flow.png) ([MMD](diagrams/bitcoin-current-policy-flow.mmd) · [SVG](diagrams/bitcoin-current-policy-flow.svg) · [PNG](diagrams/bitcoin-current-policy-flow.png)) and [ordered admission, `2C` pre-HMAC depth guard & CKDpub failure stages](diagrams/admission-and-exact-derivation.png) (collapsible detail in [Failure contract](#failure-contract-and-validation-order)).
+
 1. **`extended-public-key-admission` (`1A` + `A1`):** keep extended-key admission as one complete ordered capability over contracted `Base58Check` and `PublicPointOperations` (proven replaceable in [M04/admission-composition-probe.php](../M04/admission-composition-probe.php)). Reject naive 5-step decomposition (`1B-Naive`, permits M02 O02/O06 compound-fault precedence inversions) and staged-type decomposition (`1B-Staged`, adds 4 single-consumer intermediate types and complicates path-free `AccountPublicKeySource::fromEntries()` provisioning). **Enhancement `A1`:** bind `@network` explicitly on `admit` (`parameters: [['network' => ['parameter' => 'network']]]`) and enforce shared `networkOrigin` from `admit` through terminal `encode` in `BoundedLineageChecker`. Retain Q03/Q12 mixed-invalid runtime tests to verify internal stage order.
 2. **`remaining-depth` (`2C` + `A2`, controlled C3 amendment):** fold remaining-depth enforcement into `ckd-public-path` as its mandatory pre-HMAC/ECC guard (`count(path) <= 255 - parent.depth`). Reject `2B` (inside admission breaks path-free provisioning) and reverse the initial `2A` separate-step proposal: `remaining-depth` produced no new value (pass-through returning unchanged `$path`), duplicated the guard already mandatory inside standalone `CkdPublicDerivation::derive()`, and forced `checkedNodeOrigin`/`unmatched-depth-node` state in C3 for a bug class impossible under `2C`. **Enhancement `A2`:** project `$request.relativePath` (`admitted-relative-path`) with `parent.requestOrigin === path.requestOrigin` co-reference, cutting `public-address` from 6 to 5 steps (`52 -> 46` expanded nodes across 6 routes). Historical C2/C3 probes stay untouched and passing.
 3. **`ckd-public-path` & Taproot fitness (`3A`):** keep exact-path derivation as one bounded-iteration capability over contracted `HMAC-SHA512`, `Hash160`, and `PublicPointOperations`. Reject `3B` (5 steps/edge exploding to `1,275` steps at length `255`) and `3C` (single-edge `ckd-public-child` + loop, which breaks C1/C2's acyclic DAG or requires `255` length-specialized plans). Retain M02 O01's exact-index single-edge operation (`deriveChild`) as an internal PHP method inside `CkdPublicDerivation`. Hypothetical Taproot output-key construction remains a separate capability (fitness-only; no P2TR admission or O02 change).
@@ -318,16 +337,23 @@ Joint decisions reached on **2026-12-14** under [Issue #55](https://github.com/p
 
 ### Formal C4 capability boundary matrix
 
+Active post-`PIP00061` capability boundaries (superseded `PIP00010` receiving rows separated below — [Issue #77](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/77)):
+
 | Capability | Purpose & inputs | Complete outcome & invariants | Failures | Consumed resources | Capability vs. composition rationale |
 |---|---|---|---|---|---|
 | `raw-public-request-admission` | Admit raw `(key, relativePath, network, policy)` before route selection. | Owned `admitted-public-request`. Exact PHP types (no weak-caller coercion), definition equivalence, nonempty int list `1..255` in `0..2^31-1`, policy allowlist, key-text `1..160B`. | `INVALID_DEFINITION`, `PATH_BOUNDS`, `MALFORMED_INPUT`, `UNSUPPORTED_INTENT` | `ImmutableNetworkDefinition`, raw ingress rules | Owns complete raw argument validation before intent routing (`5B` entry prelude); route dispatch and derivation stay outside. |
-| `raw-receiving-request-admission` | Admit raw `(network, account, index, policy)` before account lookup. | Owned `admitted-receiving-request`. Exact PHP `int` `account`/`index` in `0..2^31-1` (`account` before `index`), no caller branch. | `INVALID_DEFINITION`, `PATH_BOUNDS`, `MALFORMED_INPUT`, `UNSUPPORTED_INTENT` | `ImmutableNetworkDefinition`, raw ingress rules | Establishes valid receiving coordinates before any source access (`5B` receiving prelude). |
 | `extended-public-key-admission` | Admit serialized key against validated `@network` and explicit `policy`. | Complete immutable `ExtendedPublicNode` (`4B`/`1B`/`4B`/`4B`/`32B`/`33B` raw binary). Strict M02 O02/O06 order: decode → 78B/root metadata → public version → finite point → intent compatibility; shares `networkOrigin` with terminal (`A1`). | `MALFORMED_INPUT`, `UNSUPPORTED_VERSION`, `INCOMPATIBLE_INTENT`, `PROVIDER_FAILURE`, `ENVIRONMENT_FAILURE` | Contracted `Base58Check`, `PublicPointOperations`, `@network` | One ordered admission responsibility reused identically by derivation and eager provisioning (`1A`); internal order cannot be reordered by catalogue wiring. |
 | `ckd-public-path` | Derive exact nonempty relative path (`$request.relativePath`) from admitted parent (`2C` + `3A`). | Complete final `ExtendedPublicNode`. Mandatory pre-HMAC capacity guard (`count(path) <= 255 - depth`), bounded iteration over internal `deriveChild()`, valid zero-tweak identity with updated metadata, immediate-parent HASH160 fingerprint, exact-index abort. | `PATH_BOUNDS`, `INVALID_CHILD`, `PROVIDER_FAILURE`, `ENVIRONMENT_FAILURE` | Contracted `HMAC-SHA512`, `Hash160`, `PublicPointOperations` | One variable-length derivation responsibility with standalone bounds safety and internal single-edge iteration; eliminates pass-through `remaining-depth` step (`2C`) and DAG loops (`3A`). |
 | `hash160` *(composition)* | Compute 20-byte `HASH160(bytes)` (`sha256` → `ripemd160`). | `hash160-digest` preserving producer `subjectOrigin` and `networkOrigin`. | `PROVIDER_FAILURE`, `ENVIRONMENT_FAILURE` | Delegated `sha256`, `ripemd160` | Shared inspectable composition reused for key hash and witness redeem script hash; C3 lineage prevents cross-subject substitution. |
 | `p2pkh-payload`, `witness-v0-keyhash-script`, `p2sh-payload` | Construct owned policy payload/script bytes from derived key/script hash + projected network byte. | Exact 21B P2PKH payload, 22B `0014`+keyHash script, or 21B P2SH payload; enforces `subjectType` and shared `networkOrigin`. | Setup rejection on lineage/role mismatch (`INVALID_DEFINITION`) | Runtime fixed-width bytes, projected `@network` scalar | Agreed C1/C3 distinct protocol constructions; separates owned byte layout from delegated text codecs. |
 | `base58check-encode`, `segwit-v0-keyhash-encode` | Encode validated 21B payload or 20B witness-v0 program + lowercase HRP into address text. | Complete `address-text` preserving `requestOrigin`, `networkOrigin`, and `terminalPolicy`. | `PROVIDER_FAILURE`, `ENVIRONMENT_FAILURE` | Delegated Base58Check / SegWit-v0 encoder | Replaceable codec adapter boundaries (`CP-06/07`); P2WPKH binds derived key hash directly with no pass-through step. |
 | `public-address-result` | Combine `admitted-public-request` and terminal `address-text`. | Immutable `PublicAddressResult` carrying `(address, network, policy, relativePath)`; excludes keys, chain codes, providers. | Setup rejection on foreign request/network; unexpected runtime mismatch deferred to C6 (`INTERNAL_FAILURE` candidate) | Admitted request, address text | Owns complete public output construction and context isolation. |
+
+**Superseded `PIP00010` receiving capabilities — historical traceability only:** removed from Primitives delivery by approved [PIP00061](../../PIP00061/PIP00061.md) at `fb7b461` / `e0e8b34` ([PR #63](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/63)). Original matrix rows preserved verbatim below; they are **not** active C4/PIP00061 scope.
+
+| Superseded capability | Purpose & inputs | Complete outcome & invariants | Failures | Consumed resources | Capability vs. composition rationale |
+|---|---|---|---|---|---|
+| `raw-receiving-request-admission` | Admit raw `(network, account, index, policy)` before account lookup. | Owned `admitted-receiving-request`. Exact PHP `int` `account`/`index` in `0..2^31-1` (`account` before `index`), no caller branch. | `INVALID_DEFINITION`, `PATH_BOUNDS`, `MALFORMED_INPUT`, `UNSUPPORTED_INTENT` | `ImmutableNetworkDefinition`, raw ingress rules | Establishes valid receiving coordinates before any source access (`5B` receiving prelude). |
 | `account-key-selection` | Resolve admitted `(network, policy, account)` to its retained serialized key. | `selected-account-key` (original serialized string, index-independent, no fallback or cached-node shortcut). | `MISSING_ACCOUNT_MAPPING`, `INVALID_DEFINITION` | Assembly-bound immutable `AccountPublicKeySource::keyFor()` | Pure source selection responsibility independent of `index` (`4A`). |
 | `receiving-public-request` | Construct PIP00010 raw generic request from admitted receiving request + `selected-account-key`. | `raw-public-request` with fixed external branch `[0, index]` and unchanged `(key, network, policy)`; no decode or derivation. | Setup rejection on foreign/unselected key (`INVALID_DEFINITION`) | PIP00010 fixed-branch rule | Materializes normative `[0, index]` protocol rule cleanly decoupled from account source lookup (`4A`). |
 | `receiving-address-result` | Verify context/path agreement (`network`, `policy`, `[0, index]`) between admitted receiving request and generic result. | Immutable `ReceivingAddressResult` with logical `(account, 0, index)`. | Setup rejection on foreign origin; runtime disagreement provisional `INTERNAL_FAILURE` (C6) | Admitted receiving request, `PublicAddressResult` | Owns receiving-specific parity check and logical-coordinate packaging (`4A`). |
@@ -429,9 +455,12 @@ Joint decisions reached on **2026-12-19** under [Issue #66](https://github.com/p
 
 ### Agreed C6 decisions (`1A / 2A / 3.1A / 3.2A / 3.3A / 4A / 4B`)
 
+> **Visual first:** [Setup & ownership → sealed `BoundRoutePlan` → `1A` execution and optional `2A` read-only inspection](diagrams/composition-lifecycle.png) ([MMD](diagrams/composition-lifecycle.mmd)) · [C6 failure taxonomy and non-enum/removed boundaries](diagrams/c6-failure-taxonomy.png) ([MMD](diagrams/c6-failure-taxonomy.mmd)).
+
 1. **Bound assembly & execution mechanism (`1A` + sealed `BoundRoutePlan` + mandatory single-read):** Adopt `1A` (`DirectNodeFrameExecutor`) walking verified `list<ProbeCapabilityNode>` directly over a private synchronous frame (zero `$state['script']` heuristics; connection-driven double `hash160` verified in `p2sh-p2wpkh`), bound inside `BoundRoutePlan` with private constructor and proof-enforcing static factories (zero public unverified forgery or `$zeroNodeOptIn` bypass) plus mandatory single-read indexing (`indexOnce = true`).
    - **Counter-proofs:** `CP-1` proved a 1-field lowering bug (`p2pkhVersion -> p2shVersion`) in `1B` causes silent `inspect()` vs. `derivePublic()` drift (`b58:05`), impossible in `1A`. Deduplicated `1B-Compact` saved only `0.66–1.83 µs/op` over M06 pre-keyed `1A` (`< 0.5%` of GMP `secp256k1`) at `+22.0 KiB` retained (`+468.7 KiB` at 1,024 nodes); `1B-Naive` (`151.9 KiB`), `1C` (`247.6 KiB`), and per-route (`2.43–2.44 ms` / `151.8 KiB`) crossed budgets.
-2. **Single-source-of-truth inspection (`2A`):** Adopt detached readonly DTOs (`AssemblyInspectionView`, `RouteInspectionView`, `StepInspectionView`) via `inspect()` and `inspectRoute(mixed $routeKey)`, derived directly from the bound `5B` prelude, `PairedCatalogueSelector`, `BoundRoutePlan`, `PlanProvenance`, `ProviderWiring`, and Tier 2 `CapabilityDouble`s. Uses **`-16.5%` peak / `-18.2%` retained less memory** than detached arrays (`2B`: `116.2 KiB` peak / `113.9 KiB` retained vs. `139.2 KiB` full; `26.5 KiB` peak / `23.2 KiB` retained vs. `29.1 KiB` / `28.4 KiB` single route), enforces `readonly` property writes (`\Error`), deep-detaches `&`-aliased caller arrays on construction (`CP-2A`), reads only public provider labels safely via `get_object_vars()`, exposes zero live provider objects, and matches runtime `AuditExecutionLog` traces across all 6 M07 and 2 M06 routes.
+2. **Single-source-of-truth inspection (`2A`):** Adopt detached readonly DTOs (`AssemblyInspectionView`, `RouteInspectionView`, `StepInspectionView`) via `inspect()` and `inspectRoute(mixed $routeKey)`, derived directly from the bound `5B` prelude, `PairedCatalogueSelector`, `BoundRoutePlan`, `PlanProvenance`, `ProviderWiring`, and Tier 2 `CapabilityDouble`s.
+   - **Memory, immutability & parity (`2A` vs. `2B`):** Uses **`-16.5%` peak / `-18.2%` retained less memory** than detached arrays (`2B`: `116.2 KiB` peak / `113.9 KiB` retained vs. `139.2 KiB` full; `26.5 KiB` peak / `23.2 KiB` retained vs. `29.1 KiB` / `28.4 KiB` single route); enforces `readonly` writes (`\Error`), deep-detaches `&`-aliased arrays (`CP-2A`), uses `get_object_vars()` for provider labels, exposes zero live providers, and matches `AuditExecutionLog` on all 6 M07 and 2 M06 routes.
 3. **Owned-code failures, infinity misuse & serialization (`3.1A / 3.2A / 3.3A`):**
    - **`3.1A` (`INTERNAL_FAILURE`):** Add `FailureReason::INTERNAL_FAILURE` (`internal_failure`, fixed safe message, code `0`, `previous = null`) for owned-code invariants (missing `5B` entry on non-C4 profile, unknown capability tag, uninitialized frame slot, `public-address-result` runtime context mismatch, unexpected owned `\Error`/`\Throwable`) instead of leaking raw `\Error` or blaming `PROVIDER_FAILURE` (`3.1B`).
    - **`3.2A` (`PointAdditionOutcome::compressedPublicKey()` on confirmed infinity):** Throw `INTERNAL_FAILURE` (`CP-2` proved `3.2B`'s `INVALID_CHILD` allows a buggy `ckd-public-path` omitting `$outcome->isInfinity()` to falsely pass an `INVALID_CHILD` test and couples lower-curve outcomes to BIP32 child semantics rather than remaining reusable for future Taproot tweaking). Well-behaved `ckd-public-path` enforces exact BIP32 M02 O01 `I_L >= n` before any ECC/hash call, checks `isInfinity()` before reading `compressedPublicKey()`, computes the final-hop parent fingerprint only after confirming a finite child point, and throws `INVALID_CHILD`. Apply `#[\SensitiveParameter]` to `PointAdditionOutcome::finite()` and all key/path-bearing execution frames (`CP-4`).
@@ -480,6 +509,7 @@ done
 | `c6-m06-1b-naive-once` (M06 control) | `642.20` / `723.36` | `638.86` / `709.29` | `73,664` / `36,784` | None |
 
 **C6 runtime, inspection & stress benchmarks:**
+
 - **Runtime & inspection:** 10k-op `1A` `derivePublic()` (lab stubs, pre-`N1`): `36.6 / 43.5 / 34.6 µs` (8.3) and `36.3 / 43.2 / 34.7 µs` (8.4) for `p2pkh` / `p2sh-p2wpkh` / `p2wpkh`. 1k-op `2A` `inspect()` / `inspectRoute()` (with full `F3` validation & deep scalar-tree detachment): `155.7 / 34.1 µs` (8.3) and `162.2 / 35.4 µs` (8.4) at `119,000 B` (`116.2 KiB`) / `27,136 B` (`26.5 KiB`) peak (`-16.5%` / `-9.1%` peak and `-18.2%` / `-18.5%` retained vs. `2B` `142,576 B` / `29,840 B`).
 - **Limits & stress:** 500-op `enforceExpansionLimits()` (M07 6 routes / 46 nodes, with strict target/identifier & step validation): `~27.8–31.3 µs` per op across both runtimes, `1,408 B` single-call peak. C2+C3-verified 1,024-node `1A`: `~19.1–20.2 ms` setup / `2,431,488 B` peak / `1,045,624 B` retained / `~1.92–1.95 ms` runtime / stack depth `5`; `depth = 25` (`33.5M`-node) attack aborts in `~637–780 µs` at `132,296 B` (`129.2 KiB`) peak at the default depth guard (`~842–915 µs` at `148,944 B` (`145.5 KiB`) with raised depth limit `32` and node-count guard active), both below the `< 256 KiB` stress abort bound.
 
@@ -547,12 +577,18 @@ Verified in [probe-c6-limits-f3.php](probe-c6-limits-f3.php) on PHP 8.3.36/8.4.2
 
 #### Proposed admission passes and invocation
 
-1. **Source shape & references:** validate records, duplicates, catalogue refs, intent bindings, cycles, ports, and forward refs across every shipped intent binding (no crypto/codec work).
-2. **Operation semantics:** verify prelude, full-node/depth lineage, terminal protocol meaning, parameter roles, and result context; reject unused steps, extra branches, and label-only claims.
-3. **Explicit assembly:** bind one provider per lower contract + check runtime environment; return immutable usable operation only if all gates pass.
-4. **Synchronous invocation:** preserve raw args → run prelude → select resolved binding → run steps in a fresh private frame publishing outputs only after boundary checks → return immutable result or unwind immediately on throw (never replacing owned reasons or falling back).
+| Pass | Required checks / execution | Output or failure gate |
+|---|---|---|
+| 1. Source shape & references | Validate records, duplicates, catalogue refs, intent bindings, cycles, ports, and forward refs across every shipped intent binding (no crypto/codec work). | No partial parse accepted; feeds pass 2. |
+| 2. Operation semantics | Verify prelude, full-node/depth lineage, terminal protocol meaning, parameter roles, and result context. | Reject unused steps, extra branches, and label-only claims. |
+| 3. Explicit assembly | Bind one provider per lower contract + check runtime environment. | Return immutable usable operation only if all gates pass. |
+| 4. Synchronous invocation | Preserve raw args → run prelude → select resolved binding → run steps in a fresh private frame publishing outputs only after boundary checks. | Return immutable result or unwind immediately on throw (never replacing owned reasons or falling back). |
 
-**Bounded semantic lineage rules** (owned catalogue metadata, not caller-writable labels or a general theorem prover):
+**Bounded semantic lineage rules** (owned catalogue metadata, not caller-writable labels or a general theorem prover) — visual chain and verified mutation defenses:
+
+![Verified C3/C4 lineage chain and six verified mutation counter-proofs](diagrams/c3-lineage-counterproofs.png)
+
+*([MMD](diagrams/c3-lineage-counterproofs.mmd) · [SVG](diagrams/c3-lineage-counterproofs.svg) · [PNG](diagrams/c3-lineage-counterproofs.png)) — solid arrows inside each row show a rule → mutation → defense trace (rows are independent checks, not a sequence of attacks); visualized from the lineage and challenge tables below ([Issue #77](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/77)).*
 
 | Produced value | Required consuming relation |
 |---|---|
@@ -563,11 +599,11 @@ Verified in [probe-c6-limits-f3.php](probe-c6-limits-f3.php) on PHP 8.3.36/8.4.2
 | `scripthash.digest` | Exactly HASH160 of `0014` + that `keyhash.digest` (never key hash relabeled). |
 | Terminal params & result | Selected definition's exact roles + same-request context (equal byte values never substitute). |
 
-**Agreed C6 failure refinement (`3.1A / 3.2A / 3.3A`):** add `FailureReason::INTERNAL_FAILURE` (`internal_failure`, fixed message, code `0`, `previous = null`) for unexpected owned-code defects (including `PointAdditionOutcome::compressedPublicKey()` on confirmed infinity) so internal bugs never misreport as caller/provider errors or leak vendor text; disabled `__serialize`/`__unserialize` throws `\BadMethodCallException`.
+**Agreed C6 failure refinement (`3.1A / 3.2A / 3.3A`):** add `FailureReason::INTERNAL_FAILURE` (`internal_failure`, fixed message, code `0`, `previous = null`) for unexpected owned-code defects (including `PointAdditionOutcome::compressedPublicKey()` on confirmed infinity) so internal bugs never misreport as caller/provider errors or leak vendor text; disabled `__serialize`/`__unserialize` throws `\BadMethodCallException`. See [C6 failure taxonomy](diagrams/c6-failure-taxonomy.png) below and in [Failure contract](#failure-contract-and-validation-order).
 
 ### Preliminary challenge cases and limits
 
-Proposed downstream tests (**not yet executed in production**):
+Proposed downstream tests (**not yet executed in production**); rows 1–5 and the post-admission mutation guard are visualized above in `c3-lineage-counterproofs` ([Issue #77](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/77)). Rows 6, 8, and 9 carry additional non-visual or provenance limits summarized after the table:
 
 | Mutation or fault | Required outcome & gate |
 |---|---|
@@ -632,38 +668,63 @@ Cross-check (2026-10-28, pre-C2) applying existing M02 O01–O06 to an external 
 
 Textual decision status takes precedence over diagram color; boxes do not mandate PHP classes.
 
+Updated 2026-12-27 ([Issue #77](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/77)): `composition-lifecycle`, `bitcoin-current-policy-flow`, and `admission-and-exact-derivation` re-synced to post-`PIP00061` C4/C6; `c3-lineage-counterproofs` and `c6-failure-taxonomy` added. The other 5 diagrams remain 2026-10-28 exploratory fitness sets (not re-rendered).
+
 | View | MMD | SVG | PNG |
 |---|---|---|---|
-| Assembly and invocation | [MMD](diagrams/composition-lifecycle.mmd) | [SVG](diagrams/composition-lifecycle.svg) | [PNG](diagrams/composition-lifecycle.png) |
-| Admission and exact derivation | [MMD](diagrams/admission-and-exact-derivation.mmd) | [SVG](diagrams/admission-and-exact-derivation.svg) | [PNG](diagrams/admission-and-exact-derivation.png) |
-| Three current Bitcoin policies | [MMD](diagrams/bitcoin-current-policy-flow.mmd) | [SVG](diagrams/bitcoin-current-policy-flow.svg) | [PNG](diagrams/bitcoin-current-policy-flow.png) |
-| Independent policy flows | [MMD](diagrams/taproot-policy-divergence.mmd) | [SVG](diagrams/taproot-policy-divergence.svg) | [PNG](diagrams/taproot-policy-divergence.png) |
-| Future P2TR admission gap | [MMD](diagrams/taproot-admission-counterexample.mmd) | [SVG](diagrams/taproot-admission-counterexample.svg) | [PNG](diagrams/taproot-admission-counterexample.png) |
-| Bitcoin Cash independent reuse | [MMD](diagrams/independent-candidate-resource-reuse.mmd) | [SVG](diagrams/independent-candidate-resource-reuse.svg) | [PNG](diagrams/independent-candidate-resource-reuse.png) |
-| Signet parameter variation | [MMD](diagrams/parameter-variation-fitness.mmd) | [SVG](diagrams/parameter-variation-fitness.svg) | [PNG](diagrams/parameter-variation-fitness.png) |
-| Reuse after divergence | [MMD](diagrams/resources-after-divergence.mmd) | [SVG](diagrams/resources-after-divergence.svg) | [PNG](diagrams/resources-after-divergence.png) |
+| Lineage counter-proofs (new) | [MMD](diagrams/c3-lineage-counterproofs.mmd) | [SVG](diagrams/c3-lineage-counterproofs.svg) | [PNG](diagrams/c3-lineage-counterproofs.png) |
+| C6 failure taxonomy (new) | [MMD](diagrams/c6-failure-taxonomy.mmd) | [SVG](diagrams/c6-failure-taxonomy.svg) | [PNG](diagrams/c6-failure-taxonomy.png) |
+| Assembly and invocation (2026-12-27 sync) | [MMD](diagrams/composition-lifecycle.mmd) | [SVG](diagrams/composition-lifecycle.svg) | [PNG](diagrams/composition-lifecycle.png) |
+| Admission and exact derivation (2026-12-27 sync) | [MMD](diagrams/admission-and-exact-derivation.mmd) | [SVG](diagrams/admission-and-exact-derivation.svg) | [PNG](diagrams/admission-and-exact-derivation.png) |
+| Three current Bitcoin policies (2026-12-27 sync) | [MMD](diagrams/bitcoin-current-policy-flow.mmd) | [SVG](diagrams/bitcoin-current-policy-flow.svg) | [PNG](diagrams/bitcoin-current-policy-flow.png) |
+| Independent policy flows (2026-10-28 fitness) | [MMD](diagrams/taproot-policy-divergence.mmd) | [SVG](diagrams/taproot-policy-divergence.svg) | [PNG](diagrams/taproot-policy-divergence.png) |
+| Future P2TR admission gap (2026-10-28 fitness) | [MMD](diagrams/taproot-admission-counterexample.mmd) | [SVG](diagrams/taproot-admission-counterexample.svg) | [PNG](diagrams/taproot-admission-counterexample.png) |
+| Bitcoin Cash independent reuse (2026-10-28 fitness) | [MMD](diagrams/independent-candidate-resource-reuse.mmd) | [SVG](diagrams/independent-candidate-resource-reuse.svg) | [PNG](diagrams/independent-candidate-resource-reuse.png) |
+| Signet parameter variation (2026-10-28 fitness) | [MMD](diagrams/parameter-variation-fitness.mmd) | [SVG](diagrams/parameter-variation-fitness.svg) | [PNG](diagrams/parameter-variation-fitness.png) |
+| Reuse after divergence (2026-10-28 fitness) | [MMD](diagrams/resources-after-divergence.mmd) | [SVG](diagrams/resources-after-divergence.svg) | [PNG](diagrams/resources-after-divergence.png) |
 
 <details>
 <summary>Diagram rendering provenance and regeneration command</summary>
 
-Synchronized 2026-10-27 (5 sets) and 2026-10-28 (independent-policy, lifecycle, admission) via local `mermaid` MCP (`generate_mermaid_diagram`, `theme: default`, `backgroundColor: white`, `outputType: svg`, image `sha256:8f1217b11502db25c34b05633bf9e338764f99724536ef5e3e49541a73e853c1`, package `0.2.1`, Mermaid `11.12.0`, HTML labels disabled), exported by [export_artifacts.py](../../../../tools/skills/diagram-artifacts/scripts/export_artifacts.py) (`rsvg-convert 2.63.2` @ 1280px wide, `pngquant 3.0.3` quality 90–100, speed 1, no dithering, stripped metadata, visually inspected).
+Shared renderer for both generations: local `mermaid` MCP (`generate_mermaid_diagram`, `theme: default`, `backgroundColor: white`, `outputType: svg`, pinned image `sha256:8f1217b11502db25c34b05633bf9e338764f99724536ef5e3e49541a73e853c1`, package `0.2.1`, Mermaid `11.12.0`, HTML labels disabled), exported by [export_artifacts.py](../../../../tools/skills/diagram-artifacts/scripts/export_artifacts.py) (`pngquant 3.0.3` quality 90–100, speed 1, no dithering, stripped metadata).
+
+**Generation 1 — 2026-10-27 / 2026-10-28 exploratory fitness sets (5 stems unchanged, original measurements retained):**
+
+Original Oct 2026 export used `rsvg-convert 2.63.2` @ 1280px wide and was visually inspected; 3 lifecycle/admission sets from that wave were superseded by Generation 2 below.
 
 | Diagram basename | PNG dimensions | Raw → optimized PNG |
 |---|---|---|
-| `bitcoin-current-policy-flow` | 1280 × 2031 | 250.7 → 75.0 KiB |
 | `taproot-policy-divergence` | 1280 × 1399 | 216.8 → 63.8 KiB |
 | `taproot-admission-counterexample` | 1280 × 1414 | 247.4 → 74.9 KiB |
 | `independent-candidate-resource-reuse` | 1280 × 696 | 126.2 → 39.2 KiB |
 | `parameter-variation-fitness` | 1280 × 1800 | 277.7 → 85.8 KiB |
 | `resources-after-divergence` | 1280 × 1133 | 150.2 → 46.1 KiB |
-| `composition-lifecycle` | 1280 × 2321 | 347.6 → 105.7 KiB |
-| `admission-and-exact-derivation` | 1280 × 3777 | 445.5 → 137.0 KiB |
+
+**Generation 2 — 2026-12-27 consolidated post-`PIP00061` / C1–C6 sets (5 stems rendered via local `mermaid` MCP and visually inspected):**
+
+Rendered 2026-12-27 ([Issue #77](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/77)) via local `mermaid` MCP (`generate_mermaid_diagram`, `theme: default`, `backgroundColor: white`, `outputType: svg` config), with `rsvg-convert 2.63.4` replacing `2.63.2`, `pngquant 3.0.3` quality 90–100, speed 1, no dithering, stripped metadata).
+
+- **Source config (in each `.mmd`):** `htmlLabels: false` and `flowchart.htmlLabels: false`, `flowchart.wrappingWidth: 330`, short single-line subgraph titles.
+- **Verification per PNG:** visually inspected (labels, spacing, contrast, arrows, crossings, contract correspondence); mechanical check for zero `foreignObject`, zero entity text, and zero auto-wrapping beyond `<br/>`.
+- **Arrow key:** solid arrows = pass flow; dashed `reject` arrows = failure branch; dashed non-`reject` arrows = optional read-only audit view; `~~~` invisible links = layout spacing only.
+
+| Diagram basename | PNG dimensions | Raw SVG → optimized PNG |
+|---|---|---|
+| `bitcoin-current-policy-flow` | 1280 × 1182 | 52.8 → 79.1 KiB |
+| `c3-lineage-counterproofs` | 1280 × 1319 | 63.1 → 81.4 KiB |
+| `c6-failure-taxonomy` | 1280 × 1427 | 43.2 → 87.4 KiB |
+| `composition-lifecycle` | 1280 × 1107 | 51.8 → 75.3 KiB |
+| `admission-and-exact-derivation` | 1280 × 2809 | 60.6 → 160.5 KiB |
+
+Regeneration from each committed `.mmd` (render through the pinned `mermaid` MCP to a temporary raw `.svg`, then run):
 
 ```sh
 python3 tools/skills/diagram-artifacts/scripts/export_artifacts.py \
   /tmp/diagram-raw.svg --output-dir docs/pips/PIP-0003/M05/diagrams \
-  --stem diagram-basename
+  --stem diagram-basename --width 1280
 ```
+
+Note: `rsvg-convert` and `pngquant` are documentation-only tools (`diagram-artifacts` skill), never Composer or runtime dependencies. Never strip labels to pass native-SVG checks.
 
 </details>
 
@@ -745,6 +806,12 @@ Proposed single final `Failure\PrimitivesException extends \RuntimeException` wi
 
 *(Approved [PIP00061](../../PIP00061/PIP00061.md) removed `INVALID_ACCOUNT_SOURCE` / `invalid_account_source` and `MISSING_ACCOUNT_MAPPING` / `missing_account_mapping` from the active failure taxonomy; research strings `malformed_key`, `unsupported_policy`, `invalid_witness` are not public ABIs.)*
 
+**Failure boundaries by origin layer** (`C6FailureReason` cases + non-enum `3.3A` + `PIP00061` removals):
+
+![C6 failure taxonomy by origin layer, including BadMethodCallException boundary and PIP00061-removed reasons](diagrams/c6-failure-taxonomy.png)
+
+*([MMD](diagrams/c6-failure-taxonomy.mmd) · [SVG](diagrams/c6-failure-taxonomy.svg) · [PNG](diagrams/c6-failure-taxonomy.png)) — cards are grouped by origin layer; spacing (`~~~` layout separation) is not execution flow. `BadMethodCallException` is a non-`FailureReason` exception boundary (`3.3A`), and the gray box records `PIP00061` removals ([Issue #77](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/77)).*
+
 **Ordered runtime validation (first failing stage wins; receiving lookup removed per `PIP00061`):**
 
 1. Validate `network`/definition → `relativePath` → `policy` type/allowlist → key text type/160-byte bound (no codec/ECC; 255-entry guard precedes element iteration).
@@ -757,7 +824,9 @@ Proposed single final `Failure\PrimitivesException extends \RuntimeException` wi
 <details>
 <summary>View detailed ordered admission and exact-path derivation</summary>
 
-![Ordered request and key admission, exact CKDpub attempts and a complete derived node; any failure aborts](diagrams/admission-and-exact-derivation.png)
+![Stage-by-stage admission and CKDpub pipeline with first-failure reason at each pass](diagrams/admission-and-exact-derivation.png)
+
+*([MMD](diagrams/admission-and-exact-derivation.mmd) · [SVG](diagrams/admission-and-exact-derivation.svg) · [PNG](diagrams/admission-and-exact-derivation.png)) — solid vertical arrows connect ordered passes; dashed `reject` arrows branch to the exact failing reason code. Covers raw 78-byte BIP32 mode of `admitExtendedPublicKey()` and `2C` pre-HMAC `ckd-public-path` guard (`0` HMAC calls on depth failure); deterministic `"decoded:"` lab-double fixture strings are a harness test seam, not protocol behavior (synchronized 2026-12-27, [Issue #77](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/77)).*
 
 </details>
 
