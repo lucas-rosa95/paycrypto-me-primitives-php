@@ -3,34 +3,85 @@ config:
   htmlLabels: false
   flowchart:
     htmlLabels: false
+    wrappingWidth: 330
+  themeVariables:
+    clusterBkg: '#f8fafc'
+    clusterBorder: '#94a3b8'
 ---
 flowchart TB
-    raw["Raw request checks<br/>Definition, path, policy, key text<br/>Preserve original types; no codec/ECC work"]
-    decode["Delegate Base58Check decode<br/>Require 78 bytes and valid common/root metadata"]
-    version["Check all four public-version bytes<br/>Eligibility precedes point interpretation"]
-    point["Validate recognized-version compressed point<br/>Then check explicit network/policy compatibility"]
-    depth["Check path against remaining imported-node depth<br/>Before HMAC or any child derivation"]
-    attempt["Take exactly the next supplied path component i<br/>HMAC-SHA512 with this parent's chain code<br/>Message: compressed parent key + ser32(i)"]
-    scalar{"Left scalar a below curve order?"}
-    curve["Delegate child-point construction<br/>K child = aG + K parent<br/>Zero a is valid; no modular repair of invalid a"]
-    finite{"Child point finite?"}
-    node["Build complete child node<br/>Right half becomes chain code; update depth and child number<br/>Parent fingerprint: first four bytes of HASH160(parent key)"]
-    more{"More supplied path components?"}
-    complete["Complete final derived node<br/>Exact requested path and original admitted context"]
-    address["Continue this selected flow's address construction<br/>No universal HASH160 address-input requirement"]
-    failure["Owned failure: abort invocation<br/>No next-index search, later stage or partial result"]
-    rule["Any admission, capability or provider failure aborts<br/>The diamonds show CKDpub invalid-child cases"]
-    raw --> decode --> version --> point --> depth --> attempt --> scalar
-    scalar -->|yes| curve --> finite
-    scalar -->|no| failure
-    finite -->|yes| node --> more
-    finite -->|no| failure
-    more -->|yes: advance within the supplied path only| attempt
-    more -->|no| complete --> address
-    rule -. failure rule .-> failure
-    classDef contract fill:#eaf2ff,stroke:#2456a6,color:#14233b
-    classDef outcome fill:#eaf7ed,stroke:#28783b,color:#173b20
-    classDef failure fill:#fff0f0,stroke:#a52b2b,color:#6b1515
-    class raw,decode,version,point,depth,attempt,scalar,curve,finite,node,more,address contract
-    class complete outcome
-    class failure,rule failure
+    subgraph S0["Stage 0 — raw ingress"]
+        direction LR
+        s0a["raw-public-request-admission<br/>Exact PHP types, network definition<br/>relativePath non-empty 1..255 ints<br/>policy allowlist, key text 1..160B"]
+        s0b["INVALID_DEFINITION, PATH_BOUNDS<br/>MALFORMED_INPUT<br/>UNSUPPORTED_INTENT"]
+        s0a -. "reject" .-> s0b
+    end
+
+    subgraph S1["Stage 1 — decode"]
+        direction LR
+        s1a["admit: base58check.decode<br/>Require string payload of exactly<br/>78 bytes (raw 78B BIP32 mode)"]
+        s1b["Decode throw or empty output:<br/>PROVIDER_FAILURE<br/>Decoded length not 78:<br/>MALFORMED_INPUT"]
+        s1a -. "reject" .-> s1b
+    end
+
+    subgraph S2["Stage 2 — metadata"]
+        direction LR
+        s2a["Common BIP32 metadata check<br/>If depth = 0: parent fingerprint<br/>must be 0x00000000 and<br/>child number must be 0"]
+        s2b["MALFORMED_INPUT<br/>Wins over unknown version<br/>and over bad point"]
+        s2a -. "reject" .-> s2b
+    end
+
+    subgraph S3["Stage 3 — version"]
+        direction LR
+        s3a["Public-version eligibility across<br/>ALL admitted networks in assembly<br/>(xpub/ypub/zpub/tpub/upub/vpub)"]
+        s3b["Unknown, private, or multisig:<br/>UNSUPPORTED_VERSION<br/>Wins over bad point 0x04"]
+        s3a -. "reject" .-> s3b
+    end
+
+    subgraph S4["Stage 4a — point"]
+        direction LR
+        s4a["Compressed prefix 0x02 or 0x03<br/>provider admitPublicPoint<br/>Exact output identity check<br/>($admittedKey === $rawPubKey)"]
+        s4b["Bad prefix 0x04: MALFORMED_INPUT<br/>Adapter failure: PROVIDER_FAILURE<br/>Precedes intent compatibility"]
+        s4a -. "reject" .-> s4b
+    end
+
+    subgraph S5["Stage 4b — intent"]
+        direction LR
+        s5a["Version policy must match<br/>request.policy and network<br/>e.g. ypub vs mainnet p2pkh"]
+        s5b["Mismatch: INCOMPATIBLE_INTENT<br/>Valid tpub on mainnet p2pkh:<br/>INCOMPATIBLE_INTENT<br/>Precedes remaining depth"]
+        s5a -. "reject" .-> s5b
+    end
+
+    subgraph S6["Stage 5 — depth guard"]
+        direction LR
+        s6a["Pre-HMAC guard inside<br/>ckd-public-path (2C)<br/>count(path) ≤ 255 − parent.depth<br/>path from $request.relativePath"]
+        s6b["PATH_BOUNDS<br/>Insufficient depth or 0 length<br/>Throws with 0 HMAC calls"]
+        s6a -. "reject" .-> s6b
+    end
+
+    subgraph S7["Stage 6 — CKD loop"]
+        direction LR
+        s7a["Bounded iteration (3A)<br/>Internal deriveChild per element<br/>HMAC-SHA512 then I_L ≥ n pre-ECC<br/>or confirmed point infinity"]
+        s7b["INVALID_CHILD: I_L ≥ n or infinity<br/>PROVIDER_FAILURE: HMAC / point<br/>adapter throw or bad output<br/>Exact index, no next-index skip"]
+        s7a -. "reject" .-> s7b
+    end
+
+    subgraph SKH["Stage 7 — keyhash"]
+        direction LR
+        ska["hash160 composition<br/>keyhash.sha (sha256) then<br/>keyhash.ripe (ripemd160)<br/>bytes = derive.node.publicKey"]
+        skb["PROVIDER_FAILURE<br/>ENVIRONMENT_FAILURE<br/>Exact abort on hash fault"]
+        ska -. "reject" .-> skb
+    end
+
+    subgraph S8["Stage 8 — result"]
+        direction LR
+        s8a["Step 4 encode intent terminal<br/>and Step 5 public-address-result<br/>Same network, policy, relativePath"]
+        s8b["Encode: PROVIDER_FAILURE<br/>or ENVIRONMENT_FAILURE<br/>Result mismatch: INTERNAL_FAILURE"]
+        s8a -. "reject" .-> s8b
+    end
+
+    S0 --> S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> SKH --> S8
+
+    classDef pass fill:#eaf2ff,stroke:#2456a6,stroke-width:1.5px,color:#14233b
+    classDef err fill:#fff0ee,stroke:#b33d32,stroke-width:1.5px,color:#57231e
+    class s0a,s1a,s2a,s3a,s4a,s5a,s6a,s7a,ska,s8a pass
+    class s0b,s1b,s2b,s3b,s4b,s5b,s6b,s7b,skb,s8b err
