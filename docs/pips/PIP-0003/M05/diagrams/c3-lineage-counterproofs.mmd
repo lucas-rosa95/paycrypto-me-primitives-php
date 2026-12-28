@@ -1,0 +1,80 @@
+---
+config:
+  htmlLabels: false
+  flowchart:
+    htmlLabels: false
+    wrappingWidth: 330
+  themeVariables:
+    clusterBkg: '#f8fafc'
+    clusterBorder: '#94a3b8'
+---
+flowchart TB
+    subgraph OK["Verified lineage chain"]
+        direction LR
+        ok1["$request + @network<br/>Admitted request and<br/>network parameter"]
+        ok2["admit.node<br/>networkOrigin bound<br/>from @network (A1)"]
+        ok3["derive.node<br/>ckd-public-path from<br/>admit.node + $request.relativePath"]
+        ok4["keyhash → encode<br/>hash160(derive.node.publicKey)<br/>→ encode.address (@network role)"]
+        ok1 --> ok2 --> ok3 --> ok4
+    end
+
+    subgraph M1["Rule 1 — key hash subject"]
+        direction LR
+        r1["Required lineage<br/>keyhash.bytes must come<br/>from derive.node.publicKey"]
+        a1["Mutation attempt<br/>Bind keyhash.bytes to<br/>admit.node.publicKey (parent key)"]
+        d1["Defense (verified)<br/>Setup lineage rejection<br/>before provider execution"]
+        r1 --> a1 --> d1
+    end
+
+    subgraph M2["Rule 2 — scriptHash"]
+        direction LR
+        r2["Required lineage<br/>scripthash is HASH160 of<br/>0014 ‖ keyhash.digest"]
+        a2["Mutation attempt<br/>Bind P2SH scriptHash directly<br/>to keyhash.digest"]
+        d2["Defense (verified)<br/>Setup semantic rejection<br/>despite equal 20-byte width"]
+        r2 --> a2 --> d2
+    end
+
+    subgraph M3["Rule 3 — network role"]
+        direction LR
+        r3["Required lineage<br/>Terminal version param uses<br/>selected definition role"]
+        a3["Mutation attempt<br/>Bind p2pkhVersion into<br/>P2SH terminal role"]
+        d3["Defense (verified)<br/>Setup role rejection —<br/>equal bytes never substitute"]
+        r3 --> a3 --> d3
+    end
+
+    subgraph M4["Rule 4 — witness program"]
+        direction LR
+        r4["Required lineage<br/>P2WPKH program is derived<br/>keyhash with matching HRP"]
+        a4["Mutation attempt<br/>Unrelated 20B digest, wrong HRP<br/>or extra pass-through step"]
+        d4["Defense (verified)<br/>Setup semantic / role /<br/>extra-step rejection"]
+        r4 --> a4 --> d4
+    end
+
+    subgraph M5["Rule 5 — closed graph"]
+        direction LR
+        r5["Required catalogue<br/>One bound route per intent,<br/>finite reached DAG"]
+        a5["Mutation attempt<br/>Duplicate intent row, unused<br/>extra-policy branch, or cycle"]
+        d5["Defense (verified)<br/>Setup rejection before<br/>provider work (C2 / C3)"]
+        r5 --> a5 --> d5
+    end
+
+    subgraph M6["Rule 6 — sealed state"]
+        direction LR
+        r6["Sealed plan and origin rules<br/>C3/C4-verified plan; opt-in needs<br/>C3 export-origin proof"]
+        a6["Forged plan nodes, caller array<br/>mutation, invalid origin shape,<br/>or semantic origin smuggling"]
+        d6["Detachment keeps plan intact<br/>Unopted 4A: INTERNAL_FAILURE<br/>Bad origin shape: MALFORMED_INPUT<br/>C3 smuggle: INVALID_DEFINITION"]
+        r6 --> a6 --> d6
+    end
+
+    OK ~~~ M1
+    M1 ~~~ M2 ~~~ M3 ~~~ M4 ~~~ M5 ~~~ M6
+
+    classDef good fill:#eaf7ed,stroke:#28783b,stroke-width:1.5px,color:#173b20
+    classDef rule fill:#eaf2ff,stroke:#2456a6,stroke-width:1.5px,color:#14233b
+    classDef attack fill:#fff8e6,stroke:#b7791f,stroke-width:1.5px,color:#4a2f06
+    classDef defense fill:#fff0ee,stroke:#b33d32,stroke-width:1.5px,color:#57231e
+
+    class ok1,ok2,ok3,ok4 good
+    class r1,r2,r3,r4,r5,r6 rule
+    class a1,a2,a3,a4,a5,a6 attack
+    class d1,d2,d3,d4,d5,d6 defense

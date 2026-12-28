@@ -3,29 +3,66 @@ config:
   htmlLabels: false
   flowchart:
     htmlLabels: false
+    wrappingWidth: 330
+  themeVariables:
+    clusterBkg: '#f8fafc'
+    clusterBorder: '#94a3b8'
 ---
-flowchart TD
-    request["Explicit Bitcoin request<br/>Extended public key, exact relative path<br/>Validated network and selected policy"]
-    admit["Ordered request and key admission<br/>Depth-capacity check"]
-    derive["Exact-path public derivation<br/>Complete derived public node"]
-    hash["HASH160 of the derived compressed key<br/>Semantic origin retained"]
-    binding{"Direct binding at encode<br/>Only the selected terminal runs"}
-    pkh["P2PKH<br/>P2PKH payload construction<br/>Delegated Base58Check"]
-    nested["P2SH-P2WPKH<br/>Redeem script, script HASH160<br/>P2SH payload, delegated Base58Check"]
-    native["P2WPKH<br/>Key hash binds directly as program<br/>Delegated SegWit-v0 encoder + HRP"]
-    result["Complete address result<br/>Same admitted network, policy and path"]
-    stop["Failure invariant at every executed stage<br/>Throw aborts the operation<br/>No later stage, fallback or partial result"]
-    request --> admit --> derive --> hash --> binding
-    binding -->|p2pkh| pkh
-    binding -->|p2sh-p2wpkh| nested
-    binding -->|p2wpkh| native
-    pkh --> result
-    nested --> result
-    native --> result
-    result ~~~ stop
-    classDef agreed fill:#eaf2ff,stroke:#2456a6,color:#14233b
-    classDef outcome fill:#eaf7ed,stroke:#28783b,color:#173b20
-    classDef error fill:#fff0ee,stroke:#b33d32,color:#57231e
-    class request,admit,derive,hash,binding,pkh,nested,native agreed
-    class result outcome
-    class stop error
+flowchart TB
+    subgraph ENTRY["1. Entry and routing"]
+        direction LR
+        req["Caller request<br/>extendedPublicKey<br/>relativePath, network, policy"]
+        raw["raw-public-request-admission<br/>Strict raw types, non-empty path<br/>admitted network/policy"]
+        router{"Intent router<br/>(networkId, policy)"}
+        bindNet["Verified route selected<br/>Bind ImmutableNetworkDefinition<br/>as parameter @network"]
+        req --> raw --> router --> bindNet
+    end
+
+    subgraph BODY["2. public-address (5 steps)"]
+        direction LR
+        admit["admit (owned)<br/>extended-public-key-admission<br/>decode → metadata → version<br/>→ point → intent<br/>request = $request<br/>network = @network (A1)"]
+        derive["derive (owned)<br/>ckd-public-path (2C)<br/>Pre-HMAC depth guard:<br/>count(path) ≤ 255 − parent.depth<br/>path = $request.relativePath"]
+        keyhash["keyhash (composition)<br/>hash160 of derive.node.publicKey<br/>Expands to 2 leaf nodes:<br/>keyhash.sha (sha256)<br/>→ keyhash.ripe (ripemd160)"]
+        admit --> derive --> keyhash
+    end
+
+    subgraph ENCODE["3. encode terminals"]
+        direction LR
+        t1["Step 4 encode → p2pkh<br/>p2pkh-address<br/>7 expanded nodes per route<br/>encode.payload: p2pkh-payload<br/>(version = @network.p2pkhVersion)<br/>→ encode.encode: base58check-encode"]
+        t2["Step 4 encode → p2sh-p2wpkh<br/>nested-witness-address<br/>10 expanded nodes per route<br/>encode.script: witness-v0-keyhash-script<br/>→ encode.scripthash (hash160: 2 nodes)<br/>→ encode.payload: p2sh-payload<br/>→ encode.encode: base58check-encode"]
+        t3["Step 4 encode → p2wpkh<br/>native-witness-address<br/>6 expanded nodes per route<br/>encode.encode:<br/>segwit-v0-keyhash-encode<br/>program = keyHash directly<br/>hrp = @network.segwitHrp"]
+        t1 ~~~ t2
+        t2 ~~~ t3
+    end
+
+    subgraph RESULT["4. Result assembly"]
+        direction LR
+        res["Step 5 result (owned)<br/>public-address-result<br/>request = $request<br/>address = encode.address"]
+        doneBox["Complete address result<br/>Immutable DTO, detached path<br/>Exports result.result"]
+        res --> doneBox
+    end
+
+    subgraph NOTES["Invariants"]
+        direction LR
+        n1["Shared networkOrigin (A1)<br/>C3 lineage checker proves<br/>same @network from admit<br/>to terminal encode"]
+        n2["Fail-closed abort<br/>Owned reason, previous = null<br/>code = 0; no fallback,<br/>no partial result"]
+        n3["M07 budget and scope<br/>2 networks × (7+10+6) = 46 nodes<br/>PIP00061 scope only:<br/>no receiving workflow"]
+        n1 ~~~ n2 ~~~ n3
+    end
+
+    ENTRY --> BODY
+    BODY -->|key-hash-address by policy| ENCODE
+    ENCODE --> RESULT
+    RESULT ~~~ NOTES
+
+    classDef owned fill:#eaf2ff,stroke:#2456a6,stroke-width:1.5px,color:#14233b
+    classDef comp fill:#f3edff,stroke:#6b46c1,stroke-width:1.5px,color:#2a1a5e
+    classDef deleg fill:#fff8e6,stroke:#b7791f,stroke-width:1.5px,color:#4a2f06
+    classDef outcome fill:#eaf7ed,stroke:#28783b,stroke-width:1.5px,color:#173b20
+    classDef note fill:#f1f5f9,stroke:#64748b,stroke-width:1.2px,color:#1e293b
+
+    class req,admit,derive,res owned
+    class keyhash comp
+    class t1,t2,t3 deleg
+    class doneBox outcome
+    class raw,router,bindNet,n1,n2,n3 note

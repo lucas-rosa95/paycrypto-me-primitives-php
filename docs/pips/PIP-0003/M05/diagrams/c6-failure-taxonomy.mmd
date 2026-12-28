@@ -1,0 +1,61 @@
+---
+config:
+  htmlLabels: false
+  flowchart:
+    htmlLabels: false
+    wrappingWidth: 330
+  themeVariables:
+    clusterBkg: '#f8fafc'
+    clusterBorder: '#94a3b8'
+---
+flowchart TB
+    subgraph G1["1. Envelope and path"]
+        direction LR
+        e1["MALFORMED_INPUT<br/>malformed_input<br/>Wrong raw PHP type, bad key<br/>envelope/metadata, or<br/>compressed prefix 0x04"]
+        e2["PATH_BOUNDS<br/>path_bounds<br/>Empty/non-list path, non-int<br/>or out-of-range element,<br/>255 guard or depth cap"]
+        e1 ~~~ e2
+    end
+
+    subgraph G2["2. Intent and version"]
+        direction LR
+        e3["UNSUPPORTED_INTENT<br/>unsupported_intent<br/>Well-typed network/profile<br/>or policy outside<br/>admitted set"]
+        e4["UNSUPPORTED_VERSION<br/>unsupported_version<br/>78B envelope with unknown,<br/>private, or multisig version<br/>(before point check)"]
+        e5["INCOMPATIBLE_INTENT<br/>incompatible_intent<br/>Admitted public key conflicts<br/>with explicit (network, policy)<br/>(after point, before depth)"]
+        e3 ~~~ e4 ~~~ e5
+    end
+
+    subgraph G3["3. Child and setup"]
+        direction LR
+        e6["INVALID_CHILD<br/>invalid_child<br/>HMAC I_L ≥ n pre-ECC or<br/>confirmed point infinity<br/>Aborts exact supplied index"]
+        e7["INVALID_DEFINITION<br/>invalid_definition<br/>Schema, duplicate, semantic<br/>invariant, or catalogue error<br/>(C2 occurrence detail only<br/>exception to fixed msg)"]
+        e6 ~~~ e7
+    end
+
+    subgraph G4["4. Env and provider"]
+        direction LR
+        e8["ENVIRONMENT_FAILURE<br/>environment_failure<br/>Missing PHP facility, algorithm,<br/>64-bit width, or selected<br/>provider dependency"]
+        e9["PROVIDER_FAILURE<br/>provider_failure<br/>Unexpected vendor throw, wrong<br/>output width/shape/identity,<br/>or broken provider contract"]
+        e8 ~~~ e9
+    end
+
+    subgraph G5["5. Owned boundaries"]
+        direction LR
+        e10["INTERNAL_FAILURE<br/>internal_failure<br/>3.1A/3.2A owned-code defect:<br/>infinity compressedPublicKey,<br/>missing 5B entry, frame slot,<br/>unexpected owned Error"]
+        b1["Non-enum boundary (3.3A)<br/>BadMethodCallException<br/>serialize / unserialize on<br/>immutable values blocked<br/>(not FailureReason)"]
+        b2["Removed by PIP00061<br/>INVALID_ACCOUNT_SOURCE<br/>MISSING_ACCOUNT_MAPPING<br/>Removed from active taxonomy<br/>(no longer emitted)"]
+        e10 ~~~ b1 ~~~ b2
+    end
+
+    G1 ~~~ G2 ~~~ G3 ~~~ G4 ~~~ G5
+
+    classDef input fill:#fff8e6,stroke:#b7791f,stroke-width:1.5px,color:#4a2f06
+    classDef child fill:#f3edff,stroke:#6b46c1,stroke-width:1.5px,color:#2a1a5e
+    classDef prov fill:#eaf2ff,stroke:#2456a6,stroke-width:1.5px,color:#14233b
+    classDef internal fill:#fff0ee,stroke:#b33d32,stroke-width:1.5px,color:#57231e
+    classDef gone fill:#f1f5f9,stroke:#64748b,stroke-width:1.5px,color:#475569
+
+    class e1,e2,e3,e4,e5 input
+    class e6,e7 child
+    class e8,e9 prov
+    class e10,b1 internal
+    class b2 gone
