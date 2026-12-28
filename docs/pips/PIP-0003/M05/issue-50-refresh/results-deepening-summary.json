@@ -1,0 +1,1785 @@
+{
+  "probe_sources_sha256": {
+    "docs/pips/PIP-0003/M05/issue-50-refresh/run-deepening-frontiers.py": "f13f0149241ade02f20ab7d589cf89cd0f40ebedb745670cc88eecd6580ec87c",
+    "docs/pips/PIP-0003/M05/issue-50-refresh/probe-deepening-frontiers.php": "c8cb027162e7d8a19cc8f6655c2b09a3741eec40e87ba9fa1706e7a27cc464ce",
+    "docs/pips/PIP-0003/M05/issue-50-refresh/probe-bech32-startup.php": "d3a8109529f17426f3b0b88ea2eb9a7c6be2402b1c10d16dd831677c64646a13",
+    "docs/pips/PIP-0003/M05/provider-graph-probe.php": "5706d594d386d8e269e13ce2a58ffef110d006a5084c0187c36081259d353ec2",
+    "docs/pips/PIP-0003/M03/ckdpub-composition-probe.php": "4e06a70915053f962d3391c6ccdb5d407cb9f7c9093651627537c86816b6de4b",
+    "docs/pips/PIP-0003/M03/ecc-official-invalid-points.json": "b0fc8df35f9ce24ee6fe9adaddbf58602a1b251d82d34da7cbec997bc9b9c787",
+    "docs/pips/PIP-0003/M03/native-probe-php83.json": "a51e5ea39087490c348bcd6551f187feb2b2ec9d985f4c60493d898d88abc825",
+    "docs/pips/PIP-0003/M03/ckdpub-public-fixtures.json": "a62ab4f3501b6a4f1d79a7e003ca36580b357eddb09afda1f968d32d3e83e70f",
+    "docs/pips/PIP-0003/M03/ckdpub-comparison.json": "d426cccde88386f27aba044f159d92250424220de072133dceb769e6319c009b",
+    "docs/pips/PIP-0003/M03/php-parser-fault-comparison.json": "bb773ef8c95a1ed9a771b2226eb16ed4078ea7afe3bc44fd9710bea588848d79",
+    "docs/pips/PIP-0003/M03/hash-fault-comparison.json": "a76e837e087bf592cdafd8a7679db0544be4b64f6e5bdfe8c523bb1168a70aac",
+    "docs/pips/PIP-0003/M03/common-mode-comparison.json": "acf78bc9ec3d90185c6c9d3f5cf5a35431b2bd8d9017f5145351ffbb3d30f548",
+    "docs/pips/PIP-0003/M00/reviews/bitwasp-public-derivation/bip-0032.mediawiki": "e5e00a8289db2f681052cf24a745320afc225e66b25d1e489a7c884d2fc7f11f"
+  },
+  "lock_sha256": {
+    "paragonie-2.6.1-bitwasp": "95585571da1a8400ccc4fd0fed02be1f009d9535984f0e8cde0beae798284ff4",
+    "paragonie-2.6.1-cardano": "f7a8e570bcc4fccbf6982d2bc6b8050f2e1f1ca4982fd156e848925620ff9eb7",
+    "paragonie-2.6.1-brooksyang": "e71b7b0a2ea842b02d535c709dcd795781e9f078f5a4f702183bc7abbf636b67",
+    "simplito-1.0.13-bitwasp": "2cab87bcf57bcc13aa71b458532efeb31331ef37d36e0d58ea7ff2a8dddea28e"
+  },
+  "passed": true,
+  "failures": [],
+  "runtimes": {
+    "php83": {
+      "image_id": "ac241017cf12d530cd7ffe845dbd681168bffcd81a597467260b4864d0c9f700",
+      "php": "8.3.36",
+      "frontier_a": {
+        "simplito_raw_x_over_field": {
+          "kind": "point",
+          "validate_result": true,
+          "value": "0200000000000000000000000000000000000000000000000000000001000003d0",
+          "matches_input": false
+        },
+        "simplito_admit_x_over_field": {
+          "kind": "malformed_point"
+        },
+        "simplito_c3_zero_tweak_invalid_count": 10,
+        "paragonie_cold_bench": {
+          "cold_autoload": {
+            "wall_us": 7839.301,
+            "retained_delta_bytes": 854224,
+            "peak_delta_bytes": 990072
+          },
+          "cold_provider_init": {
+            "wall_us": 4458.32,
+            "retained_delta_bytes": 488264,
+            "peak_delta_bytes": 140824
+          },
+          "cold_first_hop": {
+            "wall_us": 13441.661,
+            "retained_delta_bytes": 71520,
+            "peak_delta_bytes": 48488
+          },
+          "total_cold_peak_delta_bytes": 1179384,
+          "total_cold_retained_delta_bytes": 1414008,
+          "loaded_vendor_files_count": 36,
+          "steady_state": {
+            "admit_us": {
+              "iterations": 50,
+              "min_us": 32.24,
+              "median_us": 34.177,
+              "p95_us": 42.467,
+              "max_us": 62.412
+            },
+            "tweak_1hop_us": {
+              "iterations": 50,
+              "min_us": 8122.592,
+              "median_us": 8598.219,
+              "p95_us": 8973.571,
+              "max_us": 10109.661
+            },
+            "ckdpub_2hop_us": {
+              "iterations": 50,
+              "min_us": 68596.888,
+              "median_us": 70751.227,
+              "p95_us": 74659.167,
+              "max_us": 78958.679
+            }
+          }
+        },
+        "simplito_cold_bench": {
+          "cold_autoload": {
+            "wall_us": 1155.946,
+            "retained_delta_bytes": 100160,
+            "peak_delta_bytes": 0
+          },
+          "cold_provider_init": {
+            "wall_us": 7531.376,
+            "retained_delta_bytes": 864448,
+            "peak_delta_bytes": 775312
+          },
+          "cold_first_hop": {
+            "wall_us": 1535.924,
+            "retained_delta_bytes": 163384,
+            "peak_delta_bytes": 204576
+          },
+          "total_cold_peak_delta_bytes": 979888,
+          "total_cold_retained_delta_bytes": 1127992,
+          "loaded_vendor_files_count": 19,
+          "steady_state": {
+            "admit_us": {
+              "iterations": 50,
+              "min_us": 134.515,
+              "median_us": 141.272,
+              "p95_us": 153.521,
+              "max_us": 188.77
+            },
+            "tweak_1hop_us": {
+              "iterations": 50,
+              "min_us": 185.513,
+              "median_us": 198.624,
+              "p95_us": 214.379,
+              "max_us": 229.617
+            },
+            "ckdpub_2hop_us": {
+              "iterations": 50,
+              "min_us": 3434.158,
+              "median_us": 3655.831,
+              "p95_us": 3776.353,
+              "max_us": 3918.356
+            }
+          }
+        }
+      },
+      "frontier_b": {
+        "all_ones_checksum_bypass_probe": {
+          "PhpEncoder": {
+            "1_char": {
+              "status": "exception",
+              "class": "RuntimeException",
+              "message_utf8_valid": true,
+              "message": "Checksum \"00\" does not match the expected \"5df6e0e2\"",
+              "message_hex": null
+            },
+            "5_chars": {
+              "status": "exception",
+              "class": "RuntimeException",
+              "message_utf8_valid": true,
+              "message": "Checksum \"00000000\" does not match the expected \"1406e058\"",
+              "message_hex": null
+            },
+            "8_chars": {
+              "status": "exception",
+              "class": "RuntimeException",
+              "message_utf8_valid": true,
+              "message": "Checksum \"00000000\" does not match the expected \"8cb90125\"",
+              "message_hex": null
+            },
+            "82_chars": {
+              "status": "exception",
+              "class": "RuntimeException",
+              "message_utf8_valid": true,
+              "message": "Checksum \"00000000\" does not match the expected \"96d3dd0d\"",
+              "message_hex": null
+            }
+          },
+          "GmpEncoder": {
+            "1_char": {
+              "status": "returned",
+              "returned_hex": "00",
+              "returned_len": 1,
+              "returned_ascii": null
+            },
+            "5_chars": {
+              "status": "returned",
+              "returned_hex": "0000000000",
+              "returned_len": 5,
+              "returned_ascii": null
+            },
+            "8_chars": {
+              "status": "returned",
+              "returned_hex": "0000000000000000",
+              "returned_len": 8,
+              "returned_ascii": null
+            },
+            "82_chars": {
+              "status": "returned",
+              "returned_hex": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+              "returned_len": 82,
+              "returned_ascii": null
+            }
+          }
+        },
+        "malformed_input_matrix": {
+          "PhpEncoder": {
+            "raw": {
+              "empty": {
+                "status": "returned",
+                "returned_hex": "",
+                "returned_len": 0,
+                "returned_ascii": null
+              },
+              "char_0": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"0\"",
+                "message_hex": null
+              },
+              "char_O": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"O\"",
+                "message_hex": null
+              },
+              "char_I": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"I\"",
+                "message_hex": null
+              },
+              "char_l": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"l\"",
+                "message_hex": null
+              },
+              "nul_byte": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"\u0000\"",
+                "message_hex": null
+              },
+              "non_ascii_e_acute": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": false,
+                "message": null,
+                "message_hex": "4461746120636f6e7461696e7320696e76616c696420636861726163746572732022a9c322"
+              },
+              "corrupt_xpub": {
+                "status": "returned",
+                "returned_hex": "0488b21e000000000000000000873dff81c02f525623fd1fe5167eac3a55a049de3d314bb42ee227ffed37d5080339a36013301597daef41fbe593a02cc513d0b55527ec2df1050e2e8ff49c85c2ab473b1a",
+                "returned_len": 82,
+                "returned_ascii": null
+              }
+            },
+            "checked": {
+              "empty": {
+                "status": "returned",
+                "returned_hex": "",
+                "returned_len": 0,
+                "returned_ascii": null
+              },
+              "char_0": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"0\"",
+                "message_hex": null
+              },
+              "char_O": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"O\"",
+                "message_hex": null
+              },
+              "char_I": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"I\"",
+                "message_hex": null
+              },
+              "char_l": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"l\"",
+                "message_hex": null
+              },
+              "nul_byte": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"\u0000\"",
+                "message_hex": null
+              },
+              "non_ascii_e_acute": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": false,
+                "message": null,
+                "message_hex": "4461746120636f6e7461696e7320696e76616c696420636861726163746572732022a9c322"
+              },
+              "corrupt_xpub": {
+                "status": "exception",
+                "class": "RuntimeException",
+                "message_utf8_valid": true,
+                "message": "Checksum \"ab473b1a\" does not match the expected \"ab473b21\"",
+                "message_hex": null
+              }
+            }
+          },
+          "GmpEncoder": {
+            "raw": {
+              "empty": {
+                "status": "returned",
+                "returned_hex": "",
+                "returned_len": 0,
+                "returned_ascii": null
+              },
+              "char_0": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"0\"",
+                "message_hex": null
+              },
+              "char_O": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"O\"",
+                "message_hex": null
+              },
+              "char_I": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"I\"",
+                "message_hex": null
+              },
+              "char_l": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"l\"",
+                "message_hex": null
+              },
+              "nul_byte": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"\u0000\"",
+                "message_hex": null
+              },
+              "non_ascii_e_acute": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": false,
+                "message": null,
+                "message_hex": "4461746120636f6e7461696e7320696e76616c696420636861726163746572732022a9c322"
+              },
+              "corrupt_xpub": {
+                "status": "returned",
+                "returned_hex": "0488b21e000000000000000000873dff81c02f525623fd1fe5167eac3a55a049de3d314bb42ee227ffed37d5080339a36013301597daef41fbe593a02cc513d0b55527ec2df1050e2e8ff49c85c2ab473b1a",
+                "returned_len": 82,
+                "returned_ascii": null
+              }
+            },
+            "checked": {
+              "empty": {
+                "status": "returned",
+                "returned_hex": "",
+                "returned_len": 0,
+                "returned_ascii": null
+              },
+              "char_0": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"0\"",
+                "message_hex": null
+              },
+              "char_O": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"O\"",
+                "message_hex": null
+              },
+              "char_I": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"I\"",
+                "message_hex": null
+              },
+              "char_l": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"l\"",
+                "message_hex": null
+              },
+              "nul_byte": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"\u0000\"",
+                "message_hex": null
+              },
+              "non_ascii_e_acute": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": false,
+                "message": null,
+                "message_hex": "4461746120636f6e7461696e7320696e76616c696420636861726163746572732022a9c322"
+              },
+              "corrupt_xpub": {
+                "status": "exception",
+                "class": "RuntimeException",
+                "message_utf8_valid": true,
+                "message": "Checksum \"ab473b1a\" does not match the expected \"ab473b21\"",
+                "message_hex": null
+              }
+            }
+          }
+        },
+        "performance_200_iter": {
+          "PhpEncoder": {
+            "decode_xpub_checked_us": {
+              "iterations": 200,
+              "min_us": 987.536,
+              "median_us": 1124.32,
+              "p95_us": 1179.785,
+              "max_us": 1246.517
+            },
+            "encode_p2pkh_checked_us": {
+              "iterations": 200,
+              "min_us": 9.506,
+              "median_us": 10.299,
+              "p95_us": 11.515,
+              "max_us": 24.654
+            }
+          },
+          "GmpEncoder": {
+            "decode_xpub_checked_us": {
+              "iterations": 200,
+              "min_us": 10.693,
+              "median_us": 11.642,
+              "p95_us": 22.253,
+              "max_us": 31.728
+            },
+            "encode_p2pkh_checked_us": {
+              "iterations": 200,
+              "min_us": 3.417,
+              "median_us": 3.779,
+              "p95_us": 3.854,
+              "max_us": 14.912
+            }
+          }
+        }
+      },
+      "frontier_c": {
+        "bitwasp": {
+          "ordinary": {
+            "all_phases_completed": true,
+            "first_failing_phase": null,
+            "diagnostic_count": 0,
+            "stderr_bytes": 0,
+            "encode_200_median_us": 17.464,
+            "encode_200_p95_us": 18.864,
+            "autoload_peak_delta_bytes": 980384,
+            "total_cold_peak_delta_bytes": 980384,
+            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+            "license_check": {
+              "package": "bitwasp/bech32",
+              "found": false,
+              "files": []
+            }
+          },
+          "strict_pre_autoload": {
+            "all_phases_completed": true,
+            "first_failing_phase": null,
+            "diagnostic_count": 0,
+            "stderr_bytes": 0,
+            "encode_200_median_us": 16.764,
+            "encode_200_p95_us": 17.126,
+            "autoload_peak_delta_bytes": 980384,
+            "total_cold_peak_delta_bytes": 980384,
+            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+            "license_check": {
+              "package": "bitwasp/bech32",
+              "found": false,
+              "files": []
+            }
+          },
+          "strict_post_autoload": {
+            "all_phases_completed": true,
+            "first_failing_phase": null,
+            "diagnostic_count": 0,
+            "stderr_bytes": 0,
+            "encode_200_median_us": 16.722,
+            "encode_200_p95_us": 16.996,
+            "autoload_peak_delta_bytes": 980384,
+            "total_cold_peak_delta_bytes": 980384,
+            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+            "license_check": {
+              "package": "bitwasp/bech32",
+              "found": false,
+              "files": []
+            }
+          }
+        },
+        "cardano": {
+          "ordinary": {
+            "all_phases_completed": true,
+            "first_failing_phase": null,
+            "diagnostic_count": 0,
+            "stderr_bytes": 0,
+            "encode_200_median_us": 21.29,
+            "encode_200_p95_us": 21.578,
+            "autoload_peak_delta_bytes": 980240,
+            "total_cold_peak_delta_bytes": 980240,
+            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+            "license_check": {
+              "package": "cardano-php/bech32",
+              "found": true,
+              "files": [
+                "LICENSE"
+              ]
+            }
+          },
+          "strict_pre_autoload": {
+            "all_phases_completed": true,
+            "first_failing_phase": null,
+            "diagnostic_count": 0,
+            "stderr_bytes": 0,
+            "encode_200_median_us": 22.719,
+            "encode_200_p95_us": 23.704,
+            "autoload_peak_delta_bytes": 980240,
+            "total_cold_peak_delta_bytes": 980240,
+            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+            "license_check": {
+              "package": "cardano-php/bech32",
+              "found": true,
+              "files": [
+                "LICENSE"
+              ]
+            }
+          },
+          "strict_post_autoload": {
+            "all_phases_completed": true,
+            "first_failing_phase": null,
+            "diagnostic_count": 0,
+            "stderr_bytes": 0,
+            "encode_200_median_us": 18.859,
+            "encode_200_p95_us": 28.318,
+            "autoload_peak_delta_bytes": 980240,
+            "total_cold_peak_delta_bytes": 980240,
+            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+            "license_check": {
+              "package": "cardano-php/bech32",
+              "found": true,
+              "files": [
+                "LICENSE"
+              ]
+            }
+          }
+        },
+        "brooksyang": {
+          "ordinary": {
+            "all_phases_completed": true,
+            "first_failing_phase": null,
+            "diagnostic_count": 0,
+            "stderr_bytes": 0,
+            "encode_200_median_us": 18.223,
+            "encode_200_p95_us": 20.447,
+            "autoload_peak_delta_bytes": 980576,
+            "total_cold_peak_delta_bytes": 980576,
+            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+            "license_check": {
+              "package": "brooksyang/bech32m",
+              "found": false,
+              "files": []
+            }
+          },
+          "strict_pre_autoload": {
+            "all_phases_completed": true,
+            "first_failing_phase": null,
+            "diagnostic_count": 0,
+            "stderr_bytes": 0,
+            "encode_200_median_us": 18.998,
+            "encode_200_p95_us": 19.404,
+            "autoload_peak_delta_bytes": 980576,
+            "total_cold_peak_delta_bytes": 980576,
+            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+            "license_check": {
+              "package": "brooksyang/bech32m",
+              "found": false,
+              "files": []
+            }
+          },
+          "strict_post_autoload": {
+            "all_phases_completed": true,
+            "first_failing_phase": null,
+            "diagnostic_count": 0,
+            "stderr_bytes": 0,
+            "encode_200_median_us": 18.64,
+            "encode_200_p95_us": 19.267,
+            "autoload_peak_delta_bytes": 980576,
+            "total_cold_peak_delta_bytes": 980576,
+            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+            "license_check": {
+              "package": "brooksyang/bech32m",
+              "found": false,
+              "files": []
+            }
+          }
+        }
+      }
+    },
+    "php84": {
+      "image_id": "08e98c2f508055b222a30114548b271f27af2c030d93839d9d1dd10bf0fc319b",
+      "php": "8.4.27",
+      "frontier_a": {
+        "simplito_raw_x_over_field": {
+          "kind": "point",
+          "validate_result": true,
+          "value": "0200000000000000000000000000000000000000000000000000000001000003d0",
+          "matches_input": false
+        },
+        "simplito_admit_x_over_field": {
+          "kind": "malformed_point"
+        },
+        "simplito_c3_zero_tweak_invalid_count": 10,
+        "paragonie_cold_bench": {
+          "cold_autoload": {
+            "wall_us": 5898.659,
+            "retained_delta_bytes": 852856,
+            "peak_delta_bytes": 987160
+          },
+          "cold_provider_init": {
+            "wall_us": 3563.671,
+            "retained_delta_bytes": 491768,
+            "peak_delta_bytes": 142472
+          },
+          "cold_first_hop": {
+            "wall_us": 11108.939,
+            "retained_delta_bytes": 71776,
+            "peak_delta_bytes": 48744
+          },
+          "total_cold_peak_delta_bytes": 1178376,
+          "total_cold_retained_delta_bytes": 1416400,
+          "loaded_vendor_files_count": 35,
+          "steady_state": {
+            "admit_us": {
+              "iterations": 50,
+              "min_us": 27.962,
+              "median_us": 28.4,
+              "p95_us": 33.26,
+              "max_us": 42.901
+            },
+            "tweak_1hop_us": {
+              "iterations": 50,
+              "min_us": 7993.515,
+              "median_us": 8879.479,
+              "p95_us": 9552.477,
+              "max_us": 11177.908
+            },
+            "ckdpub_2hop_us": {
+              "iterations": 50,
+              "min_us": 69365.42,
+              "median_us": 71206.988,
+              "p95_us": 75171.258,
+              "max_us": 76915.239
+            }
+          }
+        },
+        "simplito_cold_bench": {
+          "cold_autoload": {
+            "wall_us": 1982.873,
+            "retained_delta_bytes": 105280,
+            "peak_delta_bytes": 0
+          },
+          "cold_provider_init": {
+            "wall_us": 12423.379,
+            "retained_delta_bytes": 942192,
+            "peak_delta_bytes": 854776
+          },
+          "cold_first_hop": {
+            "wall_us": 2478.475,
+            "retained_delta_bytes": 98120,
+            "peak_delta_bytes": 139304
+          },
+          "total_cold_peak_delta_bytes": 994080,
+          "total_cold_retained_delta_bytes": 1145592,
+          "loaded_vendor_files_count": 19,
+          "steady_state": {
+            "admit_us": {
+              "iterations": 50,
+              "min_us": 190.068,
+              "median_us": 209.325,
+              "p95_us": 240.738,
+              "max_us": 265.733
+            },
+            "tweak_1hop_us": {
+              "iterations": 50,
+              "min_us": 244.691,
+              "median_us": 267.906,
+              "p95_us": 297.011,
+              "max_us": 314.071
+            },
+            "ckdpub_2hop_us": {
+              "iterations": 50,
+              "min_us": 3279.786,
+              "median_us": 3788.402,
+              "p95_us": 4143.086,
+              "max_us": 4508.821
+            }
+          }
+        }
+      },
+      "frontier_b": {
+        "all_ones_checksum_bypass_probe": {
+          "PhpEncoder": {
+            "1_char": {
+              "status": "exception",
+              "class": "RuntimeException",
+              "message_utf8_valid": true,
+              "message": "Checksum \"00\" does not match the expected \"5df6e0e2\"",
+              "message_hex": null
+            },
+            "5_chars": {
+              "status": "exception",
+              "class": "RuntimeException",
+              "message_utf8_valid": true,
+              "message": "Checksum \"00000000\" does not match the expected \"1406e058\"",
+              "message_hex": null
+            },
+            "8_chars": {
+              "status": "exception",
+              "class": "RuntimeException",
+              "message_utf8_valid": true,
+              "message": "Checksum \"00000000\" does not match the expected \"8cb90125\"",
+              "message_hex": null
+            },
+            "82_chars": {
+              "status": "exception",
+              "class": "RuntimeException",
+              "message_utf8_valid": true,
+              "message": "Checksum \"00000000\" does not match the expected \"96d3dd0d\"",
+              "message_hex": null
+            }
+          },
+          "GmpEncoder": {
+            "1_char": {
+              "status": "returned",
+              "returned_hex": "00",
+              "returned_len": 1,
+              "returned_ascii": null
+            },
+            "5_chars": {
+              "status": "returned",
+              "returned_hex": "0000000000",
+              "returned_len": 5,
+              "returned_ascii": null
+            },
+            "8_chars": {
+              "status": "returned",
+              "returned_hex": "0000000000000000",
+              "returned_len": 8,
+              "returned_ascii": null
+            },
+            "82_chars": {
+              "status": "returned",
+              "returned_hex": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+              "returned_len": 82,
+              "returned_ascii": null
+            }
+          }
+        },
+        "malformed_input_matrix": {
+          "PhpEncoder": {
+            "raw": {
+              "empty": {
+                "status": "returned",
+                "returned_hex": "",
+                "returned_len": 0,
+                "returned_ascii": null
+              },
+              "char_0": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"0\"",
+                "message_hex": null
+              },
+              "char_O": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"O\"",
+                "message_hex": null
+              },
+              "char_I": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"I\"",
+                "message_hex": null
+              },
+              "char_l": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"l\"",
+                "message_hex": null
+              },
+              "nul_byte": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"\u0000\"",
+                "message_hex": null
+              },
+              "non_ascii_e_acute": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": false,
+                "message": null,
+                "message_hex": "4461746120636f6e7461696e7320696e76616c696420636861726163746572732022a9c322"
+              },
+              "corrupt_xpub": {
+                "status": "returned",
+                "returned_hex": "0488b21e000000000000000000873dff81c02f525623fd1fe5167eac3a55a049de3d314bb42ee227ffed37d5080339a36013301597daef41fbe593a02cc513d0b55527ec2df1050e2e8ff49c85c2ab473b1a",
+                "returned_len": 82,
+                "returned_ascii": null
+              }
+            },
+            "checked": {
+              "empty": {
+                "status": "returned",
+                "returned_hex": "",
+                "returned_len": 0,
+                "returned_ascii": null
+              },
+              "char_0": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"0\"",
+                "message_hex": null
+              },
+              "char_O": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"O\"",
+                "message_hex": null
+              },
+              "char_I": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"I\"",
+                "message_hex": null
+              },
+              "char_l": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"l\"",
+                "message_hex": null
+              },
+              "nul_byte": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"\u0000\"",
+                "message_hex": null
+              },
+              "non_ascii_e_acute": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": false,
+                "message": null,
+                "message_hex": "4461746120636f6e7461696e7320696e76616c696420636861726163746572732022a9c322"
+              },
+              "corrupt_xpub": {
+                "status": "exception",
+                "class": "RuntimeException",
+                "message_utf8_valid": true,
+                "message": "Checksum \"ab473b1a\" does not match the expected \"ab473b21\"",
+                "message_hex": null
+              }
+            }
+          },
+          "GmpEncoder": {
+            "raw": {
+              "empty": {
+                "status": "returned",
+                "returned_hex": "",
+                "returned_len": 0,
+                "returned_ascii": null
+              },
+              "char_0": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"0\"",
+                "message_hex": null
+              },
+              "char_O": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"O\"",
+                "message_hex": null
+              },
+              "char_I": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"I\"",
+                "message_hex": null
+              },
+              "char_l": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"l\"",
+                "message_hex": null
+              },
+              "nul_byte": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"\u0000\"",
+                "message_hex": null
+              },
+              "non_ascii_e_acute": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": false,
+                "message": null,
+                "message_hex": "4461746120636f6e7461696e7320696e76616c696420636861726163746572732022a9c322"
+              },
+              "corrupt_xpub": {
+                "status": "returned",
+                "returned_hex": "0488b21e000000000000000000873dff81c02f525623fd1fe5167eac3a55a049de3d314bb42ee227ffed37d5080339a36013301597daef41fbe593a02cc513d0b55527ec2df1050e2e8ff49c85c2ab473b1a",
+                "returned_len": 82,
+                "returned_ascii": null
+              }
+            },
+            "checked": {
+              "empty": {
+                "status": "returned",
+                "returned_hex": "",
+                "returned_len": 0,
+                "returned_ascii": null
+              },
+              "char_0": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"0\"",
+                "message_hex": null
+              },
+              "char_O": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"O\"",
+                "message_hex": null
+              },
+              "char_I": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"I\"",
+                "message_hex": null
+              },
+              "char_l": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"l\"",
+                "message_hex": null
+              },
+              "nul_byte": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"\u0000\"",
+                "message_hex": null
+              },
+              "non_ascii_e_acute": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": false,
+                "message": null,
+                "message_hex": "4461746120636f6e7461696e7320696e76616c696420636861726163746572732022a9c322"
+              },
+              "corrupt_xpub": {
+                "status": "exception",
+                "class": "RuntimeException",
+                "message_utf8_valid": true,
+                "message": "Checksum \"ab473b1a\" does not match the expected \"ab473b21\"",
+                "message_hex": null
+              }
+            }
+          }
+        },
+        "performance_200_iter": {
+          "PhpEncoder": {
+            "decode_xpub_checked_us": {
+              "iterations": 200,
+              "min_us": 1023.491,
+              "median_us": 1125.208,
+              "p95_us": 1367.959,
+              "max_us": 2405.279
+            },
+            "encode_p2pkh_checked_us": {
+              "iterations": 200,
+              "min_us": 9.137,
+              "median_us": 9.797,
+              "p95_us": 20.513,
+              "max_us": 38.108
+            }
+          },
+          "GmpEncoder": {
+            "decode_xpub_checked_us": {
+              "iterations": 200,
+              "min_us": 5.906,
+              "median_us": 6.359,
+              "p95_us": 6.519,
+              "max_us": 38.854
+            },
+            "encode_p2pkh_checked_us": {
+              "iterations": 200,
+              "min_us": 3.222,
+              "median_us": 3.269,
+              "p95_us": 3.735,
+              "max_us": 15.494
+            }
+          }
+        }
+      },
+      "frontier_c": {
+        "bitwasp": {
+          "ordinary": {
+            "all_phases_completed": true,
+            "first_failing_phase": null,
+            "diagnostic_count": 0,
+            "stderr_bytes": 0,
+            "encode_200_median_us": 26.357,
+            "encode_200_p95_us": 29.081,
+            "autoload_peak_delta_bytes": 977472,
+            "total_cold_peak_delta_bytes": 977472,
+            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+            "license_check": {
+              "package": "bitwasp/bech32",
+              "found": false,
+              "files": []
+            }
+          },
+          "strict_pre_autoload": {
+            "all_phases_completed": true,
+            "first_failing_phase": null,
+            "diagnostic_count": 0,
+            "stderr_bytes": 0,
+            "encode_200_median_us": 23.52,
+            "encode_200_p95_us": 23.901,
+            "autoload_peak_delta_bytes": 977472,
+            "total_cold_peak_delta_bytes": 977472,
+            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+            "license_check": {
+              "package": "bitwasp/bech32",
+              "found": false,
+              "files": []
+            }
+          },
+          "strict_post_autoload": {
+            "all_phases_completed": true,
+            "first_failing_phase": null,
+            "diagnostic_count": 0,
+            "stderr_bytes": 0,
+            "encode_200_median_us": 19.202,
+            "encode_200_p95_us": 20.259,
+            "autoload_peak_delta_bytes": 977472,
+            "total_cold_peak_delta_bytes": 977472,
+            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+            "license_check": {
+              "package": "bitwasp/bech32",
+              "found": false,
+              "files": []
+            }
+          }
+        },
+        "cardano": {
+          "ordinary": {
+            "all_phases_completed": true,
+            "first_failing_phase": null,
+            "diagnostic_count": 0,
+            "stderr_bytes": 0,
+            "encode_200_median_us": 21.293,
+            "encode_200_p95_us": 23.128,
+            "autoload_peak_delta_bytes": 977328,
+            "total_cold_peak_delta_bytes": 977328,
+            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+            "license_check": {
+              "package": "cardano-php/bech32",
+              "found": true,
+              "files": [
+                "LICENSE"
+              ]
+            }
+          },
+          "strict_pre_autoload": {
+            "all_phases_completed": true,
+            "first_failing_phase": null,
+            "diagnostic_count": 0,
+            "stderr_bytes": 0,
+            "encode_200_median_us": 22.897,
+            "encode_200_p95_us": 31.059,
+            "autoload_peak_delta_bytes": 977328,
+            "total_cold_peak_delta_bytes": 977328,
+            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+            "license_check": {
+              "package": "cardano-php/bech32",
+              "found": true,
+              "files": [
+                "LICENSE"
+              ]
+            }
+          },
+          "strict_post_autoload": {
+            "all_phases_completed": true,
+            "first_failing_phase": null,
+            "diagnostic_count": 0,
+            "stderr_bytes": 0,
+            "encode_200_median_us": 30.954,
+            "encode_200_p95_us": 33.887,
+            "autoload_peak_delta_bytes": 977328,
+            "total_cold_peak_delta_bytes": 977328,
+            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+            "license_check": {
+              "package": "cardano-php/bech32",
+              "found": true,
+              "files": [
+                "LICENSE"
+              ]
+            }
+          }
+        },
+        "brooksyang": {
+          "ordinary": {
+            "all_phases_completed": true,
+            "first_failing_phase": null,
+            "diagnostic_count": 0,
+            "stderr_bytes": 0,
+            "encode_200_median_us": 15.552,
+            "encode_200_p95_us": 16.23,
+            "autoload_peak_delta_bytes": 977664,
+            "total_cold_peak_delta_bytes": 977664,
+            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+            "license_check": {
+              "package": "brooksyang/bech32m",
+              "found": false,
+              "files": []
+            }
+          },
+          "strict_pre_autoload": {
+            "all_phases_completed": true,
+            "first_failing_phase": null,
+            "diagnostic_count": 0,
+            "stderr_bytes": 0,
+            "encode_200_median_us": 18.19,
+            "encode_200_p95_us": 22.41,
+            "autoload_peak_delta_bytes": 977664,
+            "total_cold_peak_delta_bytes": 977664,
+            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+            "license_check": {
+              "package": "brooksyang/bech32m",
+              "found": false,
+              "files": []
+            }
+          },
+          "strict_post_autoload": {
+            "all_phases_completed": true,
+            "first_failing_phase": null,
+            "diagnostic_count": 0,
+            "stderr_bytes": 0,
+            "encode_200_median_us": 17.032,
+            "encode_200_p95_us": 17.886,
+            "autoload_peak_delta_bytes": 977664,
+            "total_cold_peak_delta_bytes": 977664,
+            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+            "license_check": {
+              "package": "brooksyang/bech32m",
+              "found": false,
+              "files": []
+            }
+          }
+        }
+      }
+    },
+    "php85": {
+      "image_id": "72c1cdc1ac79c39dffd2237f1605f32e4a78d9b7169da3cadaa9e2425dceb252",
+      "php": "8.5.12",
+      "frontier_a": {
+        "simplito_raw_x_over_field": {
+          "kind": "point",
+          "validate_result": true,
+          "value": "0200000000000000000000000000000000000000000000000000000001000003d0",
+          "matches_input": false
+        },
+        "simplito_admit_x_over_field": {
+          "kind": "malformed_point"
+        },
+        "simplito_c3_zero_tweak_invalid_count": 10,
+        "paragonie_cold_bench": {
+          "cold_autoload": {
+            "wall_us": 6395.606,
+            "retained_delta_bytes": 854944,
+            "peak_delta_bytes": 988264
+          },
+          "cold_provider_init": {
+            "wall_us": 3512.191,
+            "retained_delta_bytes": 491856,
+            "peak_delta_bytes": 143608
+          },
+          "cold_first_hop": {
+            "wall_us": 9846.382,
+            "retained_delta_bytes": 71776,
+            "peak_delta_bytes": 48744
+          },
+          "total_cold_peak_delta_bytes": 1180616,
+          "total_cold_retained_delta_bytes": 1418576,
+          "loaded_vendor_files_count": 35,
+          "steady_state": {
+            "admit_us": {
+              "iterations": 50,
+              "min_us": 27.056,
+              "median_us": 27.563,
+              "p95_us": 35.364,
+              "max_us": 42.478
+            },
+            "tweak_1hop_us": {
+              "iterations": 50,
+              "min_us": 7661.413,
+              "median_us": 7989.555,
+              "p95_us": 8176.113,
+              "max_us": 8431.737
+            },
+            "ckdpub_2hop_us": {
+              "iterations": 50,
+              "min_us": 61137.689,
+              "median_us": 62309.278,
+              "p95_us": 64017.84,
+              "max_us": 65610.433
+            }
+          }
+        },
+        "simplito_cold_bench": {
+          "cold_autoload": {
+            "wall_us": 974.682,
+            "retained_delta_bytes": 105328,
+            "peak_delta_bytes": 0
+          },
+          "cold_provider_init": {
+            "wall_us": 6333.581,
+            "retained_delta_bytes": 942104,
+            "peak_delta_bytes": 854800
+          },
+          "cold_first_hop": {
+            "wall_us": 1359.172,
+            "retained_delta_bytes": 98144,
+            "peak_delta_bytes": 139328
+          },
+          "total_cold_peak_delta_bytes": 994128,
+          "total_cold_retained_delta_bytes": 1145576,
+          "loaded_vendor_files_count": 19,
+          "steady_state": {
+            "admit_us": {
+              "iterations": 50,
+              "min_us": 112.794,
+              "median_us": 118.002,
+              "p95_us": 129.031,
+              "max_us": 153.668
+            },
+            "tweak_1hop_us": {
+              "iterations": 50,
+              "min_us": 162.23,
+              "median_us": 181.663,
+              "p95_us": 208.584,
+              "max_us": 239.493
+            },
+            "ckdpub_2hop_us": {
+              "iterations": 50,
+              "min_us": 3126.518,
+              "median_us": 3392.52,
+              "p95_us": 3514.057,
+              "max_us": 3527.737
+            }
+          }
+        }
+      },
+      "frontier_b": {
+        "all_ones_checksum_bypass_probe": {
+          "PhpEncoder": {
+            "1_char": {
+              "status": "exception",
+              "class": "RuntimeException",
+              "message_utf8_valid": true,
+              "message": "Checksum \"00\" does not match the expected \"5df6e0e2\"",
+              "message_hex": null
+            },
+            "5_chars": {
+              "status": "exception",
+              "class": "RuntimeException",
+              "message_utf8_valid": true,
+              "message": "Checksum \"00000000\" does not match the expected \"1406e058\"",
+              "message_hex": null
+            },
+            "8_chars": {
+              "status": "exception",
+              "class": "RuntimeException",
+              "message_utf8_valid": true,
+              "message": "Checksum \"00000000\" does not match the expected \"8cb90125\"",
+              "message_hex": null
+            },
+            "82_chars": {
+              "status": "exception",
+              "class": "RuntimeException",
+              "message_utf8_valid": true,
+              "message": "Checksum \"00000000\" does not match the expected \"96d3dd0d\"",
+              "message_hex": null
+            }
+          },
+          "GmpEncoder": {
+            "1_char": {
+              "status": "returned",
+              "returned_hex": "00",
+              "returned_len": 1,
+              "returned_ascii": null
+            },
+            "5_chars": {
+              "status": "returned",
+              "returned_hex": "0000000000",
+              "returned_len": 5,
+              "returned_ascii": null
+            },
+            "8_chars": {
+              "status": "returned",
+              "returned_hex": "0000000000000000",
+              "returned_len": 8,
+              "returned_ascii": null
+            },
+            "82_chars": {
+              "status": "returned",
+              "returned_hex": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+              "returned_len": 82,
+              "returned_ascii": null
+            }
+          }
+        },
+        "malformed_input_matrix": {
+          "PhpEncoder": {
+            "raw": {
+              "empty": {
+                "status": "returned",
+                "returned_hex": "",
+                "returned_len": 0,
+                "returned_ascii": null
+              },
+              "char_0": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"0\"",
+                "message_hex": null
+              },
+              "char_O": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"O\"",
+                "message_hex": null
+              },
+              "char_I": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"I\"",
+                "message_hex": null
+              },
+              "char_l": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"l\"",
+                "message_hex": null
+              },
+              "nul_byte": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"\u0000\"",
+                "message_hex": null
+              },
+              "non_ascii_e_acute": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": false,
+                "message": null,
+                "message_hex": "4461746120636f6e7461696e7320696e76616c696420636861726163746572732022a9c322"
+              },
+              "corrupt_xpub": {
+                "status": "returned",
+                "returned_hex": "0488b21e000000000000000000873dff81c02f525623fd1fe5167eac3a55a049de3d314bb42ee227ffed37d5080339a36013301597daef41fbe593a02cc513d0b55527ec2df1050e2e8ff49c85c2ab473b1a",
+                "returned_len": 82,
+                "returned_ascii": null
+              }
+            },
+            "checked": {
+              "empty": {
+                "status": "returned",
+                "returned_hex": "",
+                "returned_len": 0,
+                "returned_ascii": null
+              },
+              "char_0": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"0\"",
+                "message_hex": null
+              },
+              "char_O": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"O\"",
+                "message_hex": null
+              },
+              "char_I": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"I\"",
+                "message_hex": null
+              },
+              "char_l": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"l\"",
+                "message_hex": null
+              },
+              "nul_byte": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"\u0000\"",
+                "message_hex": null
+              },
+              "non_ascii_e_acute": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": false,
+                "message": null,
+                "message_hex": "4461746120636f6e7461696e7320696e76616c696420636861726163746572732022a9c322"
+              },
+              "corrupt_xpub": {
+                "status": "exception",
+                "class": "RuntimeException",
+                "message_utf8_valid": true,
+                "message": "Checksum \"ab473b1a\" does not match the expected \"ab473b21\"",
+                "message_hex": null
+              }
+            }
+          },
+          "GmpEncoder": {
+            "raw": {
+              "empty": {
+                "status": "returned",
+                "returned_hex": "",
+                "returned_len": 0,
+                "returned_ascii": null
+              },
+              "char_0": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"0\"",
+                "message_hex": null
+              },
+              "char_O": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"O\"",
+                "message_hex": null
+              },
+              "char_I": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"I\"",
+                "message_hex": null
+              },
+              "char_l": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"l\"",
+                "message_hex": null
+              },
+              "nul_byte": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"\u0000\"",
+                "message_hex": null
+              },
+              "non_ascii_e_acute": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": false,
+                "message": null,
+                "message_hex": "4461746120636f6e7461696e7320696e76616c696420636861726163746572732022a9c322"
+              },
+              "corrupt_xpub": {
+                "status": "returned",
+                "returned_hex": "0488b21e000000000000000000873dff81c02f525623fd1fe5167eac3a55a049de3d314bb42ee227ffed37d5080339a36013301597daef41fbe593a02cc513d0b55527ec2df1050e2e8ff49c85c2ab473b1a",
+                "returned_len": 82,
+                "returned_ascii": null
+              }
+            },
+            "checked": {
+              "empty": {
+                "status": "returned",
+                "returned_hex": "",
+                "returned_len": 0,
+                "returned_ascii": null
+              },
+              "char_0": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"0\"",
+                "message_hex": null
+              },
+              "char_O": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"O\"",
+                "message_hex": null
+              },
+              "char_I": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"I\"",
+                "message_hex": null
+              },
+              "char_l": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"l\"",
+                "message_hex": null
+              },
+              "nul_byte": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": true,
+                "message": "Data contains invalid characters \"\u0000\"",
+                "message_hex": null
+              },
+              "non_ascii_e_acute": {
+                "status": "exception",
+                "class": "InvalidArgumentException",
+                "message_utf8_valid": false,
+                "message": null,
+                "message_hex": "4461746120636f6e7461696e7320696e76616c696420636861726163746572732022a9c322"
+              },
+              "corrupt_xpub": {
+                "status": "exception",
+                "class": "RuntimeException",
+                "message_utf8_valid": true,
+                "message": "Checksum \"ab473b1a\" does not match the expected \"ab473b21\"",
+                "message_hex": null
+              }
+            }
+          }
+        },
+        "performance_200_iter": {
+          "PhpEncoder": {
+            "decode_xpub_checked_us": {
+              "iterations": 200,
+              "min_us": 1004.094,
+              "median_us": 1166.222,
+              "p95_us": 1249.704,
+              "max_us": 1359.309
+            },
+            "encode_p2pkh_checked_us": {
+              "iterations": 200,
+              "min_us": 9.49,
+              "median_us": 9.642,
+              "p95_us": 9.822,
+              "max_us": 18.353
+            }
+          },
+          "GmpEncoder": {
+            "decode_xpub_checked_us": {
+              "iterations": 200,
+              "min_us": 5.935,
+              "median_us": 6.355,
+              "p95_us": 6.466,
+              "max_us": 24.464
+            },
+            "encode_p2pkh_checked_us": {
+              "iterations": 200,
+              "min_us": 3.452,
+              "median_us": 3.576,
+              "p95_us": 3.626,
+              "max_us": 15.227
+            }
+          }
+        }
+      },
+      "frontier_c": {
+        "bitwasp": {
+          "ordinary": {
+            "all_phases_completed": true,
+            "first_failing_phase": null,
+            "diagnostic_count": 0,
+            "stderr_bytes": 0,
+            "encode_200_median_us": 15.58,
+            "encode_200_p95_us": 16.103,
+            "autoload_peak_delta_bytes": 978576,
+            "total_cold_peak_delta_bytes": 978576,
+            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+            "license_check": {
+              "package": "bitwasp/bech32",
+              "found": false,
+              "files": []
+            }
+          },
+          "strict_pre_autoload": {
+            "all_phases_completed": true,
+            "first_failing_phase": null,
+            "diagnostic_count": 0,
+            "stderr_bytes": 0,
+            "encode_200_median_us": 18.457,
+            "encode_200_p95_us": 18.721,
+            "autoload_peak_delta_bytes": 978576,
+            "total_cold_peak_delta_bytes": 978576,
+            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+            "license_check": {
+              "package": "bitwasp/bech32",
+              "found": false,
+              "files": []
+            }
+          },
+          "strict_post_autoload": {
+            "all_phases_completed": true,
+            "first_failing_phase": null,
+            "diagnostic_count": 0,
+            "stderr_bytes": 0,
+            "encode_200_median_us": 16.219,
+            "encode_200_p95_us": 16.983,
+            "autoload_peak_delta_bytes": 978576,
+            "total_cold_peak_delta_bytes": 978576,
+            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+            "license_check": {
+              "package": "bitwasp/bech32",
+              "found": false,
+              "files": []
+            }
+          }
+        },
+        "cardano": {
+          "ordinary": {
+            "all_phases_completed": true,
+            "first_failing_phase": null,
+            "diagnostic_count": 0,
+            "stderr_bytes": 0,
+            "encode_200_median_us": 21.65,
+            "encode_200_p95_us": 21.977,
+            "autoload_peak_delta_bytes": 978432,
+            "total_cold_peak_delta_bytes": 978432,
+            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+            "license_check": {
+              "package": "cardano-php/bech32",
+              "found": true,
+              "files": [
+                "LICENSE"
+              ]
+            }
+          },
+          "strict_pre_autoload": {
+            "all_phases_completed": true,
+            "first_failing_phase": null,
+            "diagnostic_count": 0,
+            "stderr_bytes": 0,
+            "encode_200_median_us": 18.342,
+            "encode_200_p95_us": 29.245,
+            "autoload_peak_delta_bytes": 978432,
+            "total_cold_peak_delta_bytes": 978432,
+            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+            "license_check": {
+              "package": "cardano-php/bech32",
+              "found": true,
+              "files": [
+                "LICENSE"
+              ]
+            }
+          },
+          "strict_post_autoload": {
+            "all_phases_completed": true,
+            "first_failing_phase": null,
+            "diagnostic_count": 0,
+            "stderr_bytes": 0,
+            "encode_200_median_us": 22.314,
+            "encode_200_p95_us": 23.209,
+            "autoload_peak_delta_bytes": 978432,
+            "total_cold_peak_delta_bytes": 978432,
+            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+            "license_check": {
+              "package": "cardano-php/bech32",
+              "found": true,
+              "files": [
+                "LICENSE"
+              ]
+            }
+          }
+        },
+        "brooksyang": {
+          "ordinary": {
+            "all_phases_completed": true,
+            "first_failing_phase": null,
+            "diagnostic_count": 0,
+            "stderr_bytes": 0,
+            "encode_200_median_us": 17.618,
+            "encode_200_p95_us": 23.517,
+            "autoload_peak_delta_bytes": 978768,
+            "total_cold_peak_delta_bytes": 978768,
+            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+            "license_check": {
+              "package": "brooksyang/bech32m",
+              "found": false,
+              "files": []
+            }
+          },
+          "strict_pre_autoload": {
+            "all_phases_completed": true,
+            "first_failing_phase": null,
+            "diagnostic_count": 0,
+            "stderr_bytes": 0,
+            "encode_200_median_us": 17.748,
+            "encode_200_p95_us": 18.881,
+            "autoload_peak_delta_bytes": 978768,
+            "total_cold_peak_delta_bytes": 978768,
+            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+            "license_check": {
+              "package": "brooksyang/bech32m",
+              "found": false,
+              "files": []
+            }
+          },
+          "strict_post_autoload": {
+            "all_phases_completed": true,
+            "first_failing_phase": null,
+            "diagnostic_count": 0,
+            "stderr_bytes": 0,
+            "encode_200_median_us": 21.376,
+            "encode_200_p95_us": 21.798,
+            "autoload_peak_delta_bytes": 978768,
+            "total_cold_peak_delta_bytes": 978768,
+            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+            "license_check": {
+              "package": "brooksyang/bech32m",
+              "found": false,
+              "files": []
+            }
+          }
+        }
+      }
+    }
+  }
+}

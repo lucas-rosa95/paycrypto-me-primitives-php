@@ -1,0 +1,2240 @@
+{
+  "probe_sources_sha256": {
+    "docs/pips/PIP-0003/M05/issue-50-refresh/run-issue-50-refresh.py": "bf12005075eaacac78d28320c376194a3ac0cceeef0cd6c646880ebe47446a43",
+    "docs/pips/PIP-0003/M05/issue-50-refresh/probe-paragonie-refresh.php": "3995dbae54b092a1729b2a9b9a1c6306628a0723e0717b6e2e253c818cd6464c",
+    "docs/pips/PIP-0003/M05/issue-50-refresh/probe-bech32-startup.php": "d3a8109529f17426f3b0b88ea2eb9a7c6be2402b1c10d16dd831677c64646a13",
+    "docs/pips/PIP-0003/M05/provider-graph-probe.php": "5706d594d386d8e269e13ce2a58ffef110d006a5084c0187c36081259d353ec2",
+    "docs/pips/PIP-0003/M03/ckdpub-composition-probe.php": "4e06a70915053f962d3391c6ccdb5d407cb9f7c9093651627537c86816b6de4b",
+    "docs/pips/PIP-0003/M03/native-false-classifier.php": "3d8699edfb334256d7d730a39df921a15d4bb2217600212e34399f5a32056970",
+    "docs/pips/PIP-0003/M03/ecc-official-invalid-points.json": "b0fc8df35f9ce24ee6fe9adaddbf58602a1b251d82d34da7cbec997bc9b9c787",
+    "docs/pips/PIP-0003/M03/native-probe-php83.json": "a51e5ea39087490c348bcd6551f187feb2b2ec9d985f4c60493d898d88abc825",
+    "docs/pips/PIP-0003/M03/ckdpub-public-fixtures.json": "a62ab4f3501b6a4f1d79a7e003ca36580b357eddb09afda1f968d32d3e83e70f",
+    "docs/pips/PIP-0003/M03/ckdpub-comparison.json": "d426cccde88386f27aba044f159d92250424220de072133dceb769e6319c009b",
+    "docs/pips/PIP-0003/M03/php-parser-fault-comparison.json": "bb773ef8c95a1ed9a771b2226eb16ed4078ea7afe3bc44fd9710bea588848d79",
+    "docs/pips/PIP-0003/M03/hash-fault-comparison.json": "a76e837e087bf592cdafd8a7679db0544be4b64f6e5bdfe8c523bb1168a70aac",
+    "docs/pips/PIP-0003/M03/common-mode-comparison.json": "acf78bc9ec3d90185c6c9d3f5cf5a35431b2bd8d9017f5145351ffbb3d30f548",
+    "docs/pips/PIP-0003/M00/reviews/bitwasp-public-derivation/bip-0032.mediawiki": "e5e00a8289db2f681052cf24a745320afc225e66b25d1e489a7c884d2fc7f11f",
+    "docs/pips/PIP-0003/M04/codec-composition-probe.php": "9873af27b515dd80554d79ed89d6d248b3a216e59c535f16895ab81a6089e0b8"
+  },
+  "lock_sha256": {
+    "paragonie-bitwasp": "cd94f8b4019b4b973ca5af45510c483c82383288b80b1212149a1b0aba9a956c",
+    "paragonie-2.6.1-bitwasp": "95585571da1a8400ccc4fd0fed02be1f009d9535984f0e8cde0beae798284ff4",
+    "simplito-cjpgdk": "e89f88fd8e5cf38fd72c36cd5f5c31f23266f5a756037b110318a0cfd5f97d7c",
+    "paragonie-cardano": "c37a2596dd707a2cc594ae495c07ad95bd8a8708527c23eb1c875d932d18d746",
+    "paragonie-2.6.1-cardano": "f7a8e570bcc4fccbf6982d2bc6b8050f2e1f1ca4982fd156e848925620ff9eb7"
+  },
+  "runtimes": {
+    "php83": {
+      "image": "localhost/primitives-php83-m05-gmp:latest",
+      "image_id": "ac241017cf12d530cd7ffe845dbd681168bffcd81a597467260b4864d0c9f700",
+      "cross_graph_address_agreement": true,
+      "paragonie_260_vs_261": {
+        "bitwasp": {
+          "raw_provider_match": true,
+          "admit_match": true,
+          "tweaks_match": true,
+          "cross_tweaks_match": true,
+          "c3_regression_match": true,
+          "all_behavioral_sections_match": true,
+          "key_files_sha256_match": true,
+          "raw_provider_highlights": {
+            "2.6.0": {
+              "x_over_field": {
+                "kind": "point",
+                "value": "02ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                "matches_input": true
+              },
+              "x_at_field_prime": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              },
+              "x_field_prime_minus_one": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              },
+              "x_zero": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              }
+            },
+            "2.6.1": {
+              "x_over_field": {
+                "kind": "point",
+                "value": "02ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                "matches_input": true
+              },
+              "x_at_field_prime": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              },
+              "x_field_prime_minus_one": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              },
+              "x_zero": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              }
+            }
+          }
+        },
+        "cardano": {
+          "raw_provider_match": true,
+          "admit_match": true,
+          "tweaks_match": true,
+          "cross_tweaks_match": true,
+          "c3_regression_match": true,
+          "all_behavioral_sections_match": true,
+          "key_files_sha256_match": true,
+          "raw_provider_highlights": {
+            "2.6.0": {
+              "x_over_field": {
+                "kind": "point",
+                "value": "02ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                "matches_input": true
+              },
+              "x_at_field_prime": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              },
+              "x_field_prime_minus_one": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              },
+              "x_zero": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              }
+            },
+            "2.6.1": {
+              "x_over_field": {
+                "kind": "point",
+                "value": "02ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                "matches_input": true
+              },
+              "x_at_field_prime": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              },
+              "x_field_prime_minus_one": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              },
+              "x_zero": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              }
+            }
+          }
+        }
+      },
+      "startup_matrix": {
+        "paragonie-bitwasp": {
+          "ordinary": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed",
+                "note": "function-based autoload.files loaded in composer_startup; no separate class file"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "strict_pre_autoload": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed",
+                "note": "function-based autoload.files loaded in composer_startup; no separate class file"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "strict_post_autoload": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed",
+                "note": "function-based autoload.files loaded in composer_startup; no separate class file"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        },
+        "paragonie-2.6.1-bitwasp": {
+          "ordinary": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed",
+                "note": "function-based autoload.files loaded in composer_startup; no separate class file"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "strict_pre_autoload": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed",
+                "note": "function-based autoload.files loaded in composer_startup; no separate class file"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "strict_post_autoload": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed",
+                "note": "function-based autoload.files loaded in composer_startup; no separate class file"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        },
+        "simplito-cjpgdk": {
+          "ordinary": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "strict_pre_autoload": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "strict_post_autoload": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        },
+        "paragonie-cardano": {
+          "ordinary": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "strict_pre_autoload": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "strict_post_autoload": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        },
+        "paragonie-2.6.1-cardano": {
+          "ordinary": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "strict_pre_autoload": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "strict_post_autoload": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        }
+      }
+    },
+    "php84": {
+      "image": "localhost/primitives-php84-m05-gmp:latest",
+      "image_id": "08e98c2f508055b222a30114548b271f27af2c030d93839d9d1dd10bf0fc319b",
+      "cross_graph_address_agreement": true,
+      "paragonie_260_vs_261": {
+        "bitwasp": {
+          "raw_provider_match": true,
+          "admit_match": true,
+          "tweaks_match": true,
+          "cross_tweaks_match": true,
+          "c3_regression_match": true,
+          "all_behavioral_sections_match": true,
+          "key_files_sha256_match": true,
+          "raw_provider_highlights": {
+            "2.6.0": {
+              "x_over_field": {
+                "kind": "point",
+                "value": "02ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                "matches_input": true
+              },
+              "x_at_field_prime": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              },
+              "x_field_prime_minus_one": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              },
+              "x_zero": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              }
+            },
+            "2.6.1": {
+              "x_over_field": {
+                "kind": "point",
+                "value": "02ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                "matches_input": true
+              },
+              "x_at_field_prime": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              },
+              "x_field_prime_minus_one": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              },
+              "x_zero": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              }
+            }
+          }
+        },
+        "cardano": {
+          "raw_provider_match": true,
+          "admit_match": true,
+          "tweaks_match": true,
+          "cross_tweaks_match": true,
+          "c3_regression_match": true,
+          "all_behavioral_sections_match": true,
+          "key_files_sha256_match": true,
+          "raw_provider_highlights": {
+            "2.6.0": {
+              "x_over_field": {
+                "kind": "point",
+                "value": "02ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                "matches_input": true
+              },
+              "x_at_field_prime": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              },
+              "x_field_prime_minus_one": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              },
+              "x_zero": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              }
+            },
+            "2.6.1": {
+              "x_over_field": {
+                "kind": "point",
+                "value": "02ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                "matches_input": true
+              },
+              "x_at_field_prime": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              },
+              "x_field_prime_minus_one": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              },
+              "x_zero": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              }
+            }
+          }
+        }
+      },
+      "startup_matrix": {
+        "paragonie-bitwasp": {
+          "ordinary": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed",
+                "note": "function-based autoload.files loaded in composer_startup; no separate class file"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "strict_pre_autoload": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed",
+                "note": "function-based autoload.files loaded in composer_startup; no separate class file"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "strict_post_autoload": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed",
+                "note": "function-based autoload.files loaded in composer_startup; no separate class file"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        },
+        "paragonie-2.6.1-bitwasp": {
+          "ordinary": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed",
+                "note": "function-based autoload.files loaded in composer_startup; no separate class file"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "strict_pre_autoload": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed",
+                "note": "function-based autoload.files loaded in composer_startup; no separate class file"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "strict_post_autoload": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed",
+                "note": "function-based autoload.files loaded in composer_startup; no separate class file"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        },
+        "simplito-cjpgdk": {
+          "ordinary": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [
+              {
+                "phase": "composer_startup",
+                "severity": 8192,
+                "severity_name": "E_DEPRECATED",
+                "message": "bech32_decode(): Implicitly marking parameter $enc as nullable is deprecated, the explicit nullable type must be used instead",
+                "file": "/trial/vendor/cjpgdk/bech32/src/functions.php",
+                "line": 109
+              },
+              {
+                "phase": "class_loading",
+                "severity": 8192,
+                "severity_name": "E_DEPRECATED",
+                "message": "Bech32\\Bech32::decodeSegWit(): Implicitly marking parameter $enc as nullable is deprecated, the explicit nullable type must be used instead",
+                "file": "/trial/vendor/cjpgdk/bech32/src/Bech32.php",
+                "line": 38
+              },
+              {
+                "phase": "class_loading",
+                "severity": 8192,
+                "severity_name": "E_DEPRECATED",
+                "message": "Bech32\\Bech32::decode(): Implicitly marking parameter $enc as nullable is deprecated, the explicit nullable type must be used instead",
+                "file": "/trial/vendor/cjpgdk/bech32/src/Bech32.php",
+                "line": 85
+              }
+            ],
+            "diagnostic_count": 3,
+            "all_vectors_matched": true,
+            "stderr_bytes": 611,
+            "stderr_sha256": "0e3b7b2e555e87274d919222287252b50cea4cd7a994b8d8a9f31de5c4a91842"
+          },
+          "strict_pre_autoload": {
+            "composer_startup_completed": false,
+            "all_phases_completed": false,
+            "startup_completed": false,
+            "first_failing_phase": "composer_startup",
+            "phases": {
+              "composer_startup": {
+                "status": "failed",
+                "error_class": "ErrorException",
+                "message": "bech32_decode(): Implicitly marking parameter $enc as nullable is deprecated, the explicit nullable type must be used instead",
+                "file": "/trial/vendor/cjpgdk/bech32/src/functions.php",
+                "line": 109
+              },
+              "class_loading": {
+                "status": "unreached"
+              },
+              "first_valid_encode": {
+                "status": "unreached"
+              }
+            },
+            "diagnostics": [
+              {
+                "phase": "composer_startup",
+                "severity": 8192,
+                "severity_name": "E_DEPRECATED",
+                "message": "bech32_decode(): Implicitly marking parameter $enc as nullable is deprecated, the explicit nullable type must be used instead",
+                "file": "/trial/vendor/cjpgdk/bech32/src/functions.php",
+                "line": 109
+              }
+            ],
+            "diagnostic_count": 1,
+            "all_vectors_matched": null,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "strict_post_autoload": {
+            "composer_startup_completed": true,
+            "all_phases_completed": false,
+            "startup_completed": false,
+            "first_failing_phase": "class_loading",
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "failed",
+                "error_class": "ErrorException",
+                "message": "Bech32\\Bech32::decodeSegWit(): Implicitly marking parameter $enc as nullable is deprecated, the explicit nullable type must be used instead",
+                "file": "/trial/vendor/cjpgdk/bech32/src/Bech32.php",
+                "line": 38
+              },
+              "first_valid_encode": {
+                "status": "unreached"
+              }
+            },
+            "diagnostics": [
+              {
+                "phase": "composer_startup",
+                "severity": 8192,
+                "severity_name": "E_DEPRECATED",
+                "message": "bech32_decode(): Implicitly marking parameter $enc as nullable is deprecated, the explicit nullable type must be used instead",
+                "file": "/trial/vendor/cjpgdk/bech32/src/functions.php",
+                "line": 109
+              },
+              {
+                "phase": "class_loading",
+                "severity": 8192,
+                "severity_name": "E_DEPRECATED",
+                "message": "Bech32\\Bech32::decodeSegWit(): Implicitly marking parameter $enc as nullable is deprecated, the explicit nullable type must be used instead",
+                "file": "/trial/vendor/cjpgdk/bech32/src/Bech32.php",
+                "line": 38
+              }
+            ],
+            "diagnostic_count": 2,
+            "all_vectors_matched": null,
+            "stderr_bytes": 199,
+            "stderr_sha256": "10279ce1c9e6e934241ca66fad8622916e4d9d43bb33dda908e725c115a077de"
+          }
+        },
+        "paragonie-cardano": {
+          "ordinary": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "strict_pre_autoload": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "strict_post_autoload": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        },
+        "paragonie-2.6.1-cardano": {
+          "ordinary": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "strict_pre_autoload": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "strict_post_autoload": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        }
+      }
+    },
+    "php85": {
+      "image": "localhost/primitives-php85-m05-gmp:latest",
+      "image_id": "72c1cdc1ac79c39dffd2237f1605f32e4a78d9b7169da3cadaa9e2425dceb252",
+      "cross_graph_address_agreement": true,
+      "paragonie_260_vs_261": {
+        "bitwasp": {
+          "raw_provider_match": true,
+          "admit_match": true,
+          "tweaks_match": true,
+          "cross_tweaks_match": true,
+          "c3_regression_match": true,
+          "all_behavioral_sections_match": true,
+          "key_files_sha256_match": true,
+          "raw_provider_highlights": {
+            "2.6.0": {
+              "x_over_field": {
+                "kind": "point",
+                "value": "02ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                "matches_input": true
+              },
+              "x_at_field_prime": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              },
+              "x_field_prime_minus_one": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              },
+              "x_zero": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              }
+            },
+            "2.6.1": {
+              "x_over_field": {
+                "kind": "point",
+                "value": "02ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                "matches_input": true
+              },
+              "x_at_field_prime": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              },
+              "x_field_prime_minus_one": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              },
+              "x_zero": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              }
+            }
+          }
+        },
+        "cardano": {
+          "raw_provider_match": true,
+          "admit_match": true,
+          "tweaks_match": true,
+          "cross_tweaks_match": true,
+          "c3_regression_match": true,
+          "all_behavioral_sections_match": true,
+          "key_files_sha256_match": true,
+          "raw_provider_highlights": {
+            "2.6.0": {
+              "x_over_field": {
+                "kind": "point",
+                "value": "02ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                "matches_input": true
+              },
+              "x_at_field_prime": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              },
+              "x_field_prime_minus_one": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              },
+              "x_zero": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              }
+            },
+            "2.6.1": {
+              "x_over_field": {
+                "kind": "point",
+                "value": "02ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                "matches_input": true
+              },
+              "x_at_field_prime": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              },
+              "x_field_prime_minus_one": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              },
+              "x_zero": {
+                "kind": "exception",
+                "class": "Mdanter\\Ecc\\Exception\\PointRecoveryException",
+                "message": "Failed to recover y coordinate for point"
+              }
+            }
+          }
+        }
+      },
+      "startup_matrix": {
+        "paragonie-bitwasp": {
+          "ordinary": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed",
+                "note": "function-based autoload.files loaded in composer_startup; no separate class file"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "strict_pre_autoload": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed",
+                "note": "function-based autoload.files loaded in composer_startup; no separate class file"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "strict_post_autoload": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed",
+                "note": "function-based autoload.files loaded in composer_startup; no separate class file"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        },
+        "paragonie-2.6.1-bitwasp": {
+          "ordinary": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed",
+                "note": "function-based autoload.files loaded in composer_startup; no separate class file"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "strict_pre_autoload": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed",
+                "note": "function-based autoload.files loaded in composer_startup; no separate class file"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "strict_post_autoload": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed",
+                "note": "function-based autoload.files loaded in composer_startup; no separate class file"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        },
+        "simplito-cjpgdk": {
+          "ordinary": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [
+              {
+                "phase": "composer_startup",
+                "severity": 8192,
+                "severity_name": "E_DEPRECATED",
+                "message": "bech32_decode(): Implicitly marking parameter $enc as nullable is deprecated, the explicit nullable type must be used instead",
+                "file": "/trial/vendor/cjpgdk/bech32/src/functions.php",
+                "line": 112
+              },
+              {
+                "phase": "class_loading",
+                "severity": 8192,
+                "severity_name": "E_DEPRECATED",
+                "message": "Bech32\\Bech32::decodeSegWit(): Implicitly marking parameter $enc as nullable is deprecated, the explicit nullable type must be used instead",
+                "file": "/trial/vendor/cjpgdk/bech32/src/Bech32.php",
+                "line": 43
+              },
+              {
+                "phase": "class_loading",
+                "severity": 8192,
+                "severity_name": "E_DEPRECATED",
+                "message": "Bech32\\Bech32::decode(): Implicitly marking parameter $enc as nullable is deprecated, the explicit nullable type must be used instead",
+                "file": "/trial/vendor/cjpgdk/bech32/src/Bech32.php",
+                "line": 85
+              }
+            ],
+            "diagnostic_count": 3,
+            "all_vectors_matched": true,
+            "stderr_bytes": 611,
+            "stderr_sha256": "64a5df01d8e8dbca2d779993a82b0d9a8109544d13439269b14299ef5aaec861"
+          },
+          "strict_pre_autoload": {
+            "composer_startup_completed": false,
+            "all_phases_completed": false,
+            "startup_completed": false,
+            "first_failing_phase": "composer_startup",
+            "phases": {
+              "composer_startup": {
+                "status": "failed",
+                "error_class": "ErrorException",
+                "message": "bech32_decode(): Implicitly marking parameter $enc as nullable is deprecated, the explicit nullable type must be used instead",
+                "file": "/trial/vendor/cjpgdk/bech32/src/functions.php",
+                "line": 112
+              },
+              "class_loading": {
+                "status": "unreached"
+              },
+              "first_valid_encode": {
+                "status": "unreached"
+              }
+            },
+            "diagnostics": [
+              {
+                "phase": "composer_startup",
+                "severity": 8192,
+                "severity_name": "E_DEPRECATED",
+                "message": "bech32_decode(): Implicitly marking parameter $enc as nullable is deprecated, the explicit nullable type must be used instead",
+                "file": "/trial/vendor/cjpgdk/bech32/src/functions.php",
+                "line": 112
+              }
+            ],
+            "diagnostic_count": 1,
+            "all_vectors_matched": null,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "strict_post_autoload": {
+            "composer_startup_completed": true,
+            "all_phases_completed": false,
+            "startup_completed": false,
+            "first_failing_phase": "class_loading",
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "failed",
+                "error_class": "ErrorException",
+                "message": "Bech32\\Bech32::decodeSegWit(): Implicitly marking parameter $enc as nullable is deprecated, the explicit nullable type must be used instead",
+                "file": "/trial/vendor/cjpgdk/bech32/src/Bech32.php",
+                "line": 43
+              },
+              "first_valid_encode": {
+                "status": "unreached"
+              }
+            },
+            "diagnostics": [
+              {
+                "phase": "composer_startup",
+                "severity": 8192,
+                "severity_name": "E_DEPRECATED",
+                "message": "bech32_decode(): Implicitly marking parameter $enc as nullable is deprecated, the explicit nullable type must be used instead",
+                "file": "/trial/vendor/cjpgdk/bech32/src/functions.php",
+                "line": 112
+              },
+              {
+                "phase": "class_loading",
+                "severity": 8192,
+                "severity_name": "E_DEPRECATED",
+                "message": "Bech32\\Bech32::decodeSegWit(): Implicitly marking parameter $enc as nullable is deprecated, the explicit nullable type must be used instead",
+                "file": "/trial/vendor/cjpgdk/bech32/src/Bech32.php",
+                "line": 43
+              }
+            ],
+            "diagnostic_count": 2,
+            "all_vectors_matched": null,
+            "stderr_bytes": 199,
+            "stderr_sha256": "f1c5f3ad244e0441a16b3ed4dab45390807349cf39f0be621aa79e3de739ba5b"
+          }
+        },
+        "paragonie-cardano": {
+          "ordinary": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "strict_pre_autoload": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "strict_post_autoload": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        },
+        "paragonie-2.6.1-cardano": {
+          "ordinary": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "strict_pre_autoload": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "strict_post_autoload": {
+            "composer_startup_completed": true,
+            "all_phases_completed": true,
+            "startup_completed": true,
+            "first_failing_phase": null,
+            "phases": {
+              "composer_startup": {
+                "status": "passed"
+              },
+              "class_loading": {
+                "status": "passed"
+              },
+              "first_valid_encode": {
+                "status": "passed",
+                "vectors": {
+                  "bip173_mainnet": {
+                    "expected": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "observed": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "matches": true
+                  },
+                  "bip173_testnet": {
+                    "expected": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "observed": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+                    "matches": true
+                  },
+                  "bip84_mainnet": {
+                    "expected": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "observed": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+                    "matches": true
+                  }
+                }
+              }
+            },
+            "diagnostics": [],
+            "diagnostic_count": 0,
+            "all_vectors_matched": true,
+            "stderr_bytes": 0,
+            "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        }
+      }
+    }
+  },
+  "failures": [],
+  "passed": true
+}

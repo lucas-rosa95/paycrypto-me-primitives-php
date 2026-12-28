@@ -1,0 +1,22 @@
+{
+  "name": "paycrypto-me/m05-simplito-1.0.13-bitwasp-trial",
+  "description": "Isolated M05 deepening graph (Simplito 1.0.13 + Tuupola + BitWasp); not production selection.",
+  "type": "project",
+  "license": "MIT",
+  "require": {
+    "bitwasp/bech32": "0.0.1",
+    "ext-ctype": "*",
+    "ext-gmp": "*",
+    "ext-hash": "*",
+    "php": "^8.1",
+    "php-64bit": "*",
+    "simplito/elliptic-php": "1.0.13",
+    "tuupola/base58": "2.2.0"
+  },
+  "config": {
+    "platform": {
+      "php": "8.1.0"
+    },
+    "sort-packages": true
+  }
+}
