@@ -1,0 +1,62 @@
+---
+config:
+  htmlLabels: false
+  flowchart:
+    htmlLabels: false
+    wrappingWidth: 330
+  themeVariables:
+    clusterBkg: '#f8fafc'
+    clusterBorder: '#94a3b8'
+---
+flowchart TB
+    subgraph F1["B-F1 — C2 grammar"]
+        direction LR
+        a1["Closed C2 authoring<br/>selectedFlow / resolvePlan /<br/>resolveSource"] --> b1["Rejects Monero and Taproot items<br/>monero-standard, keccak256,<br/>monero-base58-encode,<br/>bech32m-v1-encode,<br/>@network.standardPrefix<br/>@network.cashAddrPrefix"] --> c1["6 checks"]
+    end
+
+    subgraph F2["B-F2 — network def"]
+        direction LR
+        a2["ImmutableNetworkDefinition<br/>Bitcoin field/policy lock-in"] --> b2["Rejects Monero prefix fields<br/>and cashAddrPrefix with<br/>definition-unknown-field<br/>Rejects p2tr policy with<br/>definition-unknown-policy"] --> c2["3 checks"]
+    end
+
+    subgraph F3["B-F3 — lineage"]
+        direction LR
+        a3["C3 lineage checker<br/>BoundedLineageChecker"] --> b3["Monero diamond DAG D → C passes<br/>verify() under catalogueOverride<br/>But deriveOutputs() default branch<br/>sets all 5 lineage fields to null<br/>No multi-parent set or tier field"] --> c3["2 checks"]
+    end
+
+    subgraph F4["B-F4 — closed tables"]
+        direction LR
+        a4["14 closed tables / switches<br/>CapabilityOp and point types"] --> b4["Rejects 32B points and ops<br/>keccak256, ed25519-scalar-mult,<br/>bech32m-v1-encode, cashaddr<br/>Single outputPort only<br/>Rejects uint32 0x80000000<br/>Metadata closed at 12 entries"] --> c4["8 checks"]
+    end
+
+    subgraph F5["B-F5 — CP-09 gate"]
+        direction LR
+        a5["Assembly and tier check<br/>buildVerifiedAssemblyData"] --> b5["Blocks mixed contracts<br/>(wrong-body) BUT blind to tiers<br/>CP-09: root input privateViewKey<br/>passed C2 + C3 + C6 executor and<br/>emitted raw secret (0 tier error)"] --> c5["3 checks"]
+    end
+
+    subgraph F6["B-F6 — memory cap"]
+        direction LR
+        a6["128 KiB setup ceiling<br/>C6 baseline 6 routes"] --> b6["6-route M07 peak 127,072 B<br/>(only 4,000 B headroom)<br/>8 routes (58 nodes) reach<br/>149,880 B (146.4 KiB)<br/>Crosses 128 KiB by +22,808 B"] --> c6["1 check + profile"]
+    end
+
+    subgraph F7["B-F7 — internal API"]
+        direction LR
+        a7["Public @internal seams<br/>External namespace caller"] --> b7["ExternalConsumerAttack called<br/>fromEntriesInternal, executeRawPlan<br/>unoptedZeroNodeControl,<br/>UncheckedRouteArrayPlan,<br/>compressedPublicKeyAsInvalidChild<br/>buildShippedWithIndexingMode"] --> c7["6 checks"]
+    end
+
+    subgraph SUM["Baseline summary"]
+        direction LR
+        s1["Unmodified C1–C6 baseline<br/>Structural fitness breaks<br/>not closed by C6 lab guards"] --> s2["29 / 29 breaks reproduced<br/>6+3+2+8+3+1+6 = 29 checks<br/>PHP 8.3.36 and 8.4.27<br/>0 stderr diagnostics"]
+    end
+
+    F1 ~~~ F2 ~~~ F3 ~~~ F4 ~~~ F5 ~~~ F6 ~~~ F7 ~~~ SUM
+
+    classDef seam fill:#eaf2ff,stroke:#2456a6,stroke-width:1.5px,color:#14233b
+    classDef brk fill:#fff0ee,stroke:#b33d32,stroke-width:1.5px,color:#57231e
+    classDef cnt fill:#f3edff,stroke:#6b46c1,stroke-width:1.5px,color:#2a1a5e
+    classDef sum fill:#fff8e6,stroke:#b7791f,stroke-width:1.5px,color:#4a2f06
+
+    class a1,a2,a3,a4,a5,a6,a7 seam
+    class b1,b2,b3,b4,b5,b6,b7 brk
+    class c1,c2,c3,c4,c5,c6,c7 cnt
+    class s1,s2 sum

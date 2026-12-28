@@ -1,0 +1,53 @@
+---
+config:
+  htmlLabels: false
+  flowchart:
+    htmlLabels: false
+    wrappingWidth: 330
+  themeVariables:
+    clusterBkg: '#f8fafc'
+    clusterBorder: '#94a3b8'
+---
+flowchart TB
+    subgraph SCOPE["Candidate B scope"]
+        direction LR
+        s1["Lean Bitcoin assembly<br/>BitcoinPublicAddressAssembly<br/>mainnet / testnet routes<br/>6 or 8 routes (Taproot flag)"]
+        s2["Explicit non-goal<br/>No generic multi-protocol core<br/>No Monero or CashAddr packs<br/>Candidate B stays Bitcoin-only"]
+        s1 ~~~ s2
+    end
+
+    subgraph PIPE["Fault Line 5 setup pipeline"]
+        direction LR
+        b1["Step 1: Static catalogue<br/>Static-cached semantic catalog<br/>Zero per-call copy-on-write"]
+        b2["Step 2: Shared caches<br/>Shared subcomposition cache<br/>Deduped per-policy templates<br/>across mainnet and testnet"]
+        b3["Step 3: Verify and bound<br/>Exact-order stream hash (F-2)<br/>AssemblyLimits and budget<br/>Inline 5B verify (no copies)"]
+        b4["Step 4: Release and seal<br/>Early unset of transient ASTs<br/>Private constructors, 0 backdoors<br/>CP-08 scoped names<br/>Direct static opcode dispatch"]
+        b1 --> b2 --> b3 --> b4
+    end
+
+    subgraph OUT["Runtime and inspection"]
+        direction LR
+        o1["Sealed execution<br/>Compact opcode tuples<br/>Parity with C6 on policies<br/>candidate_b_parity checks"]
+        o2["Immutable result<br/>BitcoinPublicAddressResult<br/>Detached fields, trace redaction<br/>Serialization disabled"]
+        o3["Read-only DTO views<br/>BitcoinAssemblyInspectionView<br/>BitcoinRouteInspectionView<br/>BitcoinStepInspectionView"]
+        o1 ~~~ o2 ~~~ o3
+    end
+
+    subgraph OPEN["Decision status"]
+        direction LR
+        k1["Candidate B — OPEN candidate<br/>Not agreed or frozen<br/>Issue #69 comparative lab only"]
+    end
+
+    SCOPE --> PIPE
+    PIPE --> OUT
+    OUT ~~~ OPEN
+
+    classDef scope fill:#f3edff,stroke:#6b46c1,stroke-width:1.5px,color:#2a1a5e
+    classDef pipe fill:#eaf2ff,stroke:#2456a6,stroke-width:1.5px,color:#14233b
+    classDef out fill:#eaf7ed,stroke:#28783b,stroke-width:1.5px,color:#173b20
+    classDef open fill:#fff8e6,stroke:#b7791f,stroke-width:1.5px,color:#4a2f06
+
+    class s1,s2 scope
+    class b1,b2,b3,b4 pipe
+    class o1,o2,o3 out
+    class k1 open

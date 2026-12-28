@@ -1,0 +1,60 @@
+---
+config:
+  htmlLabels: false
+  flowchart:
+    htmlLabels: false
+    wrappingWidth: 330
+  themeVariables:
+    clusterBkg: '#f8fafc'
+    clusterBorder: '#94a3b8'
+---
+flowchart TB
+    subgraph DAG["Monero subaddress DAG"]
+        direction LR
+        inSpend["input publicSpendKey<br/>PUBLIC_ONLY"] --> admitSp["admit-spend<br/>ed25519-admit-point"]
+        inView["input privateViewKey<br/>VIEW_ONLY"]
+        sc["scalar<br/>monero-subaddr-scalar<br/>inputs: privateViewKey, major, minor<br/>VIEW_ONLY output"]
+        ds["derive-spend<br/>ed25519-add-scalar<br/>inputs: point, scalar<br/>clearsSensitivity: PUBLIC_ONLY"]
+        dv["derive-view<br/>ed25519-scalar-mult<br/>inputs: scalar, point<br/>clearsSensitivity: PUBLIC_ONLY"]
+        pay["payload<br/>monero-subaddress-payload<br/>inputs: spendKey, viewKey<br/>prefix = @network.subaddressPrefix"]
+        term["terminal composition<br/>monero-checksum-base58<br/>keccak256 then Base58"]
+        out["address output<br/>Monero subaddress"]
+
+        admitSp --> ds
+        inView --> sc --> ds
+        inView --> dv
+        ds --> dv
+        ds --> pay
+        dv --> pay
+        pay --> term --> out
+    end
+
+    subgraph CP09["SecurityTier and CP-09"]
+        direction LR
+        g1["Gate 1: root tiers<br/>inputTiers per port<br/>tier ≤ pack maxSecurityTier<br/>else security-tier-violation"]
+        g2["Gate 2: step inputs<br/>fact tier ≤ inputTiers port<br/>and ≤ desc securityTier<br/>else sensitivity-leak"]
+        g3["Gate 3: parameters (F-1)<br/>fact tier ≤ PUBLIC_ONLY<br/>and ≤ desc securityTier<br/>else sensitivity-leak"]
+        g4["Gate 4: outputs<br/>clearsSensitivity uses declared<br/>else max(inTier, declared)<br/>Never exceed declared or pack"]
+        g1 --> g2 --> g3 --> g4
+    end
+
+    subgraph NEG["Negative controls"]
+        direction LR
+        n1["Pack ceiling negative control<br/>buildMoneroPublicOnlyViolatingPack<br/>VIEW_ONLY route under<br/>PUBLIC_ONLY pack max<br/>→ rejected at setup"]
+        n2["Parameter leak control (F-1)<br/>VIEW_ONLY input bound to<br/>parameters slot even with<br/>clearsSensitivity true<br/>→ sensitivity-leak"]
+        n1 ~~~ n2
+    end
+
+    DAG ~~~ CP09 ~~~ NEG
+
+    classDef pub fill:#eaf2ff,stroke:#2456a6,stroke-width:1.5px,color:#14233b
+    classDef view fill:#fff8e6,stroke:#b7791f,stroke-width:1.5px,color:#4a2f06
+    classDef clear fill:#eaf7ed,stroke:#28783b,stroke-width:1.5px,color:#173b20
+    classDef gate fill:#f3edff,stroke:#6b46c1,stroke-width:1.5px,color:#2a1a5e
+    classDef neg fill:#fff0ee,stroke:#b33d32,stroke-width:1.5px,color:#57231e
+
+    class inSpend,admitSp pub
+    class inView,sc view
+    class ds,dv,pay,term,out clear
+    class g1,g2,g3,g4 gate
+    class n1,n2 neg

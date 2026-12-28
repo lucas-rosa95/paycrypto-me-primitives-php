@@ -1,0 +1,167 @@
+# M05 Architectural Fitness Laboratory — Visual Models and Guide
+
+> **Exploratory fitness scope — NOT agreed or frozen production architecture.**
+> Candidate A and Candidate B are laboratory candidates under [Issue #69](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/69) and Draft [PR #71](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/71) (`Refs #69`, kept Draft until the joint maintainer–agent decision). **Neither candidate is selected.** Production PIP-0003 scope remains unchanged: stateless generic public-only derivation of `p2pkh`, `p2sh-p2wpkh`, and `p2wpkh` on `mainnet`/`testnet` per [PIP00061](../../../PIP00061/PIP00061.md) — Taproot, CashAddr, Monero, and `SecurityTier` experiments below are **fitness counter-proofs only**, not admitted production policies.
+>
+> **Laboratory doubles only:** provider contracts are deterministic test doubles; this lab implements **zero** cryptographic algorithms and **zero** standardized codecs (`diagram-artifacts` / implementation boundary rules apply).
+
+## How to read the visual models
+
+- **Editable authority:** each diagram's `.mmd` file is the authoritative source; `.svg` (native text, no `foreignObject`) and `.png` are generated exports via the `mermaid` MCP and `export_artifacts.py`.
+- **Arrow key:** solid arrows inside a DAG or pipeline show data/execution flow from producer to consumer (or step order in a setup pipeline). In comparison and component bands, boxes inside a row are parallel members/candidates; band links between subgraphs connect containers, and `~~~` invisible layout links only stack bands (no drawn arrow).
+- **Status precedence:** textual status banners and governing contracts win over colors. Amber boxes mark open candidates, view-tier inputs, or open limits; blue boxes mark core contracts/checks; green boxes mark verified outputs or sensitivity-cleared outputs; red boxes mark observed breaks, rejected mutations, or failure gates.
+- **Reading path** (repo root: `/`):
+
+| File / record | Role in this lab | Question it answers |
+|---|---|---|
+| [protocol-core-candidate-a.php](protocol-core-candidate-a.php) | Candidate A protocol-agnostic core (`SecurityTier`, `AssemblyLimits`, `LineageFact`, `ProtocolPack`, `VerifiedFlowCatalogue`, `BoundRoute`, `ProtocolAssembly`, `DirectFrameExecutor`) | How can one protocol-neutral engine enforce types, origins, tiers, limits, and budgets? |
+| [protocol-packs-fitness.php](protocol-packs-fitness.php) | 4 `ProtocolPack` builders + provider interfaces/doubles + `MoneroPackOps` | How do Bitcoin M07, Taproot, BCH CashAddr, and Monero XMR run on one core without duplicating engines? |
+| [candidate-b-minimal-seams.php](candidate-b-minimal-seams.php) | Candidate B `BitcoinPublicAddressAssembly` and Bitcoin-scoped immutable definitions | How does a lean Bitcoin-only engine fix memory and `@internal` seams without a generic pack core? |
+| [weak-caller-fitness.php](weak-caller-fitness.php) | Real `declare(strict_types=0)` weak-caller wrappers (`F3` replay, zero `eval()`) | Do coercion and trace redaction hold from weak PHP callers? |
+| [probe-fitness-breaks.php](../probe-fitness-breaks.php) | Destructive counter-proofs against **unmodified** C1–C6 (`29/29` breaks) | Where does the current C1–C6 lab architecture break under extensibility, tier, memory, and `@internal` pressure? |
+| [probe-fitness-candidates.php](../probe-fitness-candidates.php) | Comparative candidate verification (`456/456` checks) and benchmarks | What passes, what budgets hold, and which limits remain open? |
+| [PHP-CONTRACTS.md](../PHP-CONTRACTS.md) · [M05 README](../README.md) | Owning composition and M05 assessment records | What is agreed and merged on C1–C6 vs. exploratory fitness? |
+
+---
+
+## 1. Why fitness was run — 7 fault lines against unmodified C1–C6 (`29/29` breaks)
+
+Live counter-proof summary (`counts_by_group`): `B-F1: 6`, `B-F2: 3`, `B-F3: 2`, `B-F4: 8`, `B-F5: 3`, `B-F6: 1` (+ stage profile), `B-F7: 6` — total **`29/29`** on PHP 8.3.36 and 8.4.27 with `0` stderr. Full empirical write-up: [Issue #69 evidence comment](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/69#issuecomment-7878569021).
+
+![Seven fault lines B-F1 through B-F7 breaking unmodified C1–C6](diagrams/fitness-c1-c6-fault-lines.png)
+
+*Sources: [MMD](diagrams/fitness-c1-c6-fault-lines.mmd) · [SVG](diagrams/fitness-c1-c6-fault-lines.svg) · [PNG](diagrams/fitness-c1-c6-fault-lines.png). Rows are independent fault lines (`seam → observed symptom → reproduced check count`), not sequential stages. `B-F6` carries `1` pass/fail check plus the stage memory profile (`8`-route peak `149,880 B` crossing `128 KiB` by `+22,808 B`).*
+
+## 2. Candidate A — protocol-agnostic core plus pluggable `ProtocolPack`s
+
+![Candidate A architecture: 4 Protocol Packs on one protocol-agnostic core](diagrams/fitness-candidate-a-packs.png)
+
+*Sources: [MMD](diagrams/fitness-candidate-a-packs.mmd) · [SVG](diagrams/fitness-candidate-a-packs.svg) · [PNG](diagrams/fitness-candidate-a-packs.png). Solid band-to-band links show dependency direction (packs declare contracts/flows for the shared core; core executes and inspects them). Boxes inside a band are parallel components, not sequential steps.*
+
+| Pack builder in [protocol-packs-fitness.php](protocol-packs-fitness.php) | Routes and networks | Pack `maxSecurityTier` | What the pack adds on the shared core |
+|---|---|---|---|
+| `buildBitcoinM07Pack()` | `6` routes (`mainnet`/`testnet` × `p2pkh`/`p2sh-p2wpkh`/`p2wpkh`) | `PUBLIC_ONLY` | Exact byte-for-byte result parity with C6 (verified in `candidate_a_bitcoin_m07` / `candidate_b_parity`). |
+| `buildBitcoinM07TaprootPack()` | `8` routes (M07 6 + Taproot `mainnet`/`testnet`) | `PUBLIC_ONLY` | `taproot-output-key` owned construction + `bech32m-v1-encode`; zero `hash160` on `p2tr`. |
+| `buildBchCashAddrPack()` | `2` routes | `PUBLIC_ONLY` | Reuses Bitcoin admission/CKD/`hash160` directly; adds CashAddr terminal boundary. |
+| `buildMoneroXmrPack()` | `6` heterogeneous routes (`xmr-mainnet`/`xmr-stagenet` × `standard`/`integrated`/`subaddress`) | `VIEW_ONLY` | 3 heterogeneous contracts, multi-input/multi-output semantics, `keccak256` + `monero-base58-encode` composition. |
+
+Core invariants verified by `probe-fitness-candidates.php`:
+- `core_purity` (`2` checks): Candidate A core file contains **`0` forbidden protocol symbols** (packs hold protocol semantics).
+- Zero inline closures in packs: pack capabilities use `[Class, 'method']` callables (`0` per-call closure allocations per pack build, verified in structural checks).
+- `ProtocolPack` spec immutability (`F-6`, `1ce2e0d`): `$flows` deep-detached and `$routeSpecs`/`$networks` validated as typed lists; `validateIdentifier()` aligned with [project identifier convention](../../../../../README.md#project-identifier-convention) (`U+00C0–U+017F` accepted, `.` rejected — `F-5`).
+
+## 3. Monero `subaddress` DAG and `SecurityTier` / `CP-09` gates
+
+![Monero subaddress diamond DAG and SecurityTier / CP-09 gate pipeline](diagrams/fitness-monero-dag-and-cp09.png)
+
+*Sources: [MMD](diagrams/fitness-monero-dag-and-cp09.mmd) · [SVG](diagrams/fitness-monero-dag-and-cp09.svg) · [PNG](diagrams/fitness-monero-dag-and-cp09.png). Top band (`1600px` export for label legibility) shows real `monero-subaddress` step topology: `derive-spend` fans out to `derive-view` and `payload`, while `privateViewKey` fans out to `scalar` and `derive-view`; `payload` fans in from `derive-spend` (`spendKey`) and `derive-view` (`viewKey`). Port names are listed inside consumer boxes. Middle and bottom bands are independent gate/control groupings (no causal edge between bands).*
+
+Exact `verifyRouteLineage()` sensitivity rules in [protocol-core-candidate-a.php](protocol-core-candidate-a.php):
+
+| Gate | Exact rule in code | Owned failure (`CoreException` reason + `setupDetail`) |
+|---|---|---|
+| Root contract inputs | Contract input tier (`$contract->inputTiers[$port]`, default `PUBLIC_ONLY`) must not exceed pack `maxSecurityTier`. | `INVALID_DEFINITION` (`invalid_definition`) / `security-tier-violation` |
+| Step `inputs` ports | Bound fact `sensitivity` must not exceed capability `inputTiers[$port]` **and** must not exceed `$desc->securityTier`. | `INVALID_DEFINITION` / `sensitivity-leak` |
+| Step `parameters` ports (`F-1` fix, `1ce2e0d`) | Bound fact `sensitivity` must not exceed `PUBLIC_ONLY` **and** must not exceed `$desc->securityTier` — applies regardless of `clearsSensitivity`. | `INVALID_DEFINITION` / `sensitivity-leak` |
+| Network context merge | Merged `networkOrigins` count must be `0` or `1` (`mergeNetworkOrigins`). | `INVALID_DEFINITION` / `mismatched-network-context` |
+| Input-vs-capability ceiling | `maxFactSensitivity` of inputs+parameters must not exceed `$desc->securityTier`. | `INVALID_DEFINITION` / `sensitivity-leak` |
+| Output sensitivity | `clearsSensitivity === true` uses `declaredOutTier`; otherwise `SecurityTier::max($maxInTier, $declaredOutTier)`. Non-clearing outputs may never downgrade input tier, and final output tier must not exceed `declaredOutTier` or pack `maxSecurityTier`. | `INVALID_DEFINITION` / `sensitivity-leak` or `security-tier-violation` |
+
+Additional `fitness-lab` negative/control pack builders in [protocol-packs-fitness.php](protocol-packs-fitness.php): `buildMoneroPublicOnlyViolatingPack()` (mounts `VIEW_ONLY` subaddress under `PUBLIC_ONLY` pack ceiling), `buildMoneroSensitivityLeakPack()` (sensitivity leak control), and `buildMoneroMultiOutputPack()` (2-output multi-port capability on shared DAG lineage facts — rejects non-matching port types with `lineage-output-type-mismatch` / `missing-lineage-output`).
+
+### `F-1`–`F-6` double-check hardening incorporated (`1ce2e0d`, additive `+90` checks)
+
+Independent double-check on `b87afa2` reported `F-1`–`F-6` ([findings](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/69#issuecomment-8125816191)); remediation landed additively in `1ce2e0d` ([resolution](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/69#issuecomment-8126295928)) with zero existing checks removed:
+
+| Finding | Mechanism fixed | Regression coverage |
+|---|---|---|
+| `F-1` (`CP-09` via `parameters`) | `parameters` tier check added (`sensitivity-leak`) + capability `securityTier` ceilings | Covered in `hardening` area |
+| `F-2` (Catalogue digest collision) | Both Candidate A and Candidate B stream-hash full exact-order flow/step/binding/output structure (matches C5 `O3`) | Covered in `hardening` area |
+| `F-3` (CP-4 / F3 trace & weak parity) | `#[\SensitiveParameter]` on node DTO fields (`BitcoinExtendedPublicNode`, `MoneroAddressResult`), `LineageFact`, `ProtocolPack`, DTOs, wrappers; weak-coercion/list guards hardened | Covered in `hardening` and `weak-caller-fitness.php` |
+| `F-4` (Template cache limits) | Cache stores `maxDepth` and `maxSteps`; cache hits enforce `maxExpandedNodesPerRoute`, `maxOccurrenceDepth`, `maxStepsPerFlow`, `maxTotalExpandedNodes` before budget commit | Covered in `hardening` area |
+| `F-5` / `F-6` (Identifiers / pack detachment) | `validateIdentifier()` Unicode convention; `ProtocolPack` deep detachment and typed list checks | Covered in `hardening` area |
+
+## 4. Candidate B — lean Bitcoin-scoped engine and Fault Line 5 memory cleanup
+
+![Candidate B architecture and Fault Line 5 setup pipeline](diagrams/fitness-candidate-b-seams.png)
+
+*Sources: [MMD](diagrams/fitness-candidate-b-seams.mmd) · [SVG](diagrams/fitness-candidate-b-seams.svg) · [PNG](diagrams/fitness-candidate-b-seams.png). Top row contrasts Candidate B's Bitcoin scope with its explicit non-goal; middle row shows the 4 ordered setup stages; bottom row lists parallel runtime/inspection outputs.*
+
+Candidate B runs **full declarative C2 flow parsing + `AssemblyLimits` + flow expansion + reached-subcomposition verification + C3 semantic lineage verification + `5B` prelude/entry verification** over real declarative Bitcoin flows (`bitcoinM07Flows()`), applying the 6 Fault Line 5 cleanups shown in the diagram: static-cached Bitcoin semantic catalogue, shared `$verifiedSubCache`, deduplicated per-policy verified route templates across networks, direct inline `5B` verification (no `$routePlansFor5B` / `$publicDesc` copies), early `unset` of transient setup structures before sealing, and sealed private constructors with zero `@internal` backdoors (`CP-08` protocol-scoped naming, direct static opcode dispatch).
+
+## 5. Open comparison — Candidate A vs. Candidate B (decision support, not a verdict)
+
+![Side-by-side comparison of Candidate A and Candidate B across 4 dimensions](diagrams/fitness-candidate-a-vs-b.png)
+
+*Sources: [MMD](diagrams/fitness-candidate-a-vs-b.mmd) · [SVG](diagrams/fitness-candidate-a-vs-b.svg) · [PNG](diagrams/fitness-candidate-a-vs-b.png). In every row the left (blue) box is **Candidate A** and the right (green) box is **Candidate B**; row labels state the shared comparison dimension. These are parallel candidates under joint review — not stages in a pipeline and not a selected winner.*
+
+### Measured setup budgets on merged branch HEAD (`3bc8e6a`)
+
+Measured offline in sequential Podman (`--network=none`, `:ro`, `-d error_reporting=E_ALL -d display_errors=stderr -d opcache.enable_cli=0 -d zend.exception_ignore_args=0`) — one sequential 200-sample interleaved run per runtime captured on `3bc8e6a` (`fitness-lab/` PHP code byte-identical to `1ce2e0d`; verified via `git diff`). PHP 8.3.36 (`ac241017cf12`) and PHP 8.4.27 (`08e98c2f5080`). Format: **`p95 µs` / `peak B`**. Multi-run observations on `1ce2e0d` ([resolution comment](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/69#issuecomment-8126295928)) reported Candidate A warm M07 6r `95,288 B` at `705–730 µs` p95 and Candidate B M07 6r `79,264–79,280 B` at `408–418 µs` p95 — same memory peaks, timing variance expected.
+
+| Configuration | PHP 8.3.36 p95 / peak | PHP 8.4.27 p95 / peak | Retained (B) | `< 2 ms` p95 & `< 128 KiB` peak |
+|---|---|---|---|---|
+| C6 baseline — M07 6 routes | `1,654.59` / `127,072` | `1,672.52` / `127,072` | `66,984` | PASS (`0` crossings) |
+| Candidate A warm pack — Bitcoin M07 6r | `686.11` / `95,288` | `710.45` / `95,288` | `46,920` | PASS (`0` crossings) |
+| Candidate A cold build — Bitcoin M07 6r | `884.34` / `194,568` | `909.24` / `194,568` | `66,424` | `peak` crossing (recorded limit) |
+| Candidate A warm pack — Bitcoin + Taproot 8r | `796.64` / `111,888` | `818.29` / `111,888` | `57,456` | PASS (`0` crossings) |
+| Candidate A cold build — Bitcoin + Taproot 8r | `1,028.59` / `234,216` | `1,042.71` / `234,216` | `81,616` | `peak` crossing (recorded limit) |
+| Candidate A warm pack — BCH CashAddr 2r | `285.91` / `57,672` | `288.96` / `57,672` | `19,344` | PASS (`0` crossings) |
+| Candidate A cold build — BCH CashAddr 2r | `459.42` / `122,456` | `489.63` / `122,456` | `30,984` | PASS (`0` crossings) |
+| Candidate A warm pack — Monero XMR 6r | `467.76` / `87,384` | `472.29` / `87,384` | `37,168` | PASS (`0` crossings) |
+| Candidate A cold build — Monero XMR 6r | `656.17` / `180,680` | `684.65` / `180,680` | `53,016` | `peak` crossing (recorded limit) |
+| Candidate B — Bitcoin M07 6r | `384.85` / `79,264` | `394.59` / `79,280` | `16,176` | PASS (`0` crossings) |
+| Candidate B — Bitcoin + Taproot 8r | `468.27` / `92,640` | `458.36` / `92,656` | `20,392` | PASS (`0` crossings) |
+
+- **Warm static-cached Candidate A packs and Candidate B modes all pass `< 2 ms` p95 and `< 128 KiB` peak** on both runtimes in these runs (including Taproot `8` routes at `111,888 B` peak, whereas unmodified C6 baseline reaches `149,880 B` at `8` routes in `probe-fitness-breaks.php`).
+- **Cold pack construction (`buildPack` + `fromPack` together) crosses `128 KiB` peak** on Candidate A 6-route (`194,568 B`), 8-route (`234,216 B`), and Monero (`180,680 B`) configurations — recorded transparently (`crossings: ["peak>=128KiB"]`, p95 still `< 1.05 ms`), never asserted as passing. Cold BCH (`2` routes) stays at `122,456 B` (`0` crossings).
+
+### Current verification totals on `3bc8e6a` (PHP 8.3.36 and 8.4.27, sequential)
+
+- `probe-fitness-candidates.php`: **`456/456`** checks (`111` baseline + `255` symmetric hardening + `90` `F-1`–`F-6` remediation), `0` stderr diagnostics.
+- `probe-fitness-breaks.php`: **`29/29`** breaks against unmodified C1–C6, `0` stderr.
+- Full M05 `probe-*.php` suite on merged branch: **`41/41`** scripts pass sequentially with `0` stderr on both runtimes (includes merged C6 probes `513/513` and `998/998` = `1,511/1,511` from `main` PR #75).
+
+| `checks_by_area` key in `probe-fitness-candidates.php` | Checks passed |
+|---|---:|
+| `core_purity` | 2 |
+| `candidate_a_bitcoin_m07` | 19 |
+| `candidate_a_taproot` | 5 |
+| `candidate_a_bch` | 3 |
+| `candidate_a_monero` | 15 |
+| `candidate_a_multi_output` | 2 |
+| `candidate_b_parity` | 8 |
+| `inspection_2a` | 13 |
+| `f3_weak_caller` | 12 |
+| `hardening` | 345 |
+| `structural_sealing` | 20 |
+| `benchmarks` | 12 |
+| **Total** | **456** |
+
+<details>
+<summary>Diagram rendering provenance and regeneration</summary>
+
+All 5 sets rendered on 2026-12-27 on the PR #71 branch (`3bc8e6a` base plus this README/diagram slice, [Issue #69](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/69)) via local `mermaid` MCP (`generate_mermaid_diagram`, `theme: default`, `backgroundColor: white`, `outputType: svg`, pinned image `docker.io/susuperli/mcp-mermaid@sha256:8f1217b11502db25c34b05633bf9e338764f99724536ef5e3e49541a73e853c1`, package `0.2.1`, Mermaid `11.12.0`), exported by [export_artifacts.py](../../../../../tools/skills/diagram-artifacts/scripts/export_artifacts.py) (`rsvg-convert 2.63.4`, `pngquant 3.0.3` quality 90–100, speed 1, no dithering, stripped metadata).
+
+- **Source config (in each `.mmd`):** `htmlLabels: false` and `flowchart.htmlLabels: false`, `flowchart.wrappingWidth: 330`, short single-line subgraph titles; no `&`, `<`, or `>` raw characters inside labels.
+- **Export widths:** `1280px` for all stems except `fitness-monero-dag-and-cp09` which uses `--width 1600` to keep DAG text legible.
+- **Verification:** every final PNG visually inspected; mechanical check for zero `foreignObject`, zero entity residue, and zero auto-wrap beyond explicit `<br/>`.
+- **Column definitions below:** `raw PNG (rsvg-convert) → optimized PNG (pngquant)` in KiB from `export_artifacts.py` stdout vs. final PNG file size on disk; SVG size is the finalized `.svg` file size.
+
+| Diagram basename | PNG dimensions (target width) | Raw PNG → optimized PNG | Final SVG size |
+|---|---|---|---|
+| `fitness-c1-c6-fault-lines` | 1280 × 2595 (1280px target) | 482.6 → 138.8 KiB | 65.5 KiB |
+| `fitness-candidate-a-packs` | 1280 × 907 (1280px target) | 221.6 → 60.1 KiB | 41.3 KiB |
+| `fitness-monero-dag-and-cp09` | 1600 × 570 (1600px target) | 131.9 → 36.2 KiB | 47.2 KiB |
+| `fitness-candidate-b-seams` | 1280 × 751 (1280px target) | 162.4 → 45.3 KiB | 37.1 KiB |
+| `fitness-candidate-a-vs-b` | 1280 × 1743 (1280px target) | 365.7 → 108.7 KiB | 41.9 KiB |
+
+Regeneration from `.mmd` (render via pinned `mermaid` MCP to raw SVG, then run with matching `--width`, e.g. `1600` for `fitness-monero-dag-and-cp09` or `1280` otherwise):
+
+```sh
+python3 tools/skills/diagram-artifacts/scripts/export_artifacts.py \
+  /tmp/diagram-raw.svg --output-dir docs/pips/PIP-0003/M05/fitness-lab/diagrams \
+  --stem diagram-basename --width 1280
+```
+
+</details>
