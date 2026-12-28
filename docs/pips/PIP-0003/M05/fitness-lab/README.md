@@ -15,7 +15,7 @@
 | File / record | Role in this lab | Question it answers |
 |---|---|---|
 | [protocol-core-candidate-a.php](protocol-core-candidate-a.php) | Candidate A protocol-agnostic core (`SecurityTier`, `AssemblyLimits`, `LineageFact`, `ProtocolPack`, `VerifiedFlowCatalogue`, `BoundRoute`, `ProtocolAssembly`, `DirectFrameExecutor`) | How can one protocol-neutral engine enforce types, origins, tiers, limits, and budgets? |
-| [protocol-packs-fitness.php](protocol-packs-fitness.php) | 4 `ProtocolPack` builders + provider interfaces/doubles + `MoneroPackOps` | How do Bitcoin M07, Taproot, BCH CashAddr, and Monero XMR run on one core without duplicating engines? |
+| [protocol-packs-fitness.php](protocol-packs-fitness.php) | `7` pack builders (`4` primary `ProtocolPack` builders in table below + `3` negative/multi-output control builders listed in Section 3), provider interfaces/doubles, `MoneroPackOps` | How do Bitcoin M07, Taproot, BCH CashAddr, and Monero XMR run on one core without duplicating engines? |
 | [candidate-b-minimal-seams.php](candidate-b-minimal-seams.php) | Candidate B `BitcoinPublicAddressAssembly` and Bitcoin-scoped immutable definitions | How does a lean Bitcoin-only engine fix memory and `@internal` seams without a generic pack core? |
 | [weak-caller-fitness.php](weak-caller-fitness.php) | Real `declare(strict_types=0)` weak-caller wrappers (`F3` replay, zero `eval()`) | Do coercion and trace redaction hold from weak PHP callers? |
 | [probe-fitness-breaks.php](../probe-fitness-breaks.php) | Destructive counter-proofs against **unmodified** C1–C6 (`29/29` breaks) | Where does the current C1–C6 lab architecture break under extensibility, tier, memory, and `@internal` pressure? |
@@ -46,8 +46,9 @@ Live counter-proof summary (`counts_by_group`): `B-F1: 6`, `B-F2: 3`, `B-F3: 2`,
 | `buildMoneroXmrPack()` | `6` heterogeneous routes (`xmr-mainnet`/`xmr-stagenet` × `standard`/`integrated`/`subaddress`) | `VIEW_ONLY` | 3 heterogeneous contracts, multi-input/multi-output semantics, `keccak256` + `monero-base58-encode` composition. |
 
 Core invariants verified by `probe-fitness-candidates.php`:
+
 - `core_purity` (`2` checks): Candidate A core file contains **`0` forbidden protocol symbols** (packs hold protocol semantics).
-- Zero inline closures in packs: pack capabilities use `[Class, 'method']` callables (`0` per-call closure allocations per pack build, verified in structural checks).
+- Static method callables in packs: pack capability handlers/validators use `[Class, 'method']` array callables rather than closures; the structural check `ProtocolAssembly-retains-only-lean-RuntimeCapability-zero-closures` verifies **zero closures retained** in `RuntimeCapability` `handler`/`outputValidator` properties (`$rc->handler instanceof \Closure` false for all retained capabilities).
 - `ProtocolPack` spec immutability (`F-6`, `1ce2e0d`): `$flows` deep-detached and `$routeSpecs`/`$networks` validated as typed lists; `validateIdentifier()` aligned with [project identifier convention](../../../../../README.md#project-identifier-convention) (exact `IDENTIFIER_PATTERN`: leading letter `A–Z`/`a–z` or `U+00C0–U+00D6`, `U+00D8–U+00F6`, `U+00F8–U+017F`; continuation adds digits, `_`, `-`; `.` rejected — `F-5`).
 
 ## 3. Monero `subaddress` DAG and `SecurityTier` / `CP-09` gates
@@ -56,7 +57,7 @@ Core invariants verified by `probe-fitness-candidates.php`:
 
 *Sources: [MMD](diagrams/fitness-monero-dag-and-cp09.mmd) · [SVG](diagrams/fitness-monero-dag-and-cp09.svg) · [PNG](diagrams/fitness-monero-dag-and-cp09.png). Top band (`1600px` export for label legibility) shows real `monero-subaddress` step topology: `derive-spend` fans out to `derive-view` and `payload`, while `privateViewKey` fans out to `scalar` and `derive-view`; `payload` fans in from `derive-spend` (`spendKey`) and `derive-view` (`viewKey`). Port names are listed inside consumer boxes. Middle and bottom bands are independent gate/control groupings (no causal edge between bands).*
 
-Exact `verifyRouteLineage()` sensitivity rules in [protocol-core-candidate-a.php](protocol-core-candidate-a.php):
+Exact `verifyRouteLineage()` sensitivity rules in [protocol-core-candidate-a.php](protocol-core-candidate-a.php). Note on Gate 4: `declaredOutTier` is a **minimum floor** (a non-clearing output may carry a higher sensitivity than declared `outputTiers` if still within pack `maxSecurityTier` — verified live by rebuilding a pack with `VIEW_ONLY` input and `outputTiers['scalar'] = PUBLIC_ONLY`, which setup accepts on both PHP 8.3.36 and PHP 8.4.27, `0` warnings):
 
 | Gate | Exact rule in code | Owned failure (`CoreException` reason + `setupDetail`) |
 |---|---|---|
@@ -65,7 +66,7 @@ Exact `verifyRouteLineage()` sensitivity rules in [protocol-core-candidate-a.php
 | Step `parameters` ports (`F-1` fix, `1ce2e0d`) | Bound fact `sensitivity` must not exceed `PUBLIC_ONLY` **and** must not exceed `$desc->securityTier` — applies regardless of `clearsSensitivity`. | `INVALID_DEFINITION` / `sensitivity-leak` |
 | Network context merge | Merged `networkOrigins` count must be `0` or `1` (`mergeNetworkOrigins`). | `INVALID_DEFINITION` / `mismatched-network-context` |
 | Input-vs-capability ceiling | `maxFactSensitivity` of inputs+parameters must not exceed `$desc->securityTier`. | `INVALID_DEFINITION` / `sensitivity-leak` |
-| Output sensitivity | `clearsSensitivity === true` uses `declaredOutTier`; otherwise `SecurityTier::max($maxInTier, $declaredOutTier)`. Non-clearing outputs may never downgrade input tier, and final output tier must not exceed `declaredOutTier` or pack `maxSecurityTier`. | `INVALID_DEFINITION` / `sensitivity-leak` or `security-tier-violation` |
+| Output sensitivity — **`declaredOutTier` is a floor, not a ceiling** | Default computation uses `declaredOutTier` when `clearsSensitivity === true`, else `SecurityTier::max($maxInTier, $declaredOutTier)` (custom `lineageTransfer` still enforces floors below). Enforced invariants: `declaredOutTier->exceeds($fact->sensitivity)` throws (so **`fact >= declaredOutTier`** — floor, never a ceiling); non-clearing outputs also require **`fact >= $maxInTier`** (input tier never downgraded). Real ceilings are pack **`$fact->sensitivity <= $maxSecurityTier`** and input-side **`maxInTier <= $desc->securityTier`** (Gate 2/3). | Floor breach: `INVALID_DEFINITION` / `sensitivity-leak`; pack ceiling breach: `INVALID_DEFINITION` / `security-tier-violation` |
 
 Additional `fitness-lab` negative/control pack builders in [protocol-packs-fitness.php](protocol-packs-fitness.php): `buildMoneroPublicOnlyViolatingPack()` (mounts `VIEW_ONLY` subaddress under `PUBLIC_ONLY` pack ceiling), `buildMoneroSensitivityLeakPack()` (wires raw `privateViewKey` directly into `payload.viewKey` instead of `derive-view` output — rejected with `INVALID_DEFINITION` / `sensitivity-leak`, verified by `cp09-raw-privateViewKey-wired-to-payload-rejected`), and `buildMoneroMultiOutputPack()` (adds the 2-output `monero-subaddress-keypair` capability with outputs `['spendPubKey', 'viewPubKey']` and `clearsSensitivity: true`, producing the identical subaddress as the `monero-subaddress` diamond DAG with `stepCount` `5` in `inspectRoute` — both checks verified in `candidate_a_multi_output`).
 
@@ -150,9 +151,9 @@ All 5 sets rendered on 2026-12-27 on the PR #71 branch (`3bc8e6a` base plus this
 
 | Diagram basename | PNG dimensions (target width) | Raw PNG → optimized PNG | Final SVG size |
 |---|---|---|---|
-| `fitness-c1-c6-fault-lines` | 1280 × 2595 (1280px target) | 482.6 → 138.8 KiB | 65.5 KiB |
+| `fitness-c1-c6-fault-lines` | 1280 × 2618 (1280px target) | 483.6 → 135.6 KiB | 65.7 KiB |
 | `fitness-candidate-a-packs` | 1280 × 907 (1280px target) | 221.6 → 60.1 KiB | 41.3 KiB |
-| `fitness-monero-dag-and-cp09` | 1600 × 570 (1600px target) | 131.9 → 36.2 KiB | 47.2 KiB |
+| `fitness-monero-dag-and-cp09` | 1600 × 581 (1600px target) | 135.3 → 37.0 KiB | 47.6 KiB |
 | `fitness-candidate-b-seams` | 1280 × 751 (1280px target) | 162.4 → 45.3 KiB | 37.1 KiB |
 | `fitness-candidate-a-vs-b` | 1280 × 1743 (1280px target) | 365.7 → 108.7 KiB | 41.9 KiB |
 

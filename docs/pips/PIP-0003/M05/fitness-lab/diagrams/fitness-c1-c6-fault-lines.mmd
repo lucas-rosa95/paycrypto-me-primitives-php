@@ -26,7 +26,7 @@ flowchart TB
 
     subgraph F4["B-F4 — closed tables"]
         direction LR
-        a4["14 closed tables / switches<br/>CapabilityOp and point types"] --> b4["Rejects 32B points and ops<br/>keccak256, ed25519-scalar-mult,<br/>bech32m-v1-encode, cashaddr<br/>Single outputPort only<br/>Rejects uint32 0x80000000<br/>Metadata closed at 12 entries"] --> c4["8 checks"]
+        a4["14 closed tables / switches<br/>CapabilityOp and point types"] --> b4["Rejects 32B points and ops<br/>keccak256, ed25519-scalar-mult,<br/>bech32m-v1-encode,<br/>cashaddr-encode,<br/>Single outputPort only<br/>Rejects uint32 0x80000000<br/>Metadata closed at 12 entries"] --> c4["8 checks"]
     end
 
     subgraph F5["B-F5 — CP-09 gate"]
