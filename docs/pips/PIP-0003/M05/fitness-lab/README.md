@@ -1,7 +1,7 @@
 # M05 Architectural Fitness Laboratory — Visual Models and Guide
 
 > **Exploratory fitness scope — NOT agreed or frozen production architecture.**
-> Candidates A and B belong to [Issue #69](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/69) (guide via [PR #71](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/71), `Refs #69`). **Neither is selected; #69 stays open for A vs. B even if merged.** Production PIP-0003 scope remains unchanged: stateless generic public-only derivation of `p2pkh`, `p2sh-p2wpkh`, and `p2wpkh` on `mainnet`/`testnet` per [PIP00061](../../../PIP00061/PIP00061.md) — Taproot, CashAddr, Monero, and `SecurityTier` experiments below are **fitness counter-proofs only**, not admitted production policies.
+> Candidates A and B belong to [Issue #69](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/69) (guide via [PR #71](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/71), `Refs #69`). **Neither is selected; #69 stays open for A vs. B post-merge.** Production PIP-0003 scope remains unchanged: stateless generic public-only derivation of `p2pkh`, `p2sh-p2wpkh`, and `p2wpkh` on `mainnet`/`testnet` per [PIP00061](../../../PIP00061/PIP00061.md) — Taproot, CashAddr, Monero, and `SecurityTier` experiments below are **fitness counter-proofs only**, not admitted production policies.
 >
 > **Laboratory doubles only:** provider contracts are deterministic test doubles; this lab implements **zero** cryptographic algorithms and **zero** standardized codecs (`diagram-artifacts` / implementation boundary rules apply).
 
