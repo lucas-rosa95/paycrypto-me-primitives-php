@@ -19,16 +19,20 @@ use PayCryptoMe\FitnessLab\CandidateA\CapabilityDescriptor;
 use PayCryptoMe\FitnessLab\CandidateA\ContractSpec;
 use PayCryptoMe\FitnessLab\CandidateA\CoreException;
 use PayCryptoMe\FitnessLab\CandidateA\CoreFailureReason;
+use PayCryptoMe\FitnessLab\CandidateA\EnvironmentCheck;
 use PayCryptoMe\FitnessLab\CandidateA\GenericProviderWiring;
 use PayCryptoMe\FitnessLab\CandidateA\NetworkSchema;
 use PayCryptoMe\FitnessLab\CandidateA\ProtocolAssembly;
 use PayCryptoMe\FitnessLab\CandidateA\ProtocolNetworkDefinition;
 use PayCryptoMe\FitnessLab\CandidateA\ProtocolPack;
+use PayCryptoMe\FitnessLab\CandidateA\ProviderBoundary;
+use PayCryptoMe\FitnessLab\CandidateA\ProviderBoundaryKind;
 use PayCryptoMe\FitnessLab\CandidateA\RouteRuntimeContext;
 use PayCryptoMe\FitnessLab\CandidateA\RouteSpec;
 use PayCryptoMe\FitnessLab\CandidateA\SecurityTier;
+use PayCryptoMe\FitnessLab\CandidateA\SetupDiagnostic;
 use PayCryptoMe\FitnessLab\Packs\Base58CheckProvider;
-use PayCryptoMe\FitnessLab\Packs\BitcoinPackOps;
+use PayCryptoMe\FitnessLab\Packs\Bip32PackOps;
 use PayCryptoMe\FitnessLab\Packs\Ed25519PointProvider;
 use PayCryptoMe\FitnessLab\Packs\HmacSha512Provider;
 use PayCryptoMe\FitnessLab\Packs\Keccak256Provider;
@@ -43,9 +47,18 @@ use PayCryptoMe\FitnessLab\Packs\Ripemd160Provider;
 use PayCryptoMe\FitnessLab\Packs\Secp256k1PointProvider;
 use PayCryptoMe\FitnessLab\Packs\Sha256Provider;
 use function PayCryptoMe\FitnessLab\CandidateA\detachDataDeep;
+use function PayCryptoMe\FitnessLab\CandidateA\detachIfAliased;
 use function PayCryptoMe\FitnessLab\Packs\bitcoinM07Flows;
-use function PayCryptoMe\FitnessLab\Packs\bitcoinSharedCapabilities;
-use function PayCryptoMe\FitnessLab\Packs\bitcoinSharedProjections;
+use function PayCryptoMe\FitnessLab\Packs\buildBchCashAddrPack;
+use function PayCryptoMe\FitnessLab\Packs\buildBitcoinM07Pack;
+use function PayCryptoMe\FitnessLab\Packs\buildBitcoinM07TaprootPack;
+use function PayCryptoMe\FitnessLab\Packs\buildMoneroXmrPack;
+use function PayCryptoMe\FitnessLab\Packs\defaultBchWiring;
+use function PayCryptoMe\FitnessLab\Packs\defaultBitcoinM07Wiring;
+use function PayCryptoMe\FitnessLab\Packs\defaultBitcoinTaprootWiring;
+use function PayCryptoMe\FitnessLab\Packs\defaultMoneroWiring;
+use function PayCryptoMe\FitnessLab\Packs\standardSharedCapabilities;
+use function PayCryptoMe\FitnessLab\Packs\standardSharedProjections;
 
 require_once __DIR__ . '/protocol-core-candidate-a.php';
 require_once __DIR__ . '/protocol-packs-fitness.php';
@@ -159,8 +172,12 @@ final class EvmTronPackOps
     ): array {
         /** @var EvmUncompressedPointProvider $dec */
         $dec = $wiring->get('secp256k1-decompress-64b');
-        $raw = $dec->decompress64((string) $in['compressedPublicKey']);
-        if (strlen($raw) !== 64) {
+        $compressed = (string) $in['compressedPublicKey'];
+        $raw = ProviderBoundary::call(
+            ProviderBoundaryKind::INTERNAL_STAGE,
+            static fn () => $dec->decompress64($compressed),
+        );
+        if (!is_string($raw) || strlen($raw) !== 64) {
             throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
         }
         return ['uncompressed64' => $raw];
@@ -174,8 +191,12 @@ final class EvmTronPackOps
     ): array {
         /** @var Keccak256Provider $k */
         $k = $wiring->get('keccak256');
-        $d = $k->hash((string) $in['bytes']);
-        if (strlen($d) !== 32) {
+        $bytes = (string) $in['bytes'];
+        $d = ProviderBoundary::call(
+            ProviderBoundaryKind::INTERNAL_STAGE,
+            static fn () => $k->hash($bytes),
+        );
+        if (!is_string($d) || strlen($d) !== 32) {
             throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
         }
         return ['digest' => $d];
@@ -209,7 +230,11 @@ final class EvmTronPackOps
     ): array {
         /** @var Base58CheckProvider $b58 */
         $b58 = $wiring->get('base58check');
-        return ['address' => $b58->encode((string) $in['payload'])];
+        $payload = (string) $in['payload'];
+        return ['address' => ProviderBoundary::call(
+            ProviderBoundaryKind::INTERNAL_STAGE,
+            static fn () => $b58->encode($payload),
+        )];
     }
 
     public static function validateBytes64(string $port, #[\SensitiveParameter] mixed $v): string
@@ -321,9 +346,20 @@ final class SolanaPackOps
     ): array {
         /** @var Ed25519PointProvider $ed */
         $ed = $wiring->get('ed25519-point-ops');
-        try {
-            $ok = $ed->admitPoint((string) $in['publicKey']);
-        } catch (\Throwable) {
+        $pt = (string) $in['publicKey'];
+        $domainRejected = false;
+        $ok = ProviderBoundary::call(
+            ProviderBoundaryKind::INPUT_ADMITTING,
+            static function () use ($ed, $pt, &$domainRejected): string {
+                try {
+                    return $ed->admitPoint($pt);
+                } catch (\DomainException) {
+                    $domainRejected = true;
+                    return '';
+                }
+            },
+        );
+        if ($domainRejected) {
             throw new CoreException(CoreFailureReason::MALFORMED_INPUT);
         }
         return ['admittedKey' => $ok];
@@ -337,7 +373,12 @@ final class SolanaPackOps
     ): array {
         /** @var Slip0010HardenedEd25519Provider $slip */
         $slip = $wiring->get('slip0010-ed25519');
-        return ['publicKey' => $slip->deriveHardenedPublicKey((string) $in['seed'], (array) $in['hardenedPath'])];
+        $seed = (string) $in['seed'];
+        $path = (array) $in['hardenedPath'];
+        return ['publicKey' => ProviderBoundary::call(
+            ProviderBoundaryKind::INTERNAL_STAGE,
+            static fn () => $slip->deriveHardenedPublicKey($seed, $path),
+        )];
     }
 
     public static function rawBase58Encode(
@@ -348,7 +389,11 @@ final class SolanaPackOps
     ): array {
         /** @var RawBase58EncoderProvider $b58 */
         $b58 = $wiring->get('raw-base58-encoder');
-        return ['address' => $b58->encodeRaw((string) $in['publicKey'])];
+        $pk = (string) $in['publicKey'];
+        return ['address' => ProviderBoundary::call(
+            ProviderBoundaryKind::INTERNAL_STAGE,
+            static fn () => $b58->encodeRaw($pk),
+        )];
     }
 
     public static function resultAdapter(
@@ -388,15 +433,15 @@ function buildMultiChainStablecoinPack(): ProtocolPack
         ProtocolNetworkDefinition::fromSchema($schema, 'tron-mainnet', ['chainId' => 728126428, 'addressPrefix' => '41'], ['tron-base58' => ['publicVersion' => '0488b21e']]),
     ];
 
-    $btcCaps = bitcoinSharedCapabilities();
+    $neutralCaps = standardSharedCapabilities();
     $caps = [
-        $btcCaps['extended-public-key-admission'],
-        $btcCaps['ckd-public-path'],
+        $neutralCaps['extended-public-key-admission'],
+        $neutralCaps['ckd-public-path'],
         new CapabilityDescriptor(
             id: 'secp256k1-decompress-64b',
             ownership: 'delegated',
             providerContracts: ['secp256k1-decompress-64b'],
-            inputs: ['compressedPublicKey' => ['derived-compressed-public-key']],
+            inputs: ['compressedPublicKey' => ['derived-compressed-public-key' => true]],
             parameters: [],
             outputs: ['uncompressed64' => 'uncompressed-secp256k1-64b'],
             handler: [EvmTronPackOps::class, 'decompress'],
@@ -406,7 +451,7 @@ function buildMultiChainStablecoinPack(): ProtocolPack
             id: 'keccak256',
             ownership: 'delegated',
             providerContracts: ['keccak256'],
-            inputs: ['bytes' => ['uncompressed-secp256k1-64b']],
+            inputs: ['bytes' => ['uncompressed-secp256k1-64b' => true]],
             parameters: [],
             outputs: ['digest' => 'keccak256-digest'],
             handler: [EvmTronPackOps::class, 'keccak256'],
@@ -416,7 +461,7 @@ function buildMultiChainStablecoinPack(): ProtocolPack
             id: 'evm-address-encode',
             ownership: 'owned',
             providerContracts: [],
-            inputs: ['keccakDigest' => ['keccak256-digest']],
+            inputs: ['keccakDigest' => ['keccak256-digest' => true]],
             parameters: [],
             outputs: ['address' => 'string-address'],
             handler: [EvmTronPackOps::class, 'evmAddressEncode'],
@@ -426,8 +471,8 @@ function buildMultiChainStablecoinPack(): ProtocolPack
             id: 'tron-payload',
             ownership: 'owned',
             providerContracts: [],
-            inputs: ['keccakDigest' => ['keccak256-digest']],
-            parameters: ['addressPrefix' => ['hex-prefix-1']],
+            inputs: ['keccakDigest' => ['keccak256-digest' => true]],
+            parameters: ['addressPrefix' => ['hex-prefix-1' => true]],
             outputs: ['payload' => 'tron-payload-21b'],
             handler: [EvmTronPackOps::class, 'tronPayload'],
             outputValidator: [EvmTronPackOps::class, 'validateBytes21'],
@@ -436,7 +481,7 @@ function buildMultiChainStablecoinPack(): ProtocolPack
             id: 'tron-base58-encode',
             ownership: 'delegated',
             providerContracts: ['base58check'],
-            inputs: ['payload' => ['tron-payload-21b']],
+            inputs: ['payload' => ['tron-payload-21b' => true]],
             parameters: [],
             outputs: ['address' => 'string-address'],
             handler: [EvmTronPackOps::class, 'tronBase58Encode'],
@@ -481,7 +526,7 @@ function buildMultiChainStablecoinPack(): ProtocolPack
         ],
     ];
 
-    $entry = [BitcoinPackOps::class, 'entryAdapter'];
+    $entry = [Bip32PackOps::class, 'entryAdapter'];
     $result = [EvmTronPackOps::class, 'resultAdapter'];
     $routes = [];
     foreach (['ethereum', 'polygon', 'arbitrum', 'base'] as $evmNet) {
@@ -497,7 +542,7 @@ function buildMultiChainStablecoinPack(): ProtocolPack
         networks: $networks,
         capabilities: $caps,
         contracts: $contracts,
-        projections: bitcoinSharedProjections(),
+        projections: standardSharedProjections(),
         flows: $flows,
         routeSpecs: $routes,
         requiredProviderContracts: [
@@ -525,8 +570,8 @@ function buildSolanaPublicOnlyPack(): ProtocolPack
         ProtocolNetworkDefinition::fromSchema($schema, 'solana-devnet', ['cluster' => 'devnet'], ['solana-ed25519-public' => []]),
     ];
     $caps = [
-        new CapabilityDescriptor('ed25519-point-admit', 'delegated', ['ed25519-point-ops'], ['publicKey' => ['ed25519-public-key']], [], ['admittedKey' => 'admitted-ed25519-key'], [SolanaPackOps::class, 'admitEd25519'], [EvmTronPackOps::class, 'validateBytes32']),
-        new CapabilityDescriptor('raw-base58-encode', 'delegated', ['raw-base58-encoder'], ['publicKey' => ['admitted-ed25519-key']], [], ['address' => 'solana-address'], [SolanaPackOps::class, 'rawBase58Encode'], [EvmTronPackOps::class, 'validateNonEmptyStr']),
+        new CapabilityDescriptor('ed25519-point-admit', 'delegated', ['ed25519-point-ops'], ['publicKey' => ['ed25519-public-key' => true]], [], ['admittedKey' => 'admitted-ed25519-key'], [SolanaPackOps::class, 'admitEd25519'], [EvmTronPackOps::class, 'validateBytes32']),
+        new CapabilityDescriptor('raw-base58-encode', 'delegated', ['raw-base58-encoder'], ['publicKey' => ['admitted-ed25519-key' => true]], [], ['address' => 'solana-address'], [SolanaPackOps::class, 'rawBase58Encode'], [EvmTronPackOps::class, 'validateNonEmptyStr']),
     ];
     $contracts = [
         new ContractSpec('solana-public-address', ['ed25519PublicKey' => 'ed25519-public-key'], ['network' => 'network-context'], ['address' => 'solana-address']),
@@ -579,7 +624,7 @@ function buildSolanaSlip0010Pack(SecurityTier $packCeiling, bool $wireRawSeedToB
             id: 'slip0010-hardened-derive',
             ownership: 'delegated',
             providerContracts: ['slip0010-ed25519'],
-            inputs: ['seed' => ['master-seed'], 'hardenedPath' => ['hardened-path']],
+            inputs: ['seed' => ['master-seed' => true], 'hardenedPath' => ['hardened-path' => true]],
             parameters: [],
             outputs: ['publicKey' => 'admitted-ed25519-key'],
             handler: [SolanaPackOps::class, 'slip0010Derive'],
@@ -593,7 +638,7 @@ function buildSolanaSlip0010Pack(SecurityTier $packCeiling, bool $wireRawSeedToB
             id: 'raw-base58-encode',
             ownership: 'delegated',
             providerContracts: ['raw-base58-encoder'],
-            inputs: ['publicKey' => ['admitted-ed25519-key', 'master-seed']],
+            inputs: ['publicKey' => ['admitted-ed25519-key' => true, 'master-seed' => true]],
             parameters: [],
             outputs: ['address' => 'solana-address'],
             handler: [SolanaPackOps::class, 'rawBase58Encode'],
@@ -648,53 +693,8 @@ function buildSolanaSlip0010Pack(SecurityTier $packCeiling, bool $wireRawSeedToB
     );
 }
 
-/**
- * Reference-aware detach prototype: avoids de-interning compile-time constant PHP arrays
- * when no PHP `&` reference exists anywhere in the subtree, while strictly copying aliased subtrees.
- */
-function detachIfAliased(mixed $value, bool &$copied): mixed
-{
-    if (!is_array($value)) {
-        if (is_string($value)) {
-            return '' . $value;
-        }
-        if (is_int($value) || is_float($value) || is_bool($value) || $value === null) {
-            return $value;
-        }
-        throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'non-data-value');
-    }
-    $localCopied = false;
-    $out = [];
-    foreach ($value as $k => $v) {
-        if (\ReflectionReference::fromArrayElement($value, $k) !== null) {
-            $localCopied = true;
-        }
-        $childCopied = false;
-        $cleanV = detachIfAliased($v, $childCopied);
-        if ($childCopied) {
-            $localCopied = true;
-        }
-        if ($localCopied) {
-            if ($out === []) {
-                foreach ($value as $ek => $ev) {
-                    if ($ek === $k) {
-                        break;
-                    }
-                    $out[is_string($ek) ? ('' . $ek) : $ek] = $ev;
-                }
-            }
-            $out[is_string($k) ? ('' . $k) : $k] = $cleanV;
-        }
-    }
-    if ($localCopied) {
-        $copied = true;
-        return $out;
-    }
-    return $value;
-}
-
 // =========================================================================
-// Execute All Multi-Chain Checks & Measurements
+// Execute All Multi-Chain, Guardrail, Policy P3, Cycle & SetupDiagnostic Checks
 // =========================================================================
 $checks = 0;
 $assert = static function (string $label, bool $ok) use (&$checks): void {
@@ -818,33 +818,282 @@ $canarySeed = 'SOLANA_MASTER_SEED_CANARY_999999';
 $solSecRes = $solSecAsm->execute('solana-mainnet', 'solana-slip0010-hardened', ['seed' => $canarySeed, 'hardenedPath' => [44, 501, 0, 0]]);
 $assert('solana-slip0010-opted-in-clear-boundary-ok', str_starts_with($solSecRes->address, 'sol58:') && !str_contains($solSecRes->address, $canarySeed));
 
-// 4. Reference-aware detachIfAliased() proof
+// 4. Core cycle-safe detachIfAliased() & detachDataDeep() + EnvironmentCheck immutability (Finding 7)
 $mut = 'original';
 $aliased = ['a' => 1, 'nested' => ['deep' => ['x' => &$mut]]];
-$wasCopiedAliased = false;
-$detAliased = detachIfAliased($aliased, $wasCopiedAliased);
+$detAliased = detachIfAliased($aliased);
 $mut = 'MUTATED';
-$assert('detach-if-aliased-copies-and-blocks-mutation', $wasCopiedAliased && $detAliased['nested']['deep']['x'] === 'original');
+$assert('detach-if-aliased-copies-and-blocks-mutation', $detAliased['nested']['deep']['x'] === 'original');
 
 $flows = bitcoinM07Flows();
 gc_collect_cycles();
 $m0 = memory_get_usage(); $dDeep = detachDataDeep($flows); $deepB = memory_get_usage() - $m0; unset($dDeep);
 gc_collect_cycles();
-$wasCopiedConst = false;
-$m0 = memory_get_usage(); $dSmart = detachIfAliased($flows, $wasCopiedConst); $smartB = memory_get_usage() - $m0; unset($dSmart);
-$assert('detach-if-aliased-skips-const-copy', !$wasCopiedConst && ($deepB - $smartB) > 30000);
+$m0 = memory_get_usage(); $dSmart = detachIfAliased($flows); $smartB = memory_get_usage() - $m0; unset($dSmart);
+$assert('detach-if-aliased-skips-const-copy', ($deepB - $smartB) > 30000);
+
+$cyc = [];
+$cyc['self'] = &$cyc;
+$cycAliasedRejected = false;
+try { detachIfAliased($cyc); } catch (CoreException $e) {
+    $cycAliasedRejected = ($e->reason === CoreFailureReason::INVALID_DEFINITION && $e->detailCode === 'cyclic-data');
+}
+$assert('detach-if-aliased-rejects-cycle', $cycAliasedRejected);
+
+$cycDeepRejected = false;
+try { detachDataDeep($cyc); } catch (CoreException $e) {
+    $cycDeepRejected = ($e->reason === CoreFailureReason::INVALID_DEFINITION && $e->detailCode === 'cyclic-data');
+}
+$assert('detach-data-deep-rejects-cycle', $cycDeepRejected);
+unset($cyc);
+
+$envFlag = false;
+$envObj = new EnvironmentCheck(['php-64bit' => &$envFlag]);
+$envFlag = true;
+$envAliasBlocked = false;
+try { $envObj->verify(); } catch (CoreException $e) {
+    $envAliasBlocked = ($e->reason === CoreFailureReason::ENVIRONMENT_FAILURE);
+}
+$assert('environment-check-blocks-reference-mutation', $envAliasBlocked);
+
+// 5. Mechanical Guardrail 3 neutrality check: zero Bitcoin* symbols in EVM/Tron pack builder & ops (Finding 5)
+$selfSrc = file_get_contents(__FILE__);
+$evmSectionStart = strpos((string) $selfSrc, 'final class EvmTronPackOps');
+$evmSectionEnd = strpos((string) $selfSrc, 'function buildSolanaPublicOnlyPack');
+$evmSlice = ($evmSectionStart !== false && $evmSectionEnd !== false)
+    ? substr((string) $selfSrc, $evmSectionStart, $evmSectionEnd - $evmSectionStart)
+    : '';
+$assert('evm-tron-zero-bitcoin-symbols', $evmSlice !== '' && !str_contains($evmSlice, 'Bitcoin'));
+
+// 6. Policy P3 boundary hardening checks (Finding 2)
+// 6a: Solana admitEd25519 provider RuntimeException -> PROVIDER_FAILURE (not MALFORMED_INPUT!)
+$solThrowWiring = GenericProviderWiring::fromMap([
+    'ed25519-point-ops' => new class implements Ed25519PointProvider {
+        public string $label = 'spy:ed-throw';
+        public function admitPoint(#[\SensitiveParameter] string $compressed): string { throw new \RuntimeException('vendor-fault'); }
+        public function addScalarToPoint(#[\SensitiveParameter] string $p, #[\SensitiveParameter] string $s): string { return $p; }
+        public function scalarMultPoint(#[\SensitiveParameter] string $s, #[\SensitiveParameter] string $p): string { return $p; }
+    },
+    'raw-base58-encoder' => new LabRawBase58EncoderProvider(),
+], [
+    'ed25519-point-ops' => Ed25519PointProvider::class,
+    'raw-base58-encoder' => RawBase58EncoderProvider::class,
+]);
+$solProviderFault = false;
+try {
+    ProtocolAssembly::fromPack(buildSolanaPublicOnlyPack(), $solThrowWiring)
+        ->execute('solana-mainnet', 'solana-ed25519-public', ['ed25519PublicKey' => str_repeat("\x55", 32)]);
+} catch (CoreException $e) {
+    $solProviderFault = ($e->reason === CoreFailureReason::PROVIDER_FAILURE && $e->detailCode === null && $e->setupDiagnostic === null);
+}
+$assert('p3-solana-provider-runtime-exception-is-provider-failure', $solProviderFault);
+
+// 6b: EVM keccak256 provider spoofing INVALID_DEFINITION -> downgraded to PROVIDER_FAILURE, null detail & diagnostic
+$evmSpoofWiring = GenericProviderWiring::fromMap([
+    'sha256' => new LabSha256Provider(),
+    'ripemd160' => new LabRipemd160Provider(),
+    'hmac-sha512' => new LabHmacSha512Provider(),
+    'secp256k1-point-ops' => new LabSecp256k1PointProvider(),
+    'secp256k1-decompress-64b' => new LabEvmUncompressedPointProvider(),
+    'keccak256' => new class implements Keccak256Provider {
+        public string $label = 'spy:keccak-spoof';
+        public function hash(#[\SensitiveParameter] string $bytes): string {
+            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'forged-runtime');
+        }
+    },
+    'base58check' => new LabBase58CheckProvider(),
+], [
+    'sha256' => Sha256Provider::class,
+    'ripemd160' => Ripemd160Provider::class,
+    'hmac-sha512' => HmacSha512Provider::class,
+    'secp256k1-point-ops' => Secp256k1PointProvider::class,
+    'secp256k1-decompress-64b' => EvmUncompressedPointProvider::class,
+    'keccak256' => Keccak256Provider::class,
+    'base58check' => Base58CheckProvider::class,
+]);
+$evmSpoofBlocked = false;
+try {
+    ProtocolAssembly::fromPack(buildMultiChainStablecoinPack(), $evmSpoofWiring)
+        ->execute('ethereum', 'evm-eoa', ['extendedPublicKey' => 'xpub-spoof', 'relativePath' => [0]]);
+} catch (CoreException $e) {
+    $evmSpoofBlocked = ($e->reason === CoreFailureReason::PROVIDER_FAILURE && $e->detailCode === null && $e->setupDiagnostic === null);
+}
+$assert('p3-evm-spoofed-invalid-definition-blocked', $evmSpoofBlocked);
+
+// 6c: Base58Check input-admitting MALFORMED_INPUT preserved; Sha256 ENVIRONMENT_FAILURE preserved with stripped inner frame
+$b58MalformedPreserved = false;
+try {
+    ProtocolAssembly::fromPack(buildBitcoinM07Pack(), defaultBitcoinM07Wiring([
+        'base58check' => new class implements Base58CheckProvider {
+            public string $label = 'spy:b58-malformed';
+            public function decode(#[\SensitiveParameter] string $text): string {
+                throw new CoreException(CoreFailureReason::MALFORMED_INPUT, 'bad-checksum');
+            }
+            public function encode(string $payload): string { return 'b58:' . bin2hex($payload); }
+        },
+    ]))->execute('mainnet', 'p2wpkh', ['extendedPublicKey' => 'bad-xpub', 'relativePath' => [0]]);
+} catch (CoreException $e) {
+    $b58MalformedPreserved = ($e->reason === CoreFailureReason::MALFORMED_INPUT && $e->detailCode === null && $e->setupDiagnostic === null);
+}
+$assert('p3-b58-decode-malformed-input-preserved', $b58MalformedPreserved);
+
+$innerCanary = 'INNER_VENDOR_FRAME_CANARY_554433';
+$shaEnvStripped = false;
+try {
+    ProtocolAssembly::fromPack(buildBitcoinM07Pack(), defaultBitcoinM07Wiring([
+        'sha256' => new class($innerCanary) implements Sha256Provider {
+            public string $label = 'spy:sha-env';
+            public function __construct(private string $secret) {}
+            private function innerVendorHelper(string $unmarked): never {
+                throw new CoreException(CoreFailureReason::ENVIRONMENT_FAILURE, 'forged-detail');
+            }
+            public function hash(#[\SensitiveParameter] string $bytes): string { $this->innerVendorHelper($this->secret); }
+        },
+    ]))->execute('mainnet', 'p2wpkh', ['extendedPublicKey' => 'xpub-env-test', 'relativePath' => [0]]);
+} catch (CoreException $e) {
+    $traceStr = $e->getTraceAsString();
+    $shaEnvStripped = ($e->reason === CoreFailureReason::ENVIRONMENT_FAILURE
+        && $e->detailCode === null
+        && $e->setupDiagnostic === null
+        && !str_contains($traceStr, $innerCanary)
+        && !str_contains($traceStr, 'innerVendorHelper'));
+}
+$assert('p3-sha-env-preserved-and-inner-frame-stripped', $shaEnvStripped);
+
+// 7. Closed SetupDiagnostic checks (Issue #48 Finding 1 & DeepSeek Finding 8)
+$baseM07 = buildBitcoinM07Pack();
+$dupFlows = $baseM07->flows;
+$dupFlows[] = $baseM07->flows[0];
+$dupDiagOk = false;
+try {
+    ProtocolAssembly::fromPack(new ProtocolPack(
+        $baseM07->protocolId, $baseM07->revisionId, $baseM07->maxSecurityTier,
+        $baseM07->networkSchema, $baseM07->networks, $baseM07->capabilities,
+        $baseM07->contracts, $baseM07->projections, $dupFlows, $baseM07->routeSpecs,
+        $baseM07->requiredProviderContracts, $baseM07->preludeLabel,
+    ), defaultBitcoinM07Wiring());
+} catch (CoreException $e) {
+    $d = $e->setupDiagnostic;
+    $dupDiagOk = ($e->reason === CoreFailureReason::INVALID_DEFINITION
+        && $d instanceof SetupDiagnostic
+        && $d->code === 'duplicate-flow'
+        && $d->compositionId === 'hash160'
+        && $d->field === 'id'
+        && $d->entryIndex === 1
+        && $d->duplicateEntryIndex === 6);
+}
+$assert('setup-diagnostic-duplicate-flow-positions', $dupDiagOk);
+
+$missingOccRoutes = $baseM07->routeSpecs;
+$r0 = $missingOccRoutes[0];
+$missingOccRoutes[0] = new RouteSpec($r0->networkId, $r0->policy, $r0->rootFlow, $r0->expectedBodyContract, [], $r0->entryAdapter, $r0->resultAdapter);
+$missingOccOk = false;
+try {
+    ProtocolAssembly::fromPack(new ProtocolPack(
+        $baseM07->protocolId, $baseM07->revisionId, $baseM07->maxSecurityTier,
+        $baseM07->networkSchema, $baseM07->networks, $baseM07->capabilities,
+        $baseM07->contracts, $baseM07->projections, $baseM07->flows, $missingOccRoutes,
+        $baseM07->requiredProviderContracts, $baseM07->preludeLabel,
+    ), defaultBitcoinM07Wiring());
+} catch (CoreException $e) {
+    $d = $e->setupDiagnostic;
+    $missingOccOk = ($e->reason === CoreFailureReason::INVALID_DEFINITION
+        && $d instanceof SetupDiagnostic
+        && $d->code === 'missing-occurrence-binding'
+        && $d->compositionId === 'public-address'
+        && $d->field === 'at'
+        && $d->occurrencePath === ['encode']);
+}
+$assert('setup-diagnostic-missing-occurrence-path', $missingOccOk);
+
+// S1/S2/S3 security counter-proofs + disabled serialization
+$badFlowIdFlows = $baseM07->flows;
+$secretCrlf = "SECRET_XPUB_CANARY_9999\r\nFAKE_LOG";
+$badFlowIdFlows[0]['id'] = $secretCrlf;
+$s1Ok = false;
+try {
+    ProtocolAssembly::fromPack(new ProtocolPack(
+        $baseM07->protocolId, $baseM07->revisionId, $baseM07->maxSecurityTier,
+        $baseM07->networkSchema, $baseM07->networks, $baseM07->capabilities,
+        $baseM07->contracts, $baseM07->projections, $badFlowIdFlows, $baseM07->routeSpecs,
+        $baseM07->requiredProviderContracts, $baseM07->preludeLabel,
+    ), defaultBitcoinM07Wiring());
+} catch (CoreException $e) {
+    $d = $e->setupDiagnostic;
+    $s1Ok = ($d instanceof SetupDiagnostic
+        && $d->code === 'invalid-flow-id'
+        && $d->compositionId === null
+        && $d->field === 'id'
+        && $d->entryIndex === 1
+        && !str_contains($e->getMessage(), 'SECRET_XPUB_CANARY_9999')
+        && !str_contains($e->getTraceAsString(), 'SECRET_XPUB_CANARY_9999'));
+}
+$assert('setup-diagnostic-s1-blocks-secret-and-crlf', $s1Ok);
+
+$s2Diag = SetupDiagnostic::create(code: 'invalid-flow-id', compositionId: str_repeat('A', 102400), field: 'id', entryIndex: 2);
+$assert('setup-diagnostic-s2-rejects-oversized-100kb', $s2Diag->compositionId === null && $s2Diag->entryIndex === 2);
+
+$s3Ex = new CoreException(CoreFailureReason::MALFORMED_INPUT, null, SetupDiagnostic::create(code: 'duplicate-flow', compositionId: 'hash160', entryIndex: 1));
+$assert('setup-diagnostic-s3-stripped-on-runtime-failure', $s3Ex->setupDiagnostic === null);
+
+$diagSerBlocked = false;
+try { serialize($s2Diag); } catch (\BadMethodCallException) { $diagSerBlocked = true; }
+$assert('setup-diagnostic-serialization-blocked', $diagSerBlocked);
+
+// 8. Reproducible cold & warm measurements across ALL 6 protocol families (Finding 4)
+$measureFamily = static function (callable $buildPack, GenericProviderWiring $w): array {
+    $warmPack = $buildPack();
+    $t = ProtocolAssembly::fromPack($warmPack, $w);
+    unset($t);
+    gc_collect_cycles();
+
+    $m0 = memory_get_usage(); memory_reset_peak_usage(); $p0 = memory_get_peak_usage(); $t0 = hrtime(true);
+    $aW = ProtocolAssembly::fromPack($warmPack, $w);
+    $wUs = round((hrtime(true) - $t0) / 1000.0, 2);
+    $wPeak = memory_get_peak_usage() - $p0;
+    $wRet = memory_get_usage() - $m0;
+    unset($aW, $warmPack);
+    gc_collect_cycles();
+
+    $m0 = memory_get_usage(); memory_reset_peak_usage(); $p0 = memory_get_peak_usage(); $t0 = hrtime(true);
+    $aC = ProtocolAssembly::fromPack($buildPack(), $w);
+    $cUs = round((hrtime(true) - $t0) / 1000.0, 2);
+    $cPeak = memory_get_peak_usage() - $p0;
+    $cRet = memory_get_usage() - $m0;
+    unset($aC);
+    gc_collect_cycles();
+
+    return [
+        'warm_us' => $wUs, 'warm_peak_b' => $wPeak, 'warm_peak_kib' => round($wPeak / 1024, 2), 'warm_retained_b' => $wRet,
+        'cold_us' => $cUs, 'cold_peak_b' => $cPeak, 'cold_peak_kib' => round($cPeak / 1024, 2), 'cold_retained_b' => $cRet,
+        'cold_under_128kib' => $cPeak < 131072,
+    ];
+};
+
+$allFamilies = [
+    'bitcoin_m07_6r' => $measureFamily(static fn () => buildBitcoinM07Pack(), defaultBitcoinM07Wiring()),
+    'bitcoin_taproot_8r' => $measureFamily(static fn () => buildBitcoinM07TaprootPack(), defaultBitcoinTaprootWiring()),
+    'bch_cashaddr_2r' => $measureFamily(static fn () => buildBchCashAddrPack(), defaultBchWiring()),
+    'monero_xmr_6r' => $measureFamily(static fn () => buildMoneroXmrPack(), defaultMoneroWiring()),
+    'evm_tron_5r' => [
+        'warm_us' => $evmWarmUs, 'warm_peak_b' => $evmWarmPeak, 'warm_peak_kib' => round($evmWarmPeak / 1024, 2), 'warm_retained_b' => $evmWarmRet,
+        'cold_us' => $evmColdUs, 'cold_peak_b' => $evmColdPeak, 'cold_peak_kib' => round($evmColdPeak / 1024, 2), 'cold_retained_b' => $evmColdRet,
+        'cold_under_128kib' => $evmColdPeak < 131072,
+    ],
+    'solana_public_2r' => [
+        'warm_us' => $solWarmUs, 'warm_peak_b' => $solWarmPeak, 'warm_peak_kib' => round($solWarmPeak / 1024, 2), 'warm_retained_b' => $solWarmRet,
+        'cold_us' => $solColdUs, 'cold_peak_b' => $solColdPeak, 'cold_peak_kib' => round($solColdPeak / 1024, 2), 'cold_retained_b' => $solColdRet,
+        'cold_under_128kib' => $solColdPeak < 131072,
+    ],
+];
+foreach ($allFamilies as $famName => $famMetrics) {
+    $assert('all-families-cold-under-128kib-' . $famName, $famMetrics['cold_under_128kib']);
+}
 
 echo json_encode([
     'php_version' => PHP_VERSION,
     'checks_passed' => $checks,
-    'evm_tron' => [
-        'warm_us' => $evmWarmUs, 'warm_peak_b' => $evmWarmPeak, 'warm_retained_b' => $evmWarmRet,
-        'cold_us' => $evmColdUs, 'cold_peak_b' => $evmColdPeak, 'cold_retained_b' => $evmColdRet,
-    ],
-    'solana_public' => [
-        'warm_us' => $solWarmUs, 'warm_peak_b' => $solWarmPeak, 'warm_retained_b' => $solWarmRet,
-        'cold_us' => $solColdUs, 'cold_peak_b' => $solColdPeak, 'cold_retained_b' => $solColdRet,
-    ],
+    'all_6_families_budgets' => $allFamilies,
     'detach_savings' => [
         'detachDataDeep_bytes' => $deepB,
         'detachIfAliased_bytes' => $smartB,
