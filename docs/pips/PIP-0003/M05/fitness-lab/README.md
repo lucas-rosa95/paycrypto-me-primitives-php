@@ -48,7 +48,7 @@ Live counter-proof summary (`counts_by_group`): `B-F1: 6`, `B-F2: 3`, `B-F3: 2`,
 Core invariants verified by `probe-fitness-candidates.php`:
 - `core_purity` (`2` checks): Candidate A core file contains **`0` forbidden protocol symbols** (packs hold protocol semantics).
 - Zero inline closures in packs: pack capabilities use `[Class, 'method']` callables (`0` per-call closure allocations per pack build, verified in structural checks).
-- `ProtocolPack` spec immutability (`F-6`, `1ce2e0d`): `$flows` deep-detached and `$routeSpecs`/`$networks` validated as typed lists; `validateIdentifier()` aligned with [project identifier convention](../../../../../README.md#project-identifier-convention) (`U+00C0–U+017F` accepted, `.` rejected — `F-5`).
+- `ProtocolPack` spec immutability (`F-6`, `1ce2e0d`): `$flows` deep-detached and `$routeSpecs`/`$networks` validated as typed lists; `validateIdentifier()` aligned with [project identifier convention](../../../../../README.md#project-identifier-convention) (exact `IDENTIFIER_PATTERN`: leading letter `A–Z`/`a–z` or `U+00C0–U+00D6`, `U+00D8–U+00F6`, `U+00F8–U+017F`; continuation adds digits, `_`, `-`; `.` rejected — `F-5`).
 
 ## 3. Monero `subaddress` DAG and `SecurityTier` / `CP-09` gates
 
@@ -67,7 +67,7 @@ Exact `verifyRouteLineage()` sensitivity rules in [protocol-core-candidate-a.php
 | Input-vs-capability ceiling | `maxFactSensitivity` of inputs+parameters must not exceed `$desc->securityTier`. | `INVALID_DEFINITION` / `sensitivity-leak` |
 | Output sensitivity | `clearsSensitivity === true` uses `declaredOutTier`; otherwise `SecurityTier::max($maxInTier, $declaredOutTier)`. Non-clearing outputs may never downgrade input tier, and final output tier must not exceed `declaredOutTier` or pack `maxSecurityTier`. | `INVALID_DEFINITION` / `sensitivity-leak` or `security-tier-violation` |
 
-Additional `fitness-lab` negative/control pack builders in [protocol-packs-fitness.php](protocol-packs-fitness.php): `buildMoneroPublicOnlyViolatingPack()` (mounts `VIEW_ONLY` subaddress under `PUBLIC_ONLY` pack ceiling), `buildMoneroSensitivityLeakPack()` (sensitivity leak control), and `buildMoneroMultiOutputPack()` (2-output multi-port capability on shared DAG lineage facts — rejects non-matching port types with `lineage-output-type-mismatch` / `missing-lineage-output`).
+Additional `fitness-lab` negative/control pack builders in [protocol-packs-fitness.php](protocol-packs-fitness.php): `buildMoneroPublicOnlyViolatingPack()` (mounts `VIEW_ONLY` subaddress under `PUBLIC_ONLY` pack ceiling), `buildMoneroSensitivityLeakPack()` (wires raw `privateViewKey` directly into `payload.viewKey` instead of `derive-view` output — rejected with `INVALID_DEFINITION` / `sensitivity-leak`, verified by `cp09-raw-privateViewKey-wired-to-payload-rejected`), and `buildMoneroMultiOutputPack()` (adds the 2-output `monero-subaddress-keypair` capability with outputs `['spendPubKey', 'viewPubKey']` and `clearsSensitivity: true`, producing the identical subaddress as the `monero-subaddress` diamond DAG with `stepCount` `5` in `inspectRoute` — both checks verified in `candidate_a_multi_output`).
 
 ### `F-1`–`F-6` double-check hardening incorporated (`1ce2e0d`, additive `+90` checks)
 
