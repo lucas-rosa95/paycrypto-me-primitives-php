@@ -126,6 +126,8 @@ if ($phpFiles === []) {
 $declaredSymbols = [];
 /** @var array<string, string> $publicSymbols FQCN => relative file path */
 $publicSymbols = [];
+/** @var array<string, list<string>> $internalImportsByFile relative file path => imported Internal\ short names/aliases */
+$internalImportsByFile = [];
 
 foreach ($phpFiles as $filePath) {
     $relPath = ltrim(substr($filePath, strlen($rootDir)), '/');
@@ -135,16 +137,20 @@ foreach ($phpFiles as $filePath) {
         continue;
     }
 
+    $isPublicFile = str_starts_with($relPath, 'src/Failure/')
+        || str_starts_with($relPath, 'src/Inspection/')
+        || str_starts_with($relPath, 'src/Provider/')
+        || str_starts_with($relPath, 'src/Bitcoin/');
+
     $tokens = token_get_all($source);
     $tokenCount = count($tokens);
     $namespace = '';
     $depth = 0;
+    $parenDepth = 0;
     /** @var list<int> $classDepthStack */
     $classDepthStack = [];
-    /** @var list<int> $fnDepthStack */
-    $fnDepthStack = [];
-    $pendingClassLikePush = false;
-    $pendingFnPush = false;
+    /** @var list<int> $pendingClassParenDepths */
+    $pendingClassParenDepths = [];
     $codeWithoutComments = '';
 
     for ($i = 0; $i < $tokenCount; $i++) {
@@ -158,33 +164,26 @@ foreach ($phpFiles as $filePath) {
         $codeWithoutComments .= is_array($tok) ? $tok[1] : $tok;
 
         if (!is_array($tok)) {
-            if ($tok === '{') {
+            if ($tok === '(') {
+                $parenDepth++;
+            } elseif ($tok === ')') {
+                $parenDepth--;
+            } elseif ($tok === '{') {
                 $depth++;
-                if ($pendingClassLikePush) {
+                if ($pendingClassParenDepths !== [] && end($pendingClassParenDepths) === $parenDepth) {
                     $classDepthStack[] = $depth;
-                    $pendingClassLikePush = false;
-                }
-                if ($pendingFnPush) {
-                    $fnDepthStack[] = $depth;
-                    $pendingFnPush = false;
+                    array_pop($pendingClassParenDepths);
                 }
             } elseif ($tok === '}') {
-                if ($fnDepthStack !== [] && end($fnDepthStack) === $depth) {
-                    array_pop($fnDepthStack);
-                }
                 if ($classDepthStack !== [] && end($classDepthStack) === $depth) {
                     array_pop($classDepthStack);
                 }
                 $depth--;
-            } elseif ($tok === ';') {
-                $pendingFnPush = false;
-                $pendingClassLikePush = false;
             }
             continue;
         }
 
         $id = $tok[0];
-        $text = $tok[1];
         $line = $tok[2];
 
         if ($id === T_CURLY_OPEN || $id === T_DOLLAR_OPEN_CURLY_BRACES) {
@@ -214,32 +213,83 @@ foreach ($phpFiles as $filePath) {
             continue;
         }
 
-        // Track class/interface/trait/enum declarations.
+        // Collect namespace-level `use PayCryptoMe\Primitives\Internal\...` imports in public files for Check 5a.
+        if ($id === T_USE && $isPublicFile && $classDepthStack === []) {
+            $prevIdx = $adjacentTokenIndex($tokens, $i, -1);
+            if ($prevIdx === null || $tokens[$prevIdx] !== ')') {
+                $clause = '';
+                for ($j = $i + 1; $j < $tokenCount; $j++) {
+                    $t = $tokens[$j];
+                    if ($t === ';') {
+                        break;
+                    }
+                    if (is_array($t)) {
+                        if ($t[0] === T_COMMENT || $t[0] === T_DOC_COMMENT) {
+                            continue;
+                        }
+                        $clause .= $t[0] === T_WHITESPACE ? ' ' : $t[1];
+                    } else {
+                        $clause .= $t;
+                    }
+                }
+                $clause = trim((string) preg_replace('/\s+/', ' ', $clause));
+                $clause = (string) preg_replace('/^(?:function|const)\s+/i', '', $clause);
+                if ($clause !== '') {
+                    $prefix = '';
+                    $itemsPart = $clause;
+                    if (preg_match('/^([^{]+)\{([^}]*)\}$/', $clause, $gm) === 1) {
+                        $prefix = ltrim(trim($gm[1]), '\\');
+                        $itemsPart = $gm[2];
+                    }
+                    foreach (explode(',', $itemsPart) as $item) {
+                        $item = trim($item);
+                        if ($item === '') {
+                            continue;
+                        }
+                        $parts = preg_split('/\s+as\s+/i', $item, 2);
+                        if (!is_array($parts) || $parts === []) {
+                            continue;
+                        }
+                        $rawPath = (string) preg_replace('/^(?:function|const)\s+/i', '', ltrim(trim($parts[0]), '\\'));
+                        $fqn = $prefix !== '' ? $prefix . $rawPath : $rawPath;
+                        if (!str_starts_with($fqn, 'PayCryptoMe\\Primitives\\Internal\\')) {
+                            continue;
+                        }
+                        if (isset($parts[1]) && trim($parts[1]) !== '') {
+                            $short = trim($parts[1]);
+                        } else {
+                            $slashPos = strrpos($fqn, '\\');
+                            $short = $slashPos !== false ? substr($fqn, $slashPos + 1) : $fqn;
+                        }
+                        if ($short !== '') {
+                            $internalImportsByFile[$relPath][] = $short;
+                        }
+                    }
+                }
+            }
+            continue;
+        }
+
+        // Track class/interface/trait/enum declarations (including anonymous classes on $classDepthStack).
         if ($id === T_CLASS || $id === T_INTERFACE || $id === T_TRAIT || $id === T_ENUM) {
             $prevIdx = $adjacentTokenIndex($tokens, $i, -1);
             $isDoubleColon = $prevIdx !== null && is_array($tokens[$prevIdx]) && $tokens[$prevIdx][0] === T_DOUBLE_COLON;
-            $isAnonymous = $prevIdx !== null && is_array($tokens[$prevIdx]) && $tokens[$prevIdx][0] === T_NEW;
-            if (!$isDoubleColon && !$isAnonymous) {
+            if (!$isDoubleColon) {
                 $nextIdx = $adjacentTokenIndex($tokens, $i, 1);
                 if ($nextIdx !== null && is_array($tokens[$nextIdx]) && $tokens[$nextIdx][0] === T_STRING) {
                     $shortName = $tokens[$nextIdx][1];
                     $fqcn = $namespace !== '' ? $namespace . '\\' . $shortName : $shortName;
                     $declaredSymbols[$fqcn] = $relPath;
-                    if (
-                        str_starts_with($relPath, 'src/Failure/')
-                        || str_starts_with($relPath, 'src/Inspection/')
-                        || str_starts_with($relPath, 'src/Provider/')
-                        || str_starts_with($relPath, 'src/Bitcoin/')
-                    ) {
+                    if ($isPublicFile) {
                         $publicSymbols[$fqcn] = $relPath;
                     }
                 }
-                $pendingClassLikePush = true;
+                $pendingClassParenDepths[] = $parenDepth;
             }
             continue;
         }
 
-        // Check 2: No cross-layer free functions in src/.
+        // Check 2: No cross-layer free functions in src/ (including nested named functions inside methods/closures).
         if ($id === T_FUNCTION) {
             $prevIdx = $adjacentTokenIndex($tokens, $i, -1);
             if ($prevIdx !== null && is_array($tokens[$prevIdx]) && $tokens[$prevIdx][0] === T_USE) {
@@ -250,10 +300,9 @@ foreach ($phpFiles as $filePath) {
                 $nextIdx = $adjacentTokenIndex($tokens, $nextIdx, 1);
             }
             if ($nextIdx !== null && is_array($tokens[$nextIdx]) && $tokens[$nextIdx][0] === T_STRING) {
-                if ($classDepthStack === []) {
+                if ($classDepthStack === [] || $depth !== end($classDepthStack)) {
                     $errors[] = "Check 2: Free function '{$tokens[$nextIdx][1]}' declared in {$relPath}:{$line}.";
                 }
-                $pendingFnPush = true;
             }
             continue;
         }
@@ -286,15 +335,30 @@ foreach ($phpFiles as $filePath) {
                     $errors[] = "Check 3: Mutable static variable '{$nextTok[1]}' in {$relPath}:{$line}.";
                     continue;
                 }
-            } elseif ($nextTok === '(' || $nextTok === ';' || $nextTok === '{' || $nextTok === ')') {
+            } elseif ($nextTok === ';' || $nextTok === '{' || $nextTok === ')') {
                 continue;
             }
 
-            // Catch typed static class properties (e.g. `private static ?int $count = null;`).
-            if ($classDepthStack !== [] && $fnDepthStack === [] && $depth === end($classDepthStack)) {
+            // Catch typed/DNF/asymmetric-visibility static class properties (named or anonymous classes).
+            if ($classDepthStack !== [] && $depth === end($classDepthStack)) {
+                $parenBalance = 0;
                 for ($j = $nextIdx; $j < $tokenCount; $j++) {
                     $t = $tokens[$j];
-                    if ($t === ';' || $t === '=' || $t === '(' || $t === '{') {
+                    if ($t === '(') {
+                        $parenBalance++;
+                        continue;
+                    }
+                    if ($t === ')') {
+                        if ($parenBalance > 0) {
+                            $parenBalance--;
+                            continue;
+                        }
+                        break;
+                    }
+                    if ($parenBalance > 0) {
+                        continue;
+                    }
+                    if ($t === ';' || $t === '=' || $t === '{') {
                         break;
                     }
                     if (is_array($t) && ($t[0] === T_FUNCTION || $t[0] === T_FN)) {
@@ -316,9 +380,9 @@ foreach ($phpFiles as $filePath) {
         '/\bclearsSensitivity\b/' => 'clearsSensitivity',
         '/\bclass_alias\b/' => 'class_alias',
         '/\beval\s*\(/' => 'eval(',
-        "/'decoded:'/" => "'decoded:'",
-        "/'fixture-key'/" => "'fixture-key'",
-        "/'malformed-key:'/" => "'malformed-key:'",
+        '/[\'"]decoded:[\'"]/' => "'decoded:'",
+        '/[\'"]fixture-key[\'"]/' => "'fixture-key'",
+        '/[\'"]malformed-key:[\'"]/' => "'malformed-key:'",
         '/Taproot/' => 'Taproot',
         '/XOnly/' => 'XOnly',
         '/Monero/' => 'Monero',
@@ -396,6 +460,9 @@ foreach ($declaredSymbols as $fqcn => $relPath) {
 
     /** @var class-string $fqcn */
     $rc = new \ReflectionClass($fqcn);
+    if ($rc->getProperties(\ReflectionProperty::IS_STATIC) !== []) {
+        $errors[] = "Check 3: Symbol {$fqcn} ({$relPath}) declares static properties.";
+    }
     if ($rc->isInterface()) {
         if ($rc->getInterfaceNames() !== []) {
             $errors[] = "Check 4: Interface {$fqcn} must not extend other interfaces.";
@@ -415,15 +482,30 @@ foreach ($declaredSymbols as $fqcn => $relPath) {
     }
 
     if (isset($publicSymbols[$fqcn])) {
-        $classDoc = $rc->getDocComment();
-        if (is_string($classDoc) && str_contains($classDoc, 'Internal\\')) {
-            $errors[] = "Check 5: Public class {$fqcn} docblock mentions Internal\\.";
+        $internalAliases = $internalImportsByFile[$relPath] ?? [];
+        $findInternalDocLeak = static function (string|false $doc) use ($internalAliases): ?string {
+            if (!is_string($doc)) {
+                return null;
+            }
+            if (str_contains($doc, 'Internal\\')) {
+                return 'Internal\\';
+            }
+            foreach ($internalAliases as $alias) {
+                if (preg_match('/\b' . preg_quote($alias, '/') . '\b/', $doc) === 1) {
+                    return $alias;
+                }
+            }
+
+            return null;
+        };
+
+        if (($leak = $findInternalDocLeak($rc->getDocComment())) !== null) {
+            $errors[] = "Check 5: Public class {$fqcn} docblock mentions {$leak}.";
         }
 
         foreach ($rc->getReflectionConstants(\ReflectionClassConstant::IS_PUBLIC) as $const) {
-            $doc = $const->getDocComment();
-            if (is_string($doc) && str_contains($doc, 'Internal\\')) {
-                $errors[] = "Check 5: Public constant {$fqcn}::{$const->getName()} docblock mentions Internal\\.";
+            if (($leak = $findInternalDocLeak($const->getDocComment())) !== null) {
+                $errors[] = "Check 5: Public constant {$fqcn}::{$const->getName()} docblock mentions {$leak}.";
             }
         }
 
@@ -431,9 +513,8 @@ foreach ($declaredSymbols as $fqcn => $relPath) {
             if ($typeContainsInternal($prop->getType())) {
                 $errors[] = "Check 5: Public property {$fqcn}::\${$prop->getName()} exposes Internal\\ type.";
             }
-            $doc = $prop->getDocComment();
-            if (is_string($doc) && str_contains($doc, 'Internal\\')) {
-                $errors[] = "Check 5: Public property {$fqcn}::\${$prop->getName()} docblock mentions Internal\\.";
+            if (($leak = $findInternalDocLeak($prop->getDocComment())) !== null) {
+                $errors[] = "Check 5: Public property {$fqcn}::\${$prop->getName()} docblock mentions {$leak}.";
             }
         }
 
@@ -449,9 +530,8 @@ foreach ($declaredSymbols as $fqcn => $relPath) {
                     $errors[] = "Check 5: Public method {$fqcn}::{$method->getName()}(\${$param->getName()}) parameter exposes Internal\\.";
                 }
             }
-            $doc = $method->getDocComment();
-            if (is_string($doc) && str_contains($doc, 'Internal\\')) {
-                $errors[] = "Check 5: Public method {$fqcn}::{$method->getName()}() docblock mentions Internal\\.";
+            if (($leak = $findInternalDocLeak($method->getDocComment())) !== null) {
+                $errors[] = "Check 5: Public method {$fqcn}::{$method->getName()}() docblock mentions {$leak}.";
             }
         }
     }

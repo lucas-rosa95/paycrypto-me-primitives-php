@@ -65,7 +65,78 @@ final readonly class RouteInspectionView implements \Serializable
         $this->rootFlow = $rootFlow;
         $this->stepCount = $stepCount;
         $this->steps = $cleanSteps;
-        $this->outputs = StepInspectionView::detachOriginMap($outputs);
+        $this->outputs = self::detachOriginMap($outputs);
+    }
+
+    /**
+     * @param array<mixed> $map
+     * @return array<string, array<string, mixed>>
+     */
+    private static function detachOriginMap(array $map): array
+    {
+        $active = [];
+        $clean = [];
+        foreach ($map as $port => $desc) {
+            if (!is_string($port) || preg_match(self::IDENTIFIER_PATTERN, $port) !== 1 || !is_array($desc) || $desc === []) {
+                throw new PrimitivesException(FailureReason::INTERNAL_FAILURE);
+            }
+            $ref = \ReflectionReference::fromArrayElement($map, $port);
+            $rid = null;
+            if ($ref !== null) {
+                $rid = $ref->getId();
+                $active[$rid] = true;
+            }
+            /** @var array<string, mixed> $detachedDesc */
+            $detachedDesc = self::detachScalarTree($desc, $active, 0, true);
+            if ($rid !== null) {
+                unset($active[$rid]);
+            }
+            $clean[$port] = $detachedDesc;
+        }
+
+        return $clean;
+    }
+
+    /**
+     * @param array<string, true> $active
+     */
+    private static function detachScalarTree(
+        mixed $node,
+        array &$active,
+        int $depth,
+        bool $requireStringKeys = false,
+    ): mixed {
+        if ($depth > 32) {
+            throw new PrimitivesException(FailureReason::INTERNAL_FAILURE);
+        }
+        if (is_array($node)) {
+            $copy = [];
+            foreach ($node as $k => $v) {
+                if ($requireStringKeys && (!is_string($k) || $k === '')) {
+                    throw new PrimitivesException(FailureReason::INTERNAL_FAILURE);
+                }
+                $ref = \ReflectionReference::fromArrayElement($node, $k);
+                $rid = null;
+                if ($ref !== null) {
+                    $rid = $ref->getId();
+                    if (isset($active[$rid])) {
+                        throw new PrimitivesException(FailureReason::INTERNAL_FAILURE);
+                    }
+                    $active[$rid] = true;
+                }
+                $copy[$k] = self::detachScalarTree($v, $active, $depth + 1);
+                if ($rid !== null) {
+                    unset($active[$rid]);
+                }
+            }
+
+            return $copy;
+        }
+        if (is_string($node) || is_int($node) || is_bool($node) || $node === null) {
+            return $node;
+        }
+
+        throw new PrimitivesException(FailureReason::INTERNAL_FAILURE);
     }
 
     /** @return array<string, mixed> */

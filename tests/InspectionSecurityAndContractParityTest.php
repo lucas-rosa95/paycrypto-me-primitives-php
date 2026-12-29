@@ -15,8 +15,14 @@ use PayCryptoMe\Primitives\Failure\SetupDiagnostic;
 use PayCryptoMe\Primitives\Inspection\AssemblyInspectionView;
 use PayCryptoMe\Primitives\Inspection\RouteInspectionView;
 use PayCryptoMe\Primitives\Inspection\StepInspectionView;
+use PayCryptoMe\Primitives\Provider\Base58Check;
 use PayCryptoMe\Primitives\Provider\BitcoinProviders;
+use PayCryptoMe\Primitives\Provider\HmacSha512;
 use PayCryptoMe\Primitives\Provider\PointAdditionOutcome;
+use PayCryptoMe\Primitives\Provider\Ripemd160;
+use PayCryptoMe\Primitives\Provider\Secp256k1PointOperations;
+use PayCryptoMe\Primitives\Provider\SegwitV0KeyHashEncoder;
+use PayCryptoMe\Primitives\Provider\Sha256;
 use PayCryptoMe\Primitives\Tests\Support\SpyBase58Check;
 use PayCryptoMe\Primitives\Tests\Support\SpyProviders;
 use PayCryptoMe\Primitives\Tests\Support\SpySha256;
@@ -93,6 +99,207 @@ final class InspectionSecurityAndContractParityTest extends TestCase
             self::assertTrue($rc->isFinal(), $cls);
             self::assertTrue($rc->implementsInterface(\Serializable::class), $cls);
         }
+    }
+
+    public function testExactPublicMethodSetsAcrossAll19Symbols(): void
+    {
+        /** @var array<class-string, list<string>> $expectedMethods */
+        $expectedMethods = [
+            FailureReason::class => ['cases', 'from', 'tryFrom'],
+            PrimitivesException::class => ['__construct', '__serialize', '__unserialize', 'serialize', 'unserialize'],
+            SetupDiagnostic::class => ['__serialize', '__unserialize', 'create', 'serialize', 'unserialize'],
+            AssemblyInspectionView::class => ['__construct', '__serialize', '__unserialize', 'serialize', 'unserialize'],
+            RouteInspectionView::class => ['__construct', '__serialize', '__unserialize', 'serialize', 'unserialize'],
+            StepInspectionView::class => ['__construct', '__serialize', '__unserialize', 'serialize', 'unserialize'],
+            Base58Check::class => ['decode', 'encode'],
+            BitcoinProviders::class => [
+                '__serialize',
+                '__unserialize',
+                'base58Check',
+                'default',
+                'explicit',
+                'hmacSha512',
+                'ripemd160',
+                'secp256k1',
+                'segwitV0KeyHashEncoder',
+                'serialize',
+                'sha256',
+                'unserialize',
+                'withBase58Check',
+                'withHmacSha512',
+                'withRipemd160',
+                'withSecp256k1',
+                'withSegwitV0KeyHashEncoder',
+                'withSha256',
+            ],
+            HmacSha512::class => ['mac'],
+            PointAdditionOutcome::class => [
+                '__serialize',
+                '__unserialize',
+                'compressedPublicKey',
+                'finite',
+                'infinity',
+                'isInfinity',
+                'serialize',
+                'unserialize',
+            ],
+            Ripemd160::class => ['hash'],
+            Secp256k1PointOperations::class => ['addScalar', 'admit'],
+            SegwitV0KeyHashEncoder::class => ['encode'],
+            Sha256::class => ['hash'],
+            AddressPolicy::class => [],
+            DerivePublicAddress::class => [
+                '__serialize',
+                '__unserialize',
+                'default',
+                'derive',
+                'inspect',
+                'inspectRoute',
+                'serialize',
+                'unserialize',
+                'withProviders',
+            ],
+            NetworkDefinition::class => [
+                '__serialize',
+                '__unserialize',
+                'fromEntries',
+                'p2pkhVersionBytes',
+                'p2shVersionBytes',
+                'policyForPublicVersionBytes',
+                'publicVersionBytesForPolicy',
+                'publicVersionsHex',
+                'semanticallyEquals',
+                'serialize',
+                'unserialize',
+            ],
+            NetworkDefinitions::class => [
+                '__serialize',
+                '__unserialize',
+                'get',
+                'identifiers',
+                'resolveEquivalent',
+                'serialize',
+                'shipped',
+                'unserialize',
+            ],
+            PublicAddressResult::class => ['__construct', '__serialize', '__unserialize', 'serialize', 'unserialize'],
+        ];
+
+        self::assertCount(19, $expectedMethods);
+
+        foreach ($expectedMethods as $cls => $expected) {
+            $rc = new \ReflectionClass($cls);
+            $actualOwn = [];
+            foreach ($rc->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
+                if ($method->getDeclaringClass()->getName() === $cls) {
+                    $actualOwn[] = $method->getName();
+                }
+            }
+            sort($actualOwn, SORT_STRING);
+            sort($expected, SORT_STRING);
+            self::assertSame($expected, $actualOwn, "Public method mismatch on {$cls}");
+
+            if ($cls !== PrimitivesException::class) {
+                $actualAll = array_map(
+                    static fn(\ReflectionMethod $m): string => $m->getName(),
+                    $rc->getMethods(\ReflectionMethod::IS_PUBLIC),
+                );
+                sort($actualAll, SORT_STRING);
+                self::assertSame($expected, $actualAll, "Inherited/all public method mismatch on {$cls}");
+            }
+        }
+    }
+
+    public function testInspectionViewsRejectNonStringOrEmptyDescriptorKeysAndInvalidLeaves(): void
+    {
+        $validStep = new StepInspectionView(
+            index: 0,
+            occurrencePath: ['stepA'],
+            capability: 'cap-a',
+            ownership: 'owned',
+            securityTier: 'PUBLIC_ONLY',
+            providerContracts: ['sha256'],
+            providerLabels: ['sha256' => 'php-runtime-sha256'],
+            inputs: ['port' => ['kind' => 'root']],
+            parameters: ['param' => ['kind' => 'literal']],
+            outputs: ['out'],
+        );
+
+        $this->assertThrowsReason(
+            FailureReason::INTERNAL_FAILURE,
+            static fn() => new StepInspectionView(
+                0,
+                ['stepA'],
+                'cap-a',
+                'owned',
+                'PUBLIC_ONLY',
+                ['sha256'],
+                ['sha256' => 'php-runtime-sha256'],
+                ['port' => [0 => 'val']],
+                [],
+                ['out'],
+            ),
+        );
+
+        $this->assertThrowsReason(
+            FailureReason::INTERNAL_FAILURE,
+            static fn() => new StepInspectionView(
+                0,
+                ['stepA'],
+                'cap-a',
+                'owned',
+                'PUBLIC_ONLY',
+                ['sha256'],
+                ['sha256' => 'php-runtime-sha256'],
+                [],
+                ['param' => ['' => 'val']],
+                ['out'],
+            ),
+        );
+
+        $this->assertThrowsReason(
+            FailureReason::INTERNAL_FAILURE,
+            static fn() => new StepInspectionView(
+                0,
+                ['stepA'],
+                'cap-a',
+                'owned',
+                'PUBLIC_ONLY',
+                ['sha256'],
+                ['sha256' => 'php-runtime-sha256'],
+                ['port' => ['nested' => ['bad' => new \stdClass()]]],
+                [],
+                ['out'],
+            ),
+        );
+
+        $this->assertThrowsReason(
+            FailureReason::INTERNAL_FAILURE,
+            static fn() => new RouteInspectionView(
+                'mainnet/p2pkh',
+                'mainnet',
+                'p2pkh',
+                'public-address',
+                'public-address',
+                1,
+                [$validStep],
+                ['out' => [0 => 'val']],
+            ),
+        );
+
+        $this->assertThrowsReason(
+            FailureReason::INTERNAL_FAILURE,
+            static fn() => new RouteInspectionView(
+                'mainnet/p2pkh',
+                'mainnet',
+                'p2pkh',
+                'public-address',
+                'public-address',
+                1,
+                [$validStep],
+                ['out' => ['nested' => 1.5]],
+            ),
+        );
     }
 
     public function testInspectRouteParityWithDeriveStagesAndDetachedMutationSafety(): void

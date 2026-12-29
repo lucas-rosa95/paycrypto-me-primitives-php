@@ -110,7 +110,7 @@ final readonly class StepInspectionView implements \Serializable
      * @param array<mixed> $map
      * @return array<string, array<string, mixed>>
      */
-    public static function detachOriginMap(array $map): array
+    private static function detachOriginMap(array $map): array
     {
         $active = [];
         $clean = [];
@@ -125,7 +125,7 @@ final readonly class StepInspectionView implements \Serializable
                 $active[$rid] = true;
             }
             /** @var array<string, mixed> $detachedDesc */
-            $detachedDesc = self::detachScalarTree($desc, $active, 0);
+            $detachedDesc = self::detachScalarTree($desc, $active, 0, true);
             if ($rid !== null) {
                 unset($active[$rid]);
             }
@@ -138,14 +138,21 @@ final readonly class StepInspectionView implements \Serializable
     /**
      * @param array<string, true> $active
      */
-    private static function detachScalarTree(mixed $node, array &$active, int $depth): mixed
-    {
+    private static function detachScalarTree(
+        mixed $node,
+        array &$active,
+        int $depth,
+        bool $requireStringKeys = false,
+    ): mixed {
         if ($depth > 32) {
             throw new PrimitivesException(FailureReason::INTERNAL_FAILURE);
         }
         if (is_array($node)) {
             $copy = [];
             foreach ($node as $k => $v) {
+                if ($requireStringKeys && (!is_string($k) || $k === '')) {
+                    throw new PrimitivesException(FailureReason::INTERNAL_FAILURE);
+                }
                 $ref = \ReflectionReference::fromArrayElement($node, $k);
                 $rid = null;
                 if ($ref !== null) {
