@@ -1,0 +1,44 @@
+deptrac:
+  paths:
+    - ./src
+  layers:
+    - name: PublicFailure
+      collectors: [{ type: classLike, value: '^PayCryptoMe\\Primitives\\Failure\\' }]
+    - name: PublicInspection
+      collectors: [{ type: classLike, value: '^PayCryptoMe\\Primitives\\Inspection\\' }]
+    - name: PublicProvider
+      collectors: [{ type: classLike, value: '^PayCryptoMe\\Primitives\\Provider\\(?!BitcoinProviders$)' }]
+    - name: PublicBitcoin
+      collectors: [{ type: classLike, value: '^PayCryptoMe\\Primitives\\Bitcoin\\Address\\(?!DerivePublicAddress$)' }]
+    - name: PublicBootstrap
+      collectors:
+        - type: classLike
+          value: '^PayCryptoMe\\Primitives\\(Bitcoin\\Address\\DerivePublicAddress|Provider\\BitcoinProviders)$'
+    - name: InternalCore
+      collectors: [{ type: classLike, value: '^PayCryptoMe\\Primitives\\Internal\\Core\\' }]
+    - name: InternalShared
+      collectors: [{ type: classLike, value: '^PayCryptoMe\\Primitives\\Internal\\Shared\\' }]
+    - name: InternalBitcoin
+      collectors: [{ type: classLike, value: '^PayCryptoMe\\Primitives\\Internal\\Bitcoin\\' }]
+    - name: InternalAdapterSimplito
+      collectors: [{ type: classLike, value: '^PayCryptoMe\\Primitives\\Internal\\Adapter\\Simplito\\' }]
+    - name: InternalAdapterTuupola
+      collectors: [{ type: classLike, value: '^PayCryptoMe\\Primitives\\Internal\\Adapter\\Tuupola\\' }]
+    - name: InternalAdapterRuntime
+      collectors: [{ type: classLike, value: '^PayCryptoMe\\Primitives\\Internal\\Adapter\\Runtime\\' }]
+    - name: VendorSimplito
+      collectors: [{ type: classLike, value: '^(Elliptic|BN)\\' }]
+    - name: VendorTuupola
+      collectors: [{ type: classLike, value: '^Tuupola\\Base58' }]
+  ruleset:
+    PublicFailure: []
+    PublicInspection: [PublicFailure]
+    PublicProvider: [PublicFailure]
+    PublicBitcoin: [PublicFailure]
+    PublicBootstrap: [PublicBitcoin, PublicInspection, PublicProvider, PublicFailure, InternalCore, InternalShared, InternalBitcoin, InternalAdapterSimplito, InternalAdapterTuupola, InternalAdapterRuntime]
+    InternalCore: []
+    InternalShared: [InternalCore, PublicProvider, PublicFailure]
+    InternalBitcoin: [InternalCore, InternalShared, PublicBitcoin, PublicInspection, PublicProvider, PublicFailure]
+    InternalAdapterSimplito: [PublicProvider, PublicFailure, VendorSimplito]
+    InternalAdapterTuupola: [PublicProvider, PublicFailure, VendorTuupola]
+    InternalAdapterRuntime: [PublicProvider, PublicFailure]

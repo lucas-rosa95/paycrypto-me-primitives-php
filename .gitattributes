@@ -8,6 +8,11 @@ Dockerfile export-ignore
 docker-compose.yml export-ignore
 phpstan.neon.dist export-ignore
 phpunit.xml.dist export-ignore
+deptrac.yaml export-ignore
+.deptrac.cache export-ignore
+.php-cs-fixer.dist.php export-ignore
+.php-cs-fixer.cache export-ignore
+composer-dependency-analyser.php export-ignore
 tests export-ignore
 tools export-ignore
 scripts export-ignore
