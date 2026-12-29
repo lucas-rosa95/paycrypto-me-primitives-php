@@ -1,6 +1,6 @@
 # Issue #50 — M05 Empirical Provider Refresh & Joint Provider/Runtime Selection
 
-**Status & Authority (2026-12-28):** Joint maintainer–agent decision under [Issue #50](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/50) and [Issue #3](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/3) (PIP-0003 / M05), re-confirmed on corrected 3-way ECC evidence following blind review of `a2f1aa9`. All historical M03–M05 locks (`M05/graphs/*`), C2–C6 scope, and root `composer.json` remain untouched; production `composer.json` and CI matrix synchronization occur at M05 freeze / M06 entry.
+**Status & Authority (2026-12-28):** Joint maintainer–agent decision under [Issue #50](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/50) (closed `completed`; merged via [PR #85](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/85) at [`68de53c`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/68de53c1804329440c22d5d8478897fc83bacf66), `opencode-go/glm-5.4` `APPROVE` at `824a9ba`, head `7f9126b`) and [Issue #3](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/3) (PIP-0003 / M05), re-confirmed on corrected 3-way ECC evidence following blind review of `a2f1aa9`. All historical M03–M05 locks (`M05/graphs/*`), C2–C6 scope, and root `composer.json` remain untouched; production `composer.json` and CI matrix synchronization occur at M05 freeze / M06 entry.
 
 ---
 
