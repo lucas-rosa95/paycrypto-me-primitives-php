@@ -1,10 +1,10 @@
 # PIP-0003 M05 — Concrete Public PHP API Freeze & M06 Handoff
 
-> **Status:** **FREEZE CANDIDATE — In Review (Pre-Merge, Issue #87 / PR #88)** (2026-12-29) · **Baseline:** `main@fa6b77c441b80e91b767978f0edca164af5aff7e`
+> **Status:** **FROZEN — Merged via [PR #88](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/88) at [`2eaf2ca`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/2eaf2caa020b03062c50571ddb9be95713c65c19)** (2026-12-29; dual cross-model blind `APPROVE` at `5823a18` / `579701a`; [Issue #87](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/87) closed `completed`) · **Freeze Base:** `main@fa6b77c441b80e91b767978f0edca164af5aff7e`
 >
 > **Governance:** [Issue #87](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/87) (M05 Stage) · [Issue #3](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/3) (Parent) · [PIP-0003](https://github.com/paycrypto-me/paycrypto-me-primitives-php/blob/72c4fa1f0a2c9449a93071b55bf20f85b0008621/docs/pips/PIP-0003/PIP-0003.md) · [PIP00061](../../PIP00061/PIP00061.md) · [Canonical v1.8](../../../canonicals/primitives/paycrypto-primitives-canonical-architecture-reference-v1.8.md)
 
-This candidate specifies the concrete public PHP API, internal porting rules, engineering standards, 7 mechanical quality gates, and M06–M09 handoff obligations for `paycrypto-me/primitives`. Final review and merge are pending. No production `src/` files are created during M05 Freeze; M06 Entry implements the merged contracts.
+This specification freezes the concrete public PHP API, internal porting rules, engineering standards, 7 mechanical quality gates, and M06–M09 handoff obligations for `paycrypto-me/primitives`. No production `src/` files are created during M05 Freeze; M06 Entry implements these frozen contracts verbatim.
 
 ---
 
