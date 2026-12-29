@@ -19,7 +19,12 @@
     "require": {
         "php": "^8.3",
         "php-64bit": "*",
-        "ext-gmp": "*"
+        "ext-ctype": "*",
+        "ext-gmp": "*",
+        "ext-hash": "*",
+        "simplito/bn-php": "~1.1.0",
+        "simplito/elliptic-php": "^1.0.13",
+        "tuupola/base58": "^2.2.0"
     },
     "require-dev": {
         "deptrac/deptrac": "^4.7.3",
@@ -46,6 +51,7 @@
         "analyse": "vendor/bin/phpstan analyse --no-progress",
         "deptrac": "vendor/bin/deptrac analyse --config-file=deptrac.yaml --no-cache --no-progress",
         "deps": "vendor/bin/composer-dependency-analyser --config=composer-dependency-analyser.php",
+        "invariants": "php scripts/check-architecture-invariants.php",
         "ci": [
             "@composer validate --strict",
             "@composer check-platform-reqs",
@@ -54,6 +60,7 @@
             "@analyse",
             "@deptrac",
             "@deps",
+            "@invariants",
             "@test"
         ]
     },
