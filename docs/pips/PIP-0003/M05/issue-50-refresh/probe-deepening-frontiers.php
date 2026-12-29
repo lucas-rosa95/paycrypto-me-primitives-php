@@ -6,7 +6,7 @@ declare(strict_types=1);
 // at /trial (and /research symlinked to /trial).
 
 $mode = $argv[1] ?? '';
-$allowedModes = ['simplito-parity', 'ecc-cold-bench', 'base58-compare', 'segwit-deep'];
+$allowedModes = ['simplito-parity', 'paragonie-jacobian-parity', 'ecc-cold-bench', 'base58-compare', 'segwit-deep'];
 if (!in_array($mode, $allowedModes, true)) {
     throw new InvalidArgumentException(
         'Invalid mode; expected one of: ' . implode(', ', $allowedModes)
@@ -291,12 +291,53 @@ function paragonieTweak(
     return hex2bin($serialized);
 }
 
-// -----------------------------------------------------------------------------
-// Mode 1: simplito-parity
-// -----------------------------------------------------------------------------
-if ($mode === 'simplito-parity') {
-    installStrictErrorHandler();
-    require '/trial/vendor/autoload.php';
+function paragonieJacobianTweak(
+    string $point,
+    string $scalar,
+    \Mdanter\Ecc\Primitives\CurveFpInterface $curve,
+    \Mdanter\Ecc\Serializer\Point\CompressedPointSerializer $serializer,
+    \Mdanter\Ecc\Primitives\JacobianPoint $jacHelper,
+    \Mdanter\Ecc\Primitives\JacobianPoint $jacBase,
+    string $fieldPrimeBytes,
+    string $orderBytes
+): ?string {
+    $admitted = paragonieAdmitAndParse($point, $curve, $serializer, $fieldPrimeBytes);
+
+    if (strlen($scalar) !== 32 || strcmp($scalar, $orderBytes) >= 0) {
+        throw new DeepeningProbeFailure('invalid_scalar');
+    }
+
+    if ($scalar === str_repeat("\0", 32)) {
+        return $admitted['canonical'];
+    }
+
+    try {
+        $sum = $jacHelper->fromAffine($admitted['parsed'])->add(
+            $jacBase->multiplyUnsafe(gmp_init(bin2hex($scalar), 16))
+        );
+        if (gmp_cmp($sum->getZ(), 0) === 0) {
+            return null;
+        }
+        $affine = $sum->toAffine();
+        $affinePoint = $curve->getPoint($affine->getX(), $affine->getY());
+        $serialized = $serializer->serialize($affinePoint);
+    } catch (Throwable) {
+        throw new DeepeningProbeFailure('provider_failure');
+    }
+
+    if (!is_string($serialized) || strlen($serialized) !== 66 || !ctype_xdigit($serialized)) {
+        throw new DeepeningProbeFailure('provider_failure');
+    }
+
+    return hex2bin($serialized);
+}
+
+function runEccParitySuite(
+    string $modeName,
+    callable $admitFn,
+    callable $tweakFn,
+    ?callable $rawProviderFn = null
+): array {
 
     $officialInvalid = json_decode(
         file_get_contents(__DIR__ . '/../../M03/ecc-official-invalid-points.json'),
@@ -310,8 +351,6 @@ if ($mode === 'simplito-parity') {
         512,
         JSON_THROW_ON_ERROR
     );
-
-    $ec = new \Elliptic\EC('secp256k1');
 
     $generatorBytes = hex2bin(GENERATOR_HEX);
     $orderBytes = hex2bin(ORDER_HEX);
@@ -348,25 +387,12 @@ if ($mode === 'simplito-parity') {
         'long' => str_repeat("\0", 32) . "\x01",
     ];
 
-    // Section A: Raw provider behavior (NO adapter pre-check).
-    $sectionA = [];
-    foreach ($points as $label => $point) {
-        try {
-            $key = $ec->keyFromPublic(bin2hex($point), 'hex');
-            $validation = $key->validate();
-            $serialized = $key->getPublic(true, 'hex');
-            $sectionA[$label] = [
-                'kind' => 'point',
-                'validate_result' => $validation['result'] ?? null,
-                'value' => $serialized,
-                'matches_input' => ($serialized === bin2hex($point)),
-            ];
-        } catch (Throwable $e) {
-            $sectionA[$label] = [
-                'kind' => 'exception',
-                'class' => $e::class,
-                'message' => $e->getMessage(),
-            ];
+    // Section A: Raw provider behavior (NO adapter pre-check), when requested.
+    $sectionA = null;
+    if ($rawProviderFn !== null) {
+        $sectionA = [];
+        foreach ($points as $label => $point) {
+            $sectionA[$label] = $rawProviderFn($point);
         }
     }
 
@@ -374,7 +400,7 @@ if ($mode === 'simplito-parity') {
     $sectionB = [];
     foreach ($points as $label => $point) {
         try {
-            $canonical = simplitoAdmitAndParse($point, $ec, $fieldPrimeBytes)['canonical'];
+            $canonical = $admitFn($point);
             $outcome = ['kind' => 'point', 'value' => bin2hex($canonical)];
         } catch (DeepeningProbeFailure $e) {
             $outcome = ['kind' => $e->category];
@@ -412,7 +438,7 @@ if ($mode === 'simplito-parity') {
     $sectionCTweaks = [];
     foreach ($scalars as $label => $scalar) {
         $outcome = $recordTweak(
-            static fn () => simplitoTweak($generatorBytes, $scalar, $ec, $fieldPrimeBytes, $orderBytes)
+            static fn () => $tweakFn($generatorBytes, $scalar)
         );
         $sectionCTweaks[$label] = $outcome;
 
@@ -442,7 +468,7 @@ if ($mode === 'simplito-parity') {
     $sectionCCross = [];
     foreach ($crossTweaks as $label => [$point, $scalar]) {
         $outcome = $recordTweak(
-            static fn () => simplitoTweak($point, $scalar, $ec, $fieldPrimeBytes, $orderBytes)
+            static fn () => $tweakFn($point, $scalar)
         );
         $sectionCCross[$label] = $outcome;
 
@@ -472,7 +498,7 @@ if ($mode === 'simplito-parity') {
     $sectionD = ['invalid_parents' => [], 'valid_parents' => []];
     foreach ($invalidLabels as $label) {
         $outcome = $recordTweak(
-            static fn () => simplitoTweak($points[$label], $zeroScalar, $ec, $fieldPrimeBytes, $orderBytes)
+            static fn () => $tweakFn($points[$label], $zeroScalar)
         );
         assertDeep(
             $outcome['kind'] === 'malformed_point',
@@ -482,7 +508,7 @@ if ($mode === 'simplito-parity') {
     }
     foreach ($validLabels as $label) {
         $outcome = $recordTweak(
-            static fn () => simplitoTweak($points[$label], $zeroScalar, $ec, $fieldPrimeBytes, $orderBytes)
+            static fn () => $tweakFn($points[$label], $zeroScalar)
         );
         assertDeep(
             $outcome['kind'] === 'point' && $outcome['value'] === bin2hex($points[$label]),
@@ -493,7 +519,7 @@ if ($mode === 'simplito-parity') {
 
     $provenance = collectVendorProvenance();
     $report = [
-        'mode' => 'simplito-parity',
+        'mode' => $modeName,
         'php' => PHP_VERSION,
         'integer_bytes' => PHP_INT_SIZE,
         'extensions' => [
@@ -502,15 +528,91 @@ if ($mode === 'simplito-parity') {
             'ctype' => phpversion('ctype') ?: null,
             'sodium' => phpversion('sodium') ?: null,
         ],
-        'section_a_raw_provider' => $sectionA,
-        'section_b_admit' => $sectionB,
-        'section_c_tweaks' => $sectionCTweaks,
-        'section_c_cross_tweaks' => $sectionCCross,
-        'section_d_c3_zero_tweak_regression' => $sectionD,
-        'installed_packages' => $provenance['installed_packages'],
-        'loaded_vendor_files_count' => $provenance['loaded_vendor_files_count'],
-        'loaded_vendor_files_sha256' => $provenance['loaded_vendor_files_sha256'],
     ];
+    if ($sectionA !== null) {
+        $report['section_a_raw_provider'] = $sectionA;
+    }
+    $report['section_b_admit'] = $sectionB;
+    $report['section_c_tweaks'] = $sectionCTweaks;
+    $report['section_c_cross_tweaks'] = $sectionCCross;
+    $report['section_d_c3_zero_tweak_regression'] = $sectionD;
+    $report['installed_packages'] = $provenance['installed_packages'];
+    $report['loaded_vendor_files_count'] = $provenance['loaded_vendor_files_count'];
+    $report['loaded_vendor_files_sha256'] = $provenance['loaded_vendor_files_sha256'];
+
+    return $report;
+}
+
+// -----------------------------------------------------------------------------
+// Mode 1: simplito-parity
+// -----------------------------------------------------------------------------
+if ($mode === 'simplito-parity') {
+    installStrictErrorHandler();
+    require '/trial/vendor/autoload.php';
+
+    $ec = new \Elliptic\EC('secp256k1');
+    $fieldPrimeBytes = hex2bin(FIELD_PRIME_HEX);
+    $orderBytes = hex2bin(ORDER_HEX);
+
+    $report = runEccParitySuite(
+        'simplito-parity',
+        static fn (string $p): string => simplitoAdmitAndParse($p, $ec, $fieldPrimeBytes)['canonical'],
+        static fn (string $p, string $s): ?string => simplitoTweak($p, $s, $ec, $fieldPrimeBytes, $orderBytes),
+        static function (string $point) use ($ec): array {
+            try {
+                $key = $ec->keyFromPublic(bin2hex($point), 'hex');
+                $validation = $key->validate();
+                $serialized = $key->getPublic(true, 'hex');
+                return [
+                    'kind' => 'point',
+                    'validate_result' => $validation['result'] ?? null,
+                    'value' => $serialized,
+                    'matches_input' => ($serialized === bin2hex($point)),
+                ];
+            } catch (Throwable $e) {
+                return [
+                    'kind' => 'exception',
+                    'class' => $e::class,
+                    'message' => $e->getMessage(),
+                ];
+            }
+        }
+    );
+
+    echo json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), "\n";
+    exit(0);
+}
+
+// -----------------------------------------------------------------------------
+// Mode 1b: paragonie-jacobian-parity
+// -----------------------------------------------------------------------------
+if ($mode === 'paragonie-jacobian-parity') {
+    installStrictErrorHandler();
+    require '/trial/vendor/autoload.php';
+
+    $math = new \Mdanter\Ecc\Math\GmpMath();
+    $generator = (new \Mdanter\Ecc\Curves\SecgCurve($math))->generator256k1(null, false);
+    $curve = $generator->getCurve();
+    $serializer = new \Mdanter\Ecc\Serializer\Point\CompressedPointSerializer($math);
+    $jacHelper = new \Mdanter\Ecc\Primitives\JacobianPoint();
+    $jacBase = $jacHelper->getBase();
+    $fieldPrimeBytes = hex2bin(FIELD_PRIME_HEX);
+    $orderBytes = hex2bin(ORDER_HEX);
+
+    $report = runEccParitySuite(
+        'paragonie-jacobian-parity',
+        static fn (string $p): string => paragonieAdmitAndParse($p, $curve, $serializer, $fieldPrimeBytes)['canonical'],
+        static fn (string $p, string $s): ?string => paragonieJacobianTweak(
+            $p,
+            $s,
+            $curve,
+            $serializer,
+            $jacHelper,
+            $jacBase,
+            $fieldPrimeBytes,
+            $orderBytes
+        )
+    );
 
     echo json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), "\n";
     exit(0);
@@ -521,8 +623,13 @@ if ($mode === 'simplito-parity') {
 // -----------------------------------------------------------------------------
 if ($mode === 'ecc-cold-bench') {
     $provider = $argv[2] ?? '';
-    if (!in_array($provider, ['paragonie', 'simplito'], true)) {
-        throw new InvalidArgumentException('Invalid ECC provider; expected paragonie or simplito');
+    if ($provider === 'paragonie') {
+        $provider = 'paragonie-ladder';
+    }
+    if (!in_array($provider, ['paragonie-ladder', 'paragonie-jacobian', 'simplito'], true)) {
+        throw new InvalidArgumentException(
+            'Invalid ECC provider; expected paragonie-ladder, paragonie-jacobian, or simplito'
+        );
     }
 
     installStrictErrorHandler();
@@ -553,51 +660,104 @@ if ($mode === 'ecc-cold-bench') {
     $t1 = hrtime(true);
     $memAfterAutoload = memory_get_usage(false);
     $peakAfterAutoload = memory_get_peak_usage(false);
+    $autoloadRetained = $memAfterAutoload - $baseMem;
+    $autoloadPeak = $peakAfterAutoload - $basePeak;
     $phaseAutoload = [
         'wall_us' => round(($t1 - $t0) / 1000.0, 3),
-        'retained_delta_bytes' => $memAfterAutoload - $baseMem,
-        'peak_delta_bytes' => $peakAfterAutoload - $basePeak,
+        'retained_delta_bytes' => $autoloadRetained,
+        'retained_delta_kib' => round($autoloadRetained / 1024.0, 1),
+        'peak_delta_bytes' => $autoloadPeak,
+        'peak_delta_kib' => round($autoloadPeak / 1024.0, 1),
     ];
 
     // Phase 2: cold_provider_init
     $t2 = hrtime(true);
-    if ($provider === 'paragonie') {
+    if ($provider === 'paragonie-ladder' || $provider === 'paragonie-jacobian') {
         $math = new \Mdanter\Ecc\Math\GmpMath();
         $generator = (new \Mdanter\Ecc\Curves\SecgCurve($math))->generator256k1(null, false);
         $curve = $generator->getCurve();
         $serializer = new \Mdanter\Ecc\Serializer\Point\CompressedPointSerializer($math);
+        if ($provider === 'paragonie-jacobian') {
+            $jacHelper = new \Mdanter\Ecc\Primitives\JacobianPoint();
+            $jacBase = $jacHelper->getBase();
+        }
     } else {
         $ec = new \Elliptic\EC('secp256k1');
     }
     $t3 = hrtime(true);
     $memAfterInit = memory_get_usage(false);
     $peakAfterInit = memory_get_peak_usage(false);
+    $initRetained = $memAfterInit - $memAfterAutoload;
+    $initPeak = $peakAfterInit - $peakAfterAutoload;
     $phaseInit = [
         'wall_us' => round(($t3 - $t2) / 1000.0, 3),
-        'retained_delta_bytes' => $memAfterInit - $memAfterAutoload,
-        'peak_delta_bytes' => $peakAfterInit - $peakAfterAutoload,
+        'retained_delta_bytes' => $initRetained,
+        'retained_delta_kib' => round($initRetained / 1024.0, 1),
+        'peak_delta_bytes' => $initPeak,
+        'peak_delta_kib' => round($initPeak / 1024.0, 1),
     ];
 
-    $admitFn = $provider === 'paragonie'
+    $admitFn = ($provider === 'paragonie-ladder' || $provider === 'paragonie-jacobian')
         ? static fn (string $p): string => paragonieAdmitAndParse($p, $curve, $serializer, $fieldPrimeBytes)['canonical']
         : static fn (string $p): string => simplitoAdmitAndParse($p, $ec, $fieldPrimeBytes)['canonical'];
 
-    $tweakFn = $provider === 'paragonie'
-        ? static fn (string $p, string $s): ?string => paragonieTweak($p, $s, $generator, $serializer, $fieldPrimeBytes, $orderBytes)
-        : static fn (string $p, string $s): ?string => simplitoTweak($p, $s, $ec, $fieldPrimeBytes, $orderBytes);
+    if ($provider === 'paragonie-ladder') {
+        $tweakFn = static fn (string $p, string $s): ?string => paragonieTweak(
+            $p,
+            $s,
+            $generator,
+            $serializer,
+            $fieldPrimeBytes,
+            $orderBytes
+        );
+    } elseif ($provider === 'paragonie-jacobian') {
+        $tweakFn = static fn (string $p, string $s): ?string => paragonieJacobianTweak(
+            $p,
+            $s,
+            $curve,
+            $serializer,
+            $jacHelper,
+            $jacBase,
+            $fieldPrimeBytes,
+            $orderBytes
+        );
+    } else {
+        $tweakFn = static fn (string $p, string $s): ?string => simplitoTweak($p, $s, $ec, $fieldPrimeBytes, $orderBytes);
+    }
 
-    // Phase 3: cold_first_hop
+    $runCkdpub2Hop = static function () use ($parentNodeBytes, $hopIndices, $tweakFn): string {
+        $node = $parentNodeBytes;
+        foreach ($hopIndices as $index) {
+            $version = substr($node, 0, 4);
+            $depth = ord($node[4]);
+            $chainCode = substr($node, 13, 32);
+            $parentPub = substr($node, 45, 33);
+            $hmac = hash_hmac('sha512', $parentPub . pack('N', $index), $chainCode, true);
+            $il = substr($hmac, 0, 32);
+            $ir = substr($hmac, 32, 32);
+            $childPub = $tweakFn($parentPub, $il);
+            assertDeep($childPub !== null, 'CKDpub hop hit infinity');
+            $fingerprint = substr(hash160Deep($parentPub), 0, 4);
+            $node = $version . chr($depth + 1) . $fingerprint . pack('N', $index) . $ir . $childPub;
+        }
+        return $node;
+    };
+
+    // Phase 3: cold_first_ckdpub_2hop (very first real crypto call after init)
     $t4 = hrtime(true);
-    $admittedGen = $admitFn($generatorBytes);
-    $firstTweaked = $tweakFn($admittedGen, $scalarOne);
+    $first2HopNode = $runCkdpub2Hop();
     $t5 = hrtime(true);
-    assertDeep($firstTweaked === hex2bin(DOUBLE_GENERATOR_HEX), 'cold_first_hop must equal DOUBLE_GENERATOR_HEX');
-    $memAfterFirstHop = memory_get_usage(false);
-    $peakAfterFirstHop = memory_get_peak_usage(false);
-    $phaseFirstHop = [
+    assertDeep($first2HopNode === $expected2HopBytes, 'cold_first_ckdpub_2hop mismatch');
+    $memAfterFirst2Hop = memory_get_usage(false);
+    $peakAfterFirst2Hop = memory_get_peak_usage(false);
+    $first2HopRetained = $memAfterFirst2Hop - $memAfterInit;
+    $first2HopPeak = $peakAfterFirst2Hop - $peakAfterInit;
+    $phaseFirst2Hop = [
         'wall_us' => round(($t5 - $t4) / 1000.0, 3),
-        'retained_delta_bytes' => $memAfterFirstHop - $memAfterInit,
-        'peak_delta_bytes' => $peakAfterFirstHop - $peakAfterInit,
+        'retained_delta_bytes' => $first2HopRetained,
+        'retained_delta_kib' => round($first2HopRetained / 1024.0, 1),
+        'peak_delta_bytes' => $first2HopPeak,
+        'peak_delta_kib' => round($first2HopPeak / 1024.0, 1),
     ];
 
     // Phase 4: steady_state (50 iterations each)
@@ -622,26 +782,15 @@ if ($mode === 'ecc-cold-bench') {
     $ckdpub2HopSamples = [];
     for ($i = 0; $i < 50; $i++) {
         $s = hrtime(true);
-        $node = $parentNodeBytes;
-        foreach ($hopIndices as $index) {
-            $version = substr($node, 0, 4);
-            $depth = ord($node[4]);
-            $chainCode = substr($node, 13, 32);
-            $parentPub = substr($node, 45, 33);
-            $hmac = hash_hmac('sha512', $parentPub . pack('N', $index), $chainCode, true);
-            $il = substr($hmac, 0, 32);
-            $ir = substr($hmac, 32, 32);
-            $childPub = $tweakFn($parentPub, $il);
-            assertDeep($childPub !== null, 'CKDpub hop hit infinity');
-            $fingerprint = substr(hash160Deep($parentPub), 0, 4);
-            $node = $version . chr($depth + 1) . $fingerprint . pack('N', $index) . $ir . $childPub;
-        }
+        $node = $runCkdpub2Hop();
         $e = hrtime(true);
         assertDeep($node === $expected2HopBytes, 'CKDpub 2-hop mismatch');
         $ckdpub2HopSamples[] = ($e - $s) / 1000.0;
     }
 
     $provenance = collectVendorProvenance();
+    $totalColdPeakDelta = $peakAfterFirst2Hop - $basePeak;
+    $totalColdRetainedDelta = $memAfterFirst2Hop - $baseMem;
 
     $report = [
         'mode' => 'ecc-cold-bench',
@@ -652,9 +801,15 @@ if ($mode === 'ecc-cold-bench') {
         'baseline_peak_bytes' => $basePeak,
         'cold_autoload' => $phaseAutoload,
         'cold_provider_init' => $phaseInit,
-        'cold_first_hop' => $phaseFirstHop,
-        'total_cold_peak_delta_bytes' => $peakAfterFirstHop - $basePeak,
-        'total_cold_retained_delta_bytes' => $memAfterFirstHop - $baseMem,
+        'cold_first_ckdpub_2hop' => $phaseFirst2Hop,
+        'cold_single_request_2hop_wall_us' => round(
+            $phaseAutoload['wall_us'] + $phaseInit['wall_us'] + $phaseFirst2Hop['wall_us'],
+            3
+        ),
+        'total_cold_peak_delta_bytes' => $totalColdPeakDelta,
+        'total_cold_peak_delta_kib' => round($totalColdPeakDelta / 1024.0, 1),
+        'total_cold_retained_delta_bytes' => $totalColdRetainedDelta,
+        'total_cold_retained_delta_kib' => round($totalColdRetainedDelta / 1024.0, 1),
         'steady_state' => [
             'admit_us' => latencyStats($admitSamples),
             'tweak_1hop_us' => latencyStats($tweakSamples),

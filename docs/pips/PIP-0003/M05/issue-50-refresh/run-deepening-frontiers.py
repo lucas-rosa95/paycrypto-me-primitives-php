@@ -181,7 +181,7 @@ def main() -> int:
         simplito_install = install_paths["simplito-1.0.13-bitwasp"]
         paragonie_install = install_paths["paragonie-2.6.1-bitwasp"]
 
-        # 2a. simplito-parity
+        # 2a. simplito-parity & paragonie-jacobian-parity
         meta, rc, stdout, stderr = run_podman(
             image,
             simplito_install,
@@ -193,6 +193,46 @@ def main() -> int:
             simplito_parity = None
         else:
             simplito_parity = json.loads(stdout)
+        simplito_c3_invalid_count = (
+            len(simplito_parity.get("section_d_c3_zero_tweak_regression", {}).get("invalid_parents", {}))
+            if simplito_parity is not None
+            else 0
+        )
+        simplito_parity_ok = (
+            simplito_parity is not None
+            and len(simplito_parity.get("section_b_admit", {})) == 13
+            and len(simplito_parity.get("section_c_tweaks", {})) == 9
+            and len(simplito_parity.get("section_c_cross_tweaks", {})) == 2
+            and simplito_c3_invalid_count == 10
+        )
+        if not simplito_parity_ok:
+            all_failures.append(f"{rt}/frontier-a/simplito-parity: incomplete or failed parity suite")
+
+        meta, rc, stdout, stderr = run_podman(
+            image,
+            paragonie_install,
+            php_cmd + [PROBE_REL, "paragonie-jacobian-parity"],
+            rt_out / "frontier-a-paragonie-jacobian-parity",
+        )
+        if rc != 0 or len(stderr) != 0:
+            all_failures.append(f"{rt}/frontier-a/paragonie-jacobian-parity: exit={rc} stderr={len(stderr)}")
+            paragonie_jacobian_parity = None
+        else:
+            paragonie_jacobian_parity = json.loads(stdout)
+        paragonie_jacobian_c3_invalid_count = (
+            len(paragonie_jacobian_parity.get("section_d_c3_zero_tweak_regression", {}).get("invalid_parents", {}))
+            if paragonie_jacobian_parity is not None
+            else 0
+        )
+        paragonie_jacobian_parity_ok = (
+            paragonie_jacobian_parity is not None
+            and len(paragonie_jacobian_parity.get("section_b_admit", {})) == 13
+            and len(paragonie_jacobian_parity.get("section_c_tweaks", {})) == 9
+            and len(paragonie_jacobian_parity.get("section_c_cross_tweaks", {})) == 2
+            and paragonie_jacobian_c3_invalid_count == 10
+        )
+        if not paragonie_jacobian_parity_ok:
+            all_failures.append(f"{rt}/frontier-a/paragonie-jacobian-parity: incomplete or failed parity suite")
 
         # 2b. M05 provider-graph-probe.php on simplito-1.0.13-bitwasp vs paragonie-2.6.1-bitwasp
         graph_addrs = {}
@@ -277,9 +317,13 @@ def main() -> int:
                 if not parsed["all_phases_completed"] or parsed["diagnostic_count"] != 0:
                     all_failures.append(f"{rt}/frontier-a/simplito-startup-{mode}: unexpected startup failure or diagnostics")
 
-        # 2e. ecc-cold-bench head-to-head
+        # 2e. ecc-cold-bench head-to-head (all 3 candidates)
         cold_benches = {}
-        for provider, install in [("paragonie", paragonie_install), ("simplito", simplito_install)]:
+        for provider, install in [
+            ("paragonie-ladder", paragonie_install),
+            ("paragonie-jacobian", paragonie_install),
+            ("simplito", simplito_install),
+        ]:
             meta, rc, stdout, stderr = run_podman(
                 image,
                 install,
@@ -294,19 +338,58 @@ def main() -> int:
                 frontier_a_rows.append((
                     rt,
                     provider,
-                    f"{bench['cold_autoload']['wall_us']:.0f}",
+                    f"{bench['cold_autoload']['wall_us']:.0f}/{bench['cold_autoload']['peak_delta_kib']:.1f}",
                     f"{bench['cold_provider_init']['wall_us']:.0f}",
-                    f"{bench['cold_first_hop']['wall_us']:.0f}",
-                    f"{bench['total_cold_peak_delta_bytes'] // 1024}KiB",
-                    f"{bench['steady_state']['tweak_1hop_us']['median_us']:.0f}",
+                    f"{bench['cold_first_ckdpub_2hop']['wall_us']:.0f}",
+                    f"{bench['cold_single_request_2hop_wall_us']:.0f}",
+                    f"{bench['total_cold_peak_delta_kib']:.1f}",
                     f"{bench['steady_state']['ckdpub_2hop_us']['median_us']:.0f}",
                 ))
 
+        simplito_m03_fault_controls_ok = {
+            "parser-faults": (
+                fault_controls["parser-faults"]["exit"] == 0
+                and fault_controls["parser-faults"]["stderr_bytes"] == 0
+                and fault_controls["parser-faults"]["matched_m03"] is True
+            ),
+            "hash-faults": (
+                fault_controls["hash-faults"]["exit"] == 0
+                and fault_controls["hash-faults"]["stderr_bytes"] == 0
+                and fault_controls["hash-faults"]["matched_m03"] is True
+            ),
+            "common-mode": (
+                fault_controls["common-mode"]["exit"] == 0
+                and fault_controls["common-mode"]["stderr_bytes"] == 0
+                and fault_controls["common-mode"]["matched_m03"] is True
+            ),
+            "expect-disabled-hash": (
+                fault_controls["expect-disabled-hash"]["exit"] == 0
+                and fault_controls["expect-disabled-hash"]["stderr_bytes"] == 0
+            ),
+            "expect-disabled-hmac": (
+                fault_controls["expect-disabled-hmac"]["exit"] == 0
+                and fault_controls["expect-disabled-hmac"]["stderr_bytes"] == 0
+            ),
+        }
+        simplito_bech32_startup_ok = {
+            mode: (
+                simplito_startup[mode].get("all_phases_completed") is True
+                and simplito_startup[mode].get("diagnostic_count") == 0
+                and simplito_startup[mode].get("stderr_bytes") == 0
+            )
+            for mode in STARTUP_MODES
+        }
+
         rt_record["frontier_a"] = {
             "simplito_parity": simplito_parity,
+            "simplito_parity_ok": simplito_parity_ok,
+            "paragonie_jacobian_parity": paragonie_jacobian_parity,
+            "paragonie_jacobian_parity_ok": paragonie_jacobian_parity_ok,
             "address_agreement_with_paragonie": addr_agree,
             "fault_controls": fault_controls,
+            "simplito_m03_fault_controls_ok": simplito_m03_fault_controls_ok,
             "simplito_bech32_startup": simplito_startup,
+            "simplito_bech32_startup_ok": simplito_bech32_startup_ok,
             "cold_bench": cold_benches,
         }
 
@@ -317,10 +400,37 @@ def main() -> int:
             php_cmd + [PROBE_REL, "base58-compare"],
             rt_out / "frontier-b-base58-compare",
         )
+        frontier_b_assertions_ok = False
+        b58 = None
         if rc != 0 or len(stderr) != 0:
             all_failures.append(f"{rt}/frontier-b/base58-compare: exit={rc} stderr={len(stderr)}")
         else:
             b58 = json.loads(stdout)
+            b58_errs = []
+            all_ones_map = b58.get("all_ones_checksum_bypass_probe", {})
+            matrix = b58.get("malformed_input_matrix", {})
+            for ones_key in ("1_char", "5_chars", "8_chars", "82_chars"):
+                php_res = all_ones_map.get("PhpEncoder", {}).get(ones_key, {})
+                if not (php_res.get("status") == "exception" and php_res.get("class") == "RuntimeException"):
+                    b58_errs.append(f"PhpEncoder all-1s {ones_key}: expected RuntimeException, got {php_res}")
+                gmp_res = all_ones_map.get("GmpEncoder", {}).get(ones_key, {})
+                if gmp_res.get("status") != "returned":
+                    b58_errs.append(f"GmpEncoder all-1s {ones_key}: expected returned, got {gmp_res}")
+            for enc_name in ("PhpEncoder", "GmpEncoder"):
+                empty_raw = matrix.get(enc_name, {}).get("raw", {}).get("empty", {})
+                if not (empty_raw.get("status") == "returned" and empty_raw.get("returned_len") == 0):
+                    b58_errs.append(f"{enc_name} raw empty: expected returned_len==0, got {empty_raw}")
+                for mode_key in ("raw", "checked"):
+                    e_acute = matrix.get(enc_name, {}).get(mode_key, {}).get("non_ascii_e_acute", {})
+                    if not (e_acute.get("status") == "exception" and e_acute.get("message_utf8_valid") is False):
+                        b58_errs.append(
+                            f"{enc_name} {mode_key} non_ascii_e_acute: expected message_utf8_valid is False, got {e_acute}"
+                        )
+            frontier_b_assertions_ok = (len(b58_errs) == 0)
+            for err in b58_errs:
+                all_failures.append(f"{rt}/frontier-b/{err}")
+
+            b58["assertions_ok"] = frontier_b_assertions_ok
             rt_record["frontier_b"] = b58
             for enc_name in ("PhpEncoder", "GmpEncoder"):
                 all_ones = b58["all_ones_checksum_bypass_probe"][enc_name]
@@ -339,6 +449,7 @@ def main() -> int:
         segwit_rec = {}
         ordinary_encodings = {}
         ordinary_p2wsh = {}
+        frontier_c_all_strict_ok = True
         for gname, cand in SEGWIT_CANDIDATES:
             segwit_rec[cand] = {}
             for mode in STARTUP_MODES:
@@ -349,13 +460,27 @@ def main() -> int:
                     rt_out / f"frontier-c-{cand}-{mode}",
                 )
                 if rc != 0:
+                    frontier_c_all_strict_ok = False
                     all_failures.append(f"{rt}/frontier-c/{cand}/{mode}: exit={rc}")
                     segwit_rec[cand][mode] = {"exit": rc, "stderr_bytes": len(stderr)}
                 else:
                     parsed = json.loads(stdout)
                     parsed["stderr_bytes"] = len(stderr)
                     segwit_rec[cand][mode] = parsed
-                    if mode == "ordinary" and parsed["all_phases_completed"]:
+                    if (
+                        parsed.get("all_phases_completed") is not True
+                        or parsed.get("first_failing_phase") is not None
+                        or parsed.get("diagnostic_count") != 0
+                        or len(stderr) != 0
+                    ):
+                        frontier_c_all_strict_ok = False
+                        all_failures.append(
+                            f"{rt}/frontier-c/{cand}/{mode}: "
+                            f"all_phases={parsed.get('all_phases_completed')} "
+                            f"first_fail={parsed.get('first_failing_phase')} "
+                            f"diag={parsed.get('diagnostic_count')} stderr={len(stderr)}"
+                        )
+                    if mode == "ordinary" and parsed.get("all_phases_completed"):
                         ordinary_encodings[cand] = parsed["encodings_15"]
                         ordinary_p2wsh[cand] = parsed["p2wsh_32b_pad_check"]["address"]
                     frontier_c_rows.append((
@@ -386,30 +511,87 @@ def main() -> int:
 
         rt_record["frontier_c"] = {
             "candidates": segwit_rec,
+            "all_strict_ok": frontier_c_all_strict_ok,
             "segwit_15_byte_identical": segwit_15_agree,
             "p2wsh_32b_byte_identical": p2wsh_32b_agree,
             "p2wsh_32b_addresses": ordinary_p2wsh,
         }
 
         (args.output / f"deepening-{rt}.json").write_text(json.dumps(rt_record, indent=2) + "\n")
+
+        php_version = (
+            (simplito_parity or {}).get("php")
+            or (b58 or {}).get("php")
+            or next(iter(cold_benches.values()), {}).get("php")
+        )
         runtime_summaries[rt] = {
             "image": image,
             "image_id": image_info["Id"],
+            "php": php_version,
             "platform_checks_ok": all(v.get("exit") == 0 for v in rt_record["platform_checks"].values()),
-            "frontier_a_address_agreement": addr_agree,
-            "frontier_a_cold_bench": {
-                p: {
-                    "cold_autoload_us": b["cold_autoload"]["wall_us"],
-                    "cold_init_us": b["cold_provider_init"]["wall_us"],
-                    "cold_first_hop_us": b["cold_first_hop"]["wall_us"],
-                    "total_cold_peak_delta_bytes": b["total_cold_peak_delta_bytes"],
-                    "steady_tweak_1hop_median_us": b["steady_state"]["tweak_1hop_us"]["median_us"],
-                    "steady_ckdpub_2hop_median_us": b["steady_state"]["ckdpub_2hop_us"]["median_us"],
-                }
-                for p, b in cold_benches.items()
+            "frontier_a": {
+                "simplito_parity_ok": simplito_parity_ok,
+                "simplito_raw_x_over_field": (
+                    simplito_parity.get("section_a_raw_provider", {}).get("x_over_field")
+                    if simplito_parity is not None
+                    else None
+                ),
+                "simplito_admit_x_over_field": (
+                    simplito_parity.get("section_b_admit", {}).get("x_over_field")
+                    if simplito_parity is not None
+                    else None
+                ),
+                "simplito_c3_zero_tweak_invalid_count": simplito_c3_invalid_count,
+                "simplito_address_agreement_with_paragonie": addr_agree,
+                "simplito_m03_fault_controls_ok": simplito_m03_fault_controls_ok,
+                "simplito_bech32_startup_ok": simplito_bech32_startup_ok,
+                "paragonie_jacobian_parity_ok": paragonie_jacobian_parity_ok,
+                "paragonie_jacobian_c3_zero_tweak_invalid_count": paragonie_jacobian_c3_invalid_count,
+                "cold_bench": {
+                    p: {
+                        "cold_autoload": b["cold_autoload"],
+                        "cold_provider_init": b["cold_provider_init"],
+                        "cold_first_ckdpub_2hop": b["cold_first_ckdpub_2hop"],
+                        "cold_single_request_2hop_wall_us": b["cold_single_request_2hop_wall_us"],
+                        "total_cold_peak_delta_bytes": b["total_cold_peak_delta_bytes"],
+                        "total_cold_peak_delta_kib": b["total_cold_peak_delta_kib"],
+                        "total_cold_retained_delta_bytes": b["total_cold_retained_delta_bytes"],
+                        "total_cold_retained_delta_kib": b["total_cold_retained_delta_kib"],
+                        "steady_state": b["steady_state"],
+                        "loaded_vendor_files_count": b["loaded_vendor_files_count"],
+                    }
+                    for p, b in cold_benches.items()
+                },
             },
-            "frontier_c_segwit_15_agree": segwit_15_agree,
-            "frontier_c_p2wsh_32b_agree": p2wsh_32b_agree,
+            "frontier_b": {
+                "assertions_ok": frontier_b_assertions_ok,
+                "all_ones_checksum_bypass_probe": b58.get("all_ones_checksum_bypass_probe") if b58 is not None else None,
+                "malformed_input_matrix": b58.get("malformed_input_matrix") if b58 is not None else None,
+                "performance_200_iter": b58.get("performance_200_iter") if b58 is not None else None,
+            },
+            "frontier_c": {
+                "all_strict_ok": frontier_c_all_strict_ok,
+                "cross_candidate_15_identical": segwit_15_agree,
+                "cross_candidate_p2wsh_32b_identical": p2wsh_32b_agree,
+                "candidates": {
+                    cand: {
+                        mode: {
+                            "all_phases_completed": cell.get("all_phases_completed"),
+                            "first_failing_phase": cell.get("first_failing_phase"),
+                            "diagnostic_count": cell.get("diagnostic_count"),
+                            "stderr_bytes": cell.get("stderr_bytes"),
+                            "encode_200_median_us": cell.get("encode_200_median_us"),
+                            "encode_200_p95_us": cell.get("encode_200_p95_us"),
+                            "autoload_peak_delta_bytes": cell.get("autoload_peak_delta_bytes"),
+                            "total_cold_peak_delta_bytes": cell.get("total_cold_peak_delta_bytes"),
+                            "p2wsh_32b_address": (cell.get("p2wsh_32b_pad_check") or {}).get("address"),
+                            "license_check": cell.get("license_check"),
+                        }
+                        for mode, cell in modes_map.items()
+                    }
+                    for cand, modes_map in segwit_rec.items()
+                },
+            },
         }
 
     summary = {
@@ -422,10 +604,10 @@ def main() -> int:
     (args.output / "deepening-summary.json").write_text(json.dumps(summary, indent=2) + "\n")
 
     print("=== FRONTIER A: ECC Cold Bench (opcache.enable_cli=0) ===")
-    print("Runtime | Provider  | Autoload(us) | Init(us) | FirstHop(us) | ColdPeak | TweakMed(us) | CKDpub2HopMed(us)")
-    print("--------+-----------+--------------+----------+--------------+----------+--------------+------------------")
+    print("Runtime | Provider           | Autoload(us/KiB) | Init(us) | Cold2Hop(us) | ColdReqTotal(us) | ColdPeak(KiB) | Warm2HopMed(us)")
+    print("--------+--------------------+------------------+----------+--------------+------------------+---------------+----------------")
     for row in frontier_a_rows:
-        print(f"{row[0]:<7} | {row[1]:<9} | {row[2]:<12} | {row[3]:<8} | {row[4]:<12} | {row[5]:<8} | {row[6]:<12} | {row[7]}")
+        print(f"{row[0]:<7} | {row[1]:<18} | {row[2]:<16} | {row[3]:<8} | {row[4]:<12} | {row[5]:<16} | {row[6]:<13} | {row[7]}")
 
     print("\n=== FRONTIER B: Tuupola Base58 PhpEncoder vs GmpEncoder ===")
     print("Runtime | Encoder    | All1_1ch  | All1_5ch  | All1_82ch | DecodeXpubMed(us) | EncodeP2PKHMed(us)")

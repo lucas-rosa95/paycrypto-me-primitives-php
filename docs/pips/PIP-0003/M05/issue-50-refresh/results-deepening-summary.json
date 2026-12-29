@@ -1,7 +1,7 @@
 {
   "probe_sources_sha256": {
-    "docs/pips/PIP-0003/M05/issue-50-refresh/run-deepening-frontiers.py": "f13f0149241ade02f20ab7d589cf89cd0f40ebedb745670cc88eecd6580ec87c",
-    "docs/pips/PIP-0003/M05/issue-50-refresh/probe-deepening-frontiers.php": "c8cb027162e7d8a19cc8f6655c2b09a3741eec40e87ba9fa1706e7a27cc464ce",
+    "docs/pips/PIP-0003/M05/issue-50-refresh/run-deepening-frontiers.py": "02c43b38ed35f6d82410703c11832cb25a5b31c0442e480ceb7ba4feb9f6dbdb",
+    "docs/pips/PIP-0003/M05/issue-50-refresh/probe-deepening-frontiers.php": "0e4b54725b073c6dce2a5bd6e3c69ca27edf3eed87aa76814e7811efe0201698",
     "docs/pips/PIP-0003/M05/issue-50-refresh/probe-bech32-startup.php": "d3a8109529f17426f3b0b88ea2eb9a7c6be2402b1c10d16dd831677c64646a13",
     "docs/pips/PIP-0003/M05/provider-graph-probe.php": "5706d594d386d8e269e13ce2a58ffef110d006a5084c0187c36081259d353ec2",
     "docs/pips/PIP-0003/M03/ckdpub-composition-probe.php": "4e06a70915053f962d3391c6ccdb5d407cb9f7c9093651627537c86816b6de4b",
@@ -20,13 +20,14 @@
     "paragonie-2.6.1-brooksyang": "e71b7b0a2ea842b02d535c709dcd795781e9f078f5a4f702183bc7abbf636b67",
     "simplito-1.0.13-bitwasp": "2cab87bcf57bcc13aa71b458532efeb31331ef37d36e0d58ea7ff2a8dddea28e"
   },
-  "passed": true,
-  "failures": [],
   "runtimes": {
     "php83": {
+      "image": "localhost/primitives-php83-m05-gmp:latest",
       "image_id": "ac241017cf12d530cd7ffe845dbd681168bffcd81a597467260b4864d0c9f700",
       "php": "8.3.36",
+      "platform_checks_ok": true,
       "frontier_a": {
+        "simplito_parity_ok": true,
         "simplito_raw_x_over_field": {
           "kind": "point",
           "validate_result": true,
@@ -37,94 +38,182 @@
           "kind": "malformed_point"
         },
         "simplito_c3_zero_tweak_invalid_count": 10,
-        "paragonie_cold_bench": {
-          "cold_autoload": {
-            "wall_us": 7839.301,
-            "retained_delta_bytes": 854224,
-            "peak_delta_bytes": 990072
-          },
-          "cold_provider_init": {
-            "wall_us": 4458.32,
-            "retained_delta_bytes": 488264,
-            "peak_delta_bytes": 140824
-          },
-          "cold_first_hop": {
-            "wall_us": 13441.661,
-            "retained_delta_bytes": 71520,
-            "peak_delta_bytes": 48488
-          },
-          "total_cold_peak_delta_bytes": 1179384,
-          "total_cold_retained_delta_bytes": 1414008,
-          "loaded_vendor_files_count": 36,
-          "steady_state": {
-            "admit_us": {
-              "iterations": 50,
-              "min_us": 32.24,
-              "median_us": 34.177,
-              "p95_us": 42.467,
-              "max_us": 62.412
-            },
-            "tweak_1hop_us": {
-              "iterations": 50,
-              "min_us": 8122.592,
-              "median_us": 8598.219,
-              "p95_us": 8973.571,
-              "max_us": 10109.661
-            },
-            "ckdpub_2hop_us": {
-              "iterations": 50,
-              "min_us": 68596.888,
-              "median_us": 70751.227,
-              "p95_us": 74659.167,
-              "max_us": 78958.679
-            }
-          }
+        "simplito_address_agreement_with_paragonie": true,
+        "simplito_m03_fault_controls_ok": {
+          "parser-faults": true,
+          "hash-faults": true,
+          "common-mode": true,
+          "expect-disabled-hash": true,
+          "expect-disabled-hmac": true
         },
-        "simplito_cold_bench": {
-          "cold_autoload": {
-            "wall_us": 1155.946,
-            "retained_delta_bytes": 100160,
-            "peak_delta_bytes": 0
-          },
-          "cold_provider_init": {
-            "wall_us": 7531.376,
-            "retained_delta_bytes": 864448,
-            "peak_delta_bytes": 775312
-          },
-          "cold_first_hop": {
-            "wall_us": 1535.924,
-            "retained_delta_bytes": 163384,
-            "peak_delta_bytes": 204576
-          },
-          "total_cold_peak_delta_bytes": 979888,
-          "total_cold_retained_delta_bytes": 1127992,
-          "loaded_vendor_files_count": 19,
-          "steady_state": {
-            "admit_us": {
-              "iterations": 50,
-              "min_us": 134.515,
-              "median_us": 141.272,
-              "p95_us": 153.521,
-              "max_us": 188.77
+        "simplito_bech32_startup_ok": {
+          "ordinary": true,
+          "strict_pre_autoload": true,
+          "strict_post_autoload": true
+        },
+        "paragonie_jacobian_parity_ok": true,
+        "paragonie_jacobian_c3_zero_tweak_invalid_count": 10,
+        "cold_bench": {
+          "paragonie-ladder": {
+            "cold_autoload": {
+              "wall_us": 8268.679,
+              "retained_delta_bytes": 854224,
+              "retained_delta_kib": 834.2,
+              "peak_delta_bytes": 973872,
+              "peak_delta_kib": 951
             },
-            "tweak_1hop_us": {
-              "iterations": 50,
-              "min_us": 185.513,
-              "median_us": 198.624,
-              "p95_us": 214.379,
-              "max_us": 229.617
+            "cold_provider_init": {
+              "wall_us": 5111.142,
+              "retained_delta_bytes": 488056,
+              "retained_delta_kib": 476.6,
+              "peak_delta_bytes": 140616,
+              "peak_delta_kib": 137.3
             },
-            "ckdpub_2hop_us": {
-              "iterations": 50,
-              "min_us": 3434.158,
-              "median_us": 3655.831,
-              "p95_us": 3776.353,
-              "max_us": 3918.356
-            }
+            "cold_first_ckdpub_2hop": {
+              "wall_us": 80841.796,
+              "retained_delta_bytes": 72264,
+              "retained_delta_kib": 70.6,
+              "peak_delta_bytes": 49656,
+              "peak_delta_kib": 48.5
+            },
+            "cold_single_request_2hop_wall_us": 94221.617,
+            "total_cold_peak_delta_bytes": 1164144,
+            "total_cold_peak_delta_kib": 1136.9,
+            "total_cold_retained_delta_bytes": 1414544,
+            "total_cold_retained_delta_kib": 1381.4,
+            "steady_state": {
+              "admit_us": {
+                "iterations": 50,
+                "min_us": 23.068,
+                "median_us": 23.387,
+                "p95_us": 25.324,
+                "max_us": 37.734
+              },
+              "tweak_1hop_us": {
+                "iterations": 50,
+                "min_us": 8181.831,
+                "median_us": 8655.364,
+                "p95_us": 8992.995,
+                "max_us": 9121.42
+              },
+              "ckdpub_2hop_us": {
+                "iterations": 50,
+                "min_us": 68285.141,
+                "median_us": 70110.247,
+                "p95_us": 81377.088,
+                "max_us": 101629.005
+              }
+            },
+            "loaded_vendor_files_count": 36
+          },
+          "paragonie-jacobian": {
+            "cold_autoload": {
+              "wall_us": 6270.519,
+              "retained_delta_bytes": 854224,
+              "retained_delta_kib": 834.2,
+              "peak_delta_bytes": 973872,
+              "peak_delta_kib": 951
+            },
+            "cold_provider_init": {
+              "wall_us": 4387.652,
+              "retained_delta_bytes": 580496,
+              "retained_delta_kib": 566.9,
+              "peak_delta_bytes": 296728,
+              "peak_delta_kib": 289.8
+            },
+            "cold_first_ckdpub_2hop": {
+              "wall_us": 8431.335,
+              "retained_delta_bytes": 72056,
+              "retained_delta_kib": 70.4,
+              "peak_delta_bytes": 0,
+              "peak_delta_kib": 0
+            },
+            "cold_single_request_2hop_wall_us": 19089.506,
+            "total_cold_peak_delta_bytes": 1270600,
+            "total_cold_peak_delta_kib": 1240.8,
+            "total_cold_retained_delta_bytes": 1506776,
+            "total_cold_retained_delta_kib": 1471.5,
+            "steady_state": {
+              "admit_us": {
+                "iterations": 50,
+                "min_us": 29.217,
+                "median_us": 29.786,
+                "p95_us": 33.954,
+                "max_us": 42.662
+              },
+              "tweak_1hop_us": {
+                "iterations": 50,
+                "min_us": 65.038,
+                "median_us": 65.993,
+                "p95_us": 84.487,
+                "max_us": 102.912
+              },
+              "ckdpub_2hop_us": {
+                "iterations": 50,
+                "min_us": 6112.603,
+                "median_us": 6498.823,
+                "p95_us": 6776.387,
+                "max_us": 7410.791
+              }
+            },
+            "loaded_vendor_files_count": 37
+          },
+          "simplito": {
+            "cold_autoload": {
+              "wall_us": 1074.482,
+              "retained_delta_bytes": 100160,
+              "retained_delta_kib": 97.8,
+              "peak_delta_bytes": 0,
+              "peak_delta_kib": 0
+            },
+            "cold_provider_init": {
+              "wall_us": 7203.61,
+              "retained_delta_bytes": 864288,
+              "retained_delta_kib": 844,
+              "peak_delta_bytes": 758952,
+              "peak_delta_kib": 741.2
+            },
+            "cold_first_ckdpub_2hop": {
+              "wall_us": 5054.986,
+              "retained_delta_bytes": 164128,
+              "retained_delta_kib": 160.3,
+              "peak_delta_bytes": 205744,
+              "peak_delta_kib": 200.9
+            },
+            "cold_single_request_2hop_wall_us": 13333.078,
+            "total_cold_peak_delta_bytes": 964696,
+            "total_cold_peak_delta_kib": 942.1,
+            "total_cold_retained_delta_bytes": 1128576,
+            "total_cold_retained_delta_kib": 1102.1,
+            "steady_state": {
+              "admit_us": {
+                "iterations": 50,
+                "min_us": 123.403,
+                "median_us": 128.347,
+                "p95_us": 142.377,
+                "max_us": 151.782
+              },
+              "tweak_1hop_us": {
+                "iterations": 50,
+                "min_us": 177.96,
+                "median_us": 199.143,
+                "p95_us": 259.878,
+                "max_us": 298.736
+              },
+              "ckdpub_2hop_us": {
+                "iterations": 50,
+                "min_us": 3405.012,
+                "median_us": 3626.595,
+                "p95_us": 3842.301,
+                "max_us": 3959.074
+              }
+            },
+            "loaded_vendor_files_count": 19
           }
         }
       },
       "frontier_b": {
+        "assertions_ok": true,
         "all_ones_checksum_bypass_probe": {
           "PhpEncoder": {
             "1_char": {
@@ -419,200 +508,208 @@
           "PhpEncoder": {
             "decode_xpub_checked_us": {
               "iterations": 200,
-              "min_us": 987.536,
-              "median_us": 1124.32,
-              "p95_us": 1179.785,
-              "max_us": 1246.517
+              "min_us": 995.9,
+              "median_us": 1110.44,
+              "p95_us": 1182.87,
+              "max_us": 1306.965
             },
             "encode_p2pkh_checked_us": {
               "iterations": 200,
-              "min_us": 9.506,
-              "median_us": 10.299,
-              "p95_us": 11.515,
-              "max_us": 24.654
+              "min_us": 8.909,
+              "median_us": 9.067,
+              "p95_us": 10.543,
+              "max_us": 24.734
             }
           },
           "GmpEncoder": {
             "decode_xpub_checked_us": {
               "iterations": 200,
-              "min_us": 10.693,
-              "median_us": 11.642,
-              "p95_us": 22.253,
-              "max_us": 31.728
+              "min_us": 10.891,
+              "median_us": 11.182,
+              "p95_us": 23.305,
+              "max_us": 35.275
             },
             "encode_p2pkh_checked_us": {
               "iterations": 200,
-              "min_us": 3.417,
-              "median_us": 3.779,
-              "p95_us": 3.854,
-              "max_us": 14.912
+              "min_us": 3.332,
+              "median_us": 3.816,
+              "p95_us": 3.895,
+              "max_us": 15.644
             }
           }
         }
       },
       "frontier_c": {
-        "bitwasp": {
-          "ordinary": {
-            "all_phases_completed": true,
-            "first_failing_phase": null,
-            "diagnostic_count": 0,
-            "stderr_bytes": 0,
-            "encode_200_median_us": 17.464,
-            "encode_200_p95_us": 18.864,
-            "autoload_peak_delta_bytes": 980384,
-            "total_cold_peak_delta_bytes": 980384,
-            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
-            "license_check": {
-              "package": "bitwasp/bech32",
-              "found": false,
-              "files": []
+        "all_strict_ok": true,
+        "cross_candidate_15_identical": true,
+        "cross_candidate_p2wsh_32b_identical": true,
+        "candidates": {
+          "bitwasp": {
+            "ordinary": {
+              "all_phases_completed": true,
+              "first_failing_phase": null,
+              "diagnostic_count": 0,
+              "stderr_bytes": 0,
+              "encode_200_median_us": 16.743,
+              "encode_200_p95_us": 17.158,
+              "autoload_peak_delta_bytes": 964184,
+              "total_cold_peak_delta_bytes": 964184,
+              "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+              "license_check": {
+                "package": "bitwasp/bech32",
+                "found": false,
+                "files": []
+              }
+            },
+            "strict_pre_autoload": {
+              "all_phases_completed": true,
+              "first_failing_phase": null,
+              "diagnostic_count": 0,
+              "stderr_bytes": 0,
+              "encode_200_median_us": 19.724,
+              "encode_200_p95_us": 20.048,
+              "autoload_peak_delta_bytes": 964184,
+              "total_cold_peak_delta_bytes": 964184,
+              "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+              "license_check": {
+                "package": "bitwasp/bech32",
+                "found": false,
+                "files": []
+              }
+            },
+            "strict_post_autoload": {
+              "all_phases_completed": true,
+              "first_failing_phase": null,
+              "diagnostic_count": 0,
+              "stderr_bytes": 0,
+              "encode_200_median_us": 18.047,
+              "encode_200_p95_us": 19.138,
+              "autoload_peak_delta_bytes": 964184,
+              "total_cold_peak_delta_bytes": 964184,
+              "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+              "license_check": {
+                "package": "bitwasp/bech32",
+                "found": false,
+                "files": []
+              }
             }
           },
-          "strict_pre_autoload": {
-            "all_phases_completed": true,
-            "first_failing_phase": null,
-            "diagnostic_count": 0,
-            "stderr_bytes": 0,
-            "encode_200_median_us": 16.764,
-            "encode_200_p95_us": 17.126,
-            "autoload_peak_delta_bytes": 980384,
-            "total_cold_peak_delta_bytes": 980384,
-            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
-            "license_check": {
-              "package": "bitwasp/bech32",
-              "found": false,
-              "files": []
+          "cardano": {
+            "ordinary": {
+              "all_phases_completed": true,
+              "first_failing_phase": null,
+              "diagnostic_count": 0,
+              "stderr_bytes": 0,
+              "encode_200_median_us": 22.84,
+              "encode_200_p95_us": 29.504,
+              "autoload_peak_delta_bytes": 964040,
+              "total_cold_peak_delta_bytes": 964040,
+              "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+              "license_check": {
+                "package": "cardano-php/bech32",
+                "found": true,
+                "files": [
+                  "LICENSE"
+                ]
+              }
+            },
+            "strict_pre_autoload": {
+              "all_phases_completed": true,
+              "first_failing_phase": null,
+              "diagnostic_count": 0,
+              "stderr_bytes": 0,
+              "encode_200_median_us": 21.488,
+              "encode_200_p95_us": 22.412,
+              "autoload_peak_delta_bytes": 964040,
+              "total_cold_peak_delta_bytes": 964040,
+              "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+              "license_check": {
+                "package": "cardano-php/bech32",
+                "found": true,
+                "files": [
+                  "LICENSE"
+                ]
+              }
+            },
+            "strict_post_autoload": {
+              "all_phases_completed": true,
+              "first_failing_phase": null,
+              "diagnostic_count": 0,
+              "stderr_bytes": 0,
+              "encode_200_median_us": 28.785,
+              "encode_200_p95_us": 30.836,
+              "autoload_peak_delta_bytes": 964040,
+              "total_cold_peak_delta_bytes": 964040,
+              "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+              "license_check": {
+                "package": "cardano-php/bech32",
+                "found": true,
+                "files": [
+                  "LICENSE"
+                ]
+              }
             }
           },
-          "strict_post_autoload": {
-            "all_phases_completed": true,
-            "first_failing_phase": null,
-            "diagnostic_count": 0,
-            "stderr_bytes": 0,
-            "encode_200_median_us": 16.722,
-            "encode_200_p95_us": 16.996,
-            "autoload_peak_delta_bytes": 980384,
-            "total_cold_peak_delta_bytes": 980384,
-            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
-            "license_check": {
-              "package": "bitwasp/bech32",
-              "found": false,
-              "files": []
-            }
-          }
-        },
-        "cardano": {
-          "ordinary": {
-            "all_phases_completed": true,
-            "first_failing_phase": null,
-            "diagnostic_count": 0,
-            "stderr_bytes": 0,
-            "encode_200_median_us": 21.29,
-            "encode_200_p95_us": 21.578,
-            "autoload_peak_delta_bytes": 980240,
-            "total_cold_peak_delta_bytes": 980240,
-            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
-            "license_check": {
-              "package": "cardano-php/bech32",
-              "found": true,
-              "files": [
-                "LICENSE"
-              ]
-            }
-          },
-          "strict_pre_autoload": {
-            "all_phases_completed": true,
-            "first_failing_phase": null,
-            "diagnostic_count": 0,
-            "stderr_bytes": 0,
-            "encode_200_median_us": 22.719,
-            "encode_200_p95_us": 23.704,
-            "autoload_peak_delta_bytes": 980240,
-            "total_cold_peak_delta_bytes": 980240,
-            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
-            "license_check": {
-              "package": "cardano-php/bech32",
-              "found": true,
-              "files": [
-                "LICENSE"
-              ]
-            }
-          },
-          "strict_post_autoload": {
-            "all_phases_completed": true,
-            "first_failing_phase": null,
-            "diagnostic_count": 0,
-            "stderr_bytes": 0,
-            "encode_200_median_us": 18.859,
-            "encode_200_p95_us": 28.318,
-            "autoload_peak_delta_bytes": 980240,
-            "total_cold_peak_delta_bytes": 980240,
-            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
-            "license_check": {
-              "package": "cardano-php/bech32",
-              "found": true,
-              "files": [
-                "LICENSE"
-              ]
-            }
-          }
-        },
-        "brooksyang": {
-          "ordinary": {
-            "all_phases_completed": true,
-            "first_failing_phase": null,
-            "diagnostic_count": 0,
-            "stderr_bytes": 0,
-            "encode_200_median_us": 18.223,
-            "encode_200_p95_us": 20.447,
-            "autoload_peak_delta_bytes": 980576,
-            "total_cold_peak_delta_bytes": 980576,
-            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
-            "license_check": {
-              "package": "brooksyang/bech32m",
-              "found": false,
-              "files": []
-            }
-          },
-          "strict_pre_autoload": {
-            "all_phases_completed": true,
-            "first_failing_phase": null,
-            "diagnostic_count": 0,
-            "stderr_bytes": 0,
-            "encode_200_median_us": 18.998,
-            "encode_200_p95_us": 19.404,
-            "autoload_peak_delta_bytes": 980576,
-            "total_cold_peak_delta_bytes": 980576,
-            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
-            "license_check": {
-              "package": "brooksyang/bech32m",
-              "found": false,
-              "files": []
-            }
-          },
-          "strict_post_autoload": {
-            "all_phases_completed": true,
-            "first_failing_phase": null,
-            "diagnostic_count": 0,
-            "stderr_bytes": 0,
-            "encode_200_median_us": 18.64,
-            "encode_200_p95_us": 19.267,
-            "autoload_peak_delta_bytes": 980576,
-            "total_cold_peak_delta_bytes": 980576,
-            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
-            "license_check": {
-              "package": "brooksyang/bech32m",
-              "found": false,
-              "files": []
+          "brooksyang": {
+            "ordinary": {
+              "all_phases_completed": true,
+              "first_failing_phase": null,
+              "diagnostic_count": 0,
+              "stderr_bytes": 0,
+              "encode_200_median_us": 16.414,
+              "encode_200_p95_us": 18.559,
+              "autoload_peak_delta_bytes": 964376,
+              "total_cold_peak_delta_bytes": 964376,
+              "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+              "license_check": {
+                "package": "brooksyang/bech32m",
+                "found": false,
+                "files": []
+              }
+            },
+            "strict_pre_autoload": {
+              "all_phases_completed": true,
+              "first_failing_phase": null,
+              "diagnostic_count": 0,
+              "stderr_bytes": 0,
+              "encode_200_median_us": 14.299,
+              "encode_200_p95_us": 23.981,
+              "autoload_peak_delta_bytes": 964376,
+              "total_cold_peak_delta_bytes": 964376,
+              "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+              "license_check": {
+                "package": "brooksyang/bech32m",
+                "found": false,
+                "files": []
+              }
+            },
+            "strict_post_autoload": {
+              "all_phases_completed": true,
+              "first_failing_phase": null,
+              "diagnostic_count": 0,
+              "stderr_bytes": 0,
+              "encode_200_median_us": 22.141,
+              "encode_200_p95_us": 23.862,
+              "autoload_peak_delta_bytes": 964376,
+              "total_cold_peak_delta_bytes": 964376,
+              "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+              "license_check": {
+                "package": "brooksyang/bech32m",
+                "found": false,
+                "files": []
+              }
             }
           }
         }
       }
     },
     "php84": {
+      "image": "localhost/primitives-php84-m05-gmp:latest",
       "image_id": "08e98c2f508055b222a30114548b271f27af2c030d93839d9d1dd10bf0fc319b",
       "php": "8.4.27",
+      "platform_checks_ok": true,
       "frontier_a": {
+        "simplito_parity_ok": true,
         "simplito_raw_x_over_field": {
           "kind": "point",
           "validate_result": true,
@@ -623,94 +720,182 @@
           "kind": "malformed_point"
         },
         "simplito_c3_zero_tweak_invalid_count": 10,
-        "paragonie_cold_bench": {
-          "cold_autoload": {
-            "wall_us": 5898.659,
-            "retained_delta_bytes": 852856,
-            "peak_delta_bytes": 987160
-          },
-          "cold_provider_init": {
-            "wall_us": 3563.671,
-            "retained_delta_bytes": 491768,
-            "peak_delta_bytes": 142472
-          },
-          "cold_first_hop": {
-            "wall_us": 11108.939,
-            "retained_delta_bytes": 71776,
-            "peak_delta_bytes": 48744
-          },
-          "total_cold_peak_delta_bytes": 1178376,
-          "total_cold_retained_delta_bytes": 1416400,
-          "loaded_vendor_files_count": 35,
-          "steady_state": {
-            "admit_us": {
-              "iterations": 50,
-              "min_us": 27.962,
-              "median_us": 28.4,
-              "p95_us": 33.26,
-              "max_us": 42.901
-            },
-            "tweak_1hop_us": {
-              "iterations": 50,
-              "min_us": 7993.515,
-              "median_us": 8879.479,
-              "p95_us": 9552.477,
-              "max_us": 11177.908
-            },
-            "ckdpub_2hop_us": {
-              "iterations": 50,
-              "min_us": 69365.42,
-              "median_us": 71206.988,
-              "p95_us": 75171.258,
-              "max_us": 76915.239
-            }
-          }
+        "simplito_address_agreement_with_paragonie": true,
+        "simplito_m03_fault_controls_ok": {
+          "parser-faults": true,
+          "hash-faults": true,
+          "common-mode": true,
+          "expect-disabled-hash": true,
+          "expect-disabled-hmac": true
         },
-        "simplito_cold_bench": {
-          "cold_autoload": {
-            "wall_us": 1982.873,
-            "retained_delta_bytes": 105280,
-            "peak_delta_bytes": 0
-          },
-          "cold_provider_init": {
-            "wall_us": 12423.379,
-            "retained_delta_bytes": 942192,
-            "peak_delta_bytes": 854776
-          },
-          "cold_first_hop": {
-            "wall_us": 2478.475,
-            "retained_delta_bytes": 98120,
-            "peak_delta_bytes": 139304
-          },
-          "total_cold_peak_delta_bytes": 994080,
-          "total_cold_retained_delta_bytes": 1145592,
-          "loaded_vendor_files_count": 19,
-          "steady_state": {
-            "admit_us": {
-              "iterations": 50,
-              "min_us": 190.068,
-              "median_us": 209.325,
-              "p95_us": 240.738,
-              "max_us": 265.733
+        "simplito_bech32_startup_ok": {
+          "ordinary": true,
+          "strict_pre_autoload": true,
+          "strict_post_autoload": true
+        },
+        "paragonie_jacobian_parity_ok": true,
+        "paragonie_jacobian_c3_zero_tweak_invalid_count": 10,
+        "cold_bench": {
+          "paragonie-ladder": {
+            "cold_autoload": {
+              "wall_us": 5745.335,
+              "retained_delta_bytes": 852856,
+              "retained_delta_kib": 832.9,
+              "peak_delta_bytes": 970352,
+              "peak_delta_kib": 947.6
             },
-            "tweak_1hop_us": {
-              "iterations": 50,
-              "min_us": 244.691,
-              "median_us": 267.906,
-              "p95_us": 297.011,
-              "max_us": 314.071
+            "cold_provider_init": {
+              "wall_us": 3454.912,
+              "retained_delta_bytes": 491560,
+              "retained_delta_kib": 480,
+              "peak_delta_bytes": 142264,
+              "peak_delta_kib": 138.9
             },
-            "ckdpub_2hop_us": {
-              "iterations": 50,
-              "min_us": 3279.786,
-              "median_us": 3788.402,
-              "p95_us": 4143.086,
-              "max_us": 4508.821
-            }
+            "cold_first_ckdpub_2hop": {
+              "wall_us": 72881.98,
+              "retained_delta_bytes": 72520,
+              "retained_delta_kib": 70.8,
+              "peak_delta_bytes": 49912,
+              "peak_delta_kib": 48.7
+            },
+            "cold_single_request_2hop_wall_us": 82082.227,
+            "total_cold_peak_delta_bytes": 1162528,
+            "total_cold_peak_delta_kib": 1135.3,
+            "total_cold_retained_delta_bytes": 1416936,
+            "total_cold_retained_delta_kib": 1383.7,
+            "steady_state": {
+              "admit_us": {
+                "iterations": 50,
+                "min_us": 23.611,
+                "median_us": 25.471,
+                "p95_us": 36.934,
+                "max_us": 47.78
+              },
+              "tweak_1hop_us": {
+                "iterations": 50,
+                "min_us": 8514.231,
+                "median_us": 8766.921,
+                "p95_us": 8974.192,
+                "max_us": 10061.165
+              },
+              "ckdpub_2hop_us": {
+                "iterations": 50,
+                "min_us": 69986.34,
+                "median_us": 71660.898,
+                "p95_us": 73266.952,
+                "max_us": 73993.502
+              }
+            },
+            "loaded_vendor_files_count": 35
+          },
+          "paragonie-jacobian": {
+            "cold_autoload": {
+              "wall_us": 9043.53,
+              "retained_delta_bytes": 852856,
+              "retained_delta_kib": 832.9,
+              "peak_delta_bytes": 970352,
+              "peak_delta_kib": 947.6
+            },
+            "cold_provider_init": {
+              "wall_us": 6457.685,
+              "retained_delta_bytes": 584368,
+              "retained_delta_kib": 570.7,
+              "peak_delta_bytes": 298784,
+              "peak_delta_kib": 291.8
+            },
+            "cold_first_ckdpub_2hop": {
+              "wall_us": 11346.127,
+              "retained_delta_bytes": 72312,
+              "retained_delta_kib": 70.6,
+              "peak_delta_bytes": 0,
+              "peak_delta_kib": 0
+            },
+            "cold_single_request_2hop_wall_us": 26847.342,
+            "total_cold_peak_delta_bytes": 1269136,
+            "total_cold_peak_delta_kib": 1239.4,
+            "total_cold_retained_delta_bytes": 1509536,
+            "total_cold_retained_delta_kib": 1474.2,
+            "steady_state": {
+              "admit_us": {
+                "iterations": 50,
+                "min_us": 36.684,
+                "median_us": 37.158,
+                "p95_us": 42.923,
+                "max_us": 54.625
+              },
+              "tweak_1hop_us": {
+                "iterations": 50,
+                "min_us": 78.522,
+                "median_us": 82.123,
+                "p95_us": 96.599,
+                "max_us": 106.59
+              },
+              "ckdpub_2hop_us": {
+                "iterations": 50,
+                "min_us": 6414.402,
+                "median_us": 6684.372,
+                "p95_us": 6874.672,
+                "max_us": 8281.017
+              }
+            },
+            "loaded_vendor_files_count": 36
+          },
+          "simplito": {
+            "cold_autoload": {
+              "wall_us": 2506.334,
+              "retained_delta_bytes": 105280,
+              "retained_delta_kib": 102.8,
+              "peak_delta_bytes": 0,
+              "peak_delta_kib": 0
+            },
+            "cold_provider_init": {
+              "wall_us": 12313.201,
+              "retained_delta_bytes": 942032,
+              "retained_delta_kib": 920,
+              "peak_delta_bytes": 837808,
+              "peak_delta_kib": 818.2
+            },
+            "cold_first_ckdpub_2hop": {
+              "wall_us": 8585.439,
+              "retained_delta_bytes": 98864,
+              "retained_delta_kib": 96.5,
+              "peak_delta_bytes": 140472,
+              "peak_delta_kib": 137.2
+            },
+            "cold_single_request_2hop_wall_us": 23404.974,
+            "total_cold_peak_delta_bytes": 978280,
+            "total_cold_peak_delta_kib": 955.4,
+            "total_cold_retained_delta_bytes": 1146176,
+            "total_cold_retained_delta_kib": 1119.3,
+            "steady_state": {
+              "admit_us": {
+                "iterations": 50,
+                "min_us": 172.127,
+                "median_us": 186.434,
+                "p95_us": 213.553,
+                "max_us": 225.909
+              },
+              "tweak_1hop_us": {
+                "iterations": 50,
+                "min_us": 227.489,
+                "median_us": 255.02,
+                "p95_us": 309.404,
+                "max_us": 439.524
+              },
+              "ckdpub_2hop_us": {
+                "iterations": 50,
+                "min_us": 3598.061,
+                "median_us": 3845.455,
+                "p95_us": 4390.398,
+                "max_us": 4498.187
+              }
+            },
+            "loaded_vendor_files_count": 19
           }
         }
       },
       "frontier_b": {
+        "assertions_ok": true,
         "all_ones_checksum_bypass_probe": {
           "PhpEncoder": {
             "1_char": {
@@ -1005,200 +1190,208 @@
           "PhpEncoder": {
             "decode_xpub_checked_us": {
               "iterations": 200,
-              "min_us": 1023.491,
-              "median_us": 1125.208,
-              "p95_us": 1367.959,
-              "max_us": 2405.279
+              "min_us": 1035.814,
+              "median_us": 1120.177,
+              "p95_us": 1249.184,
+              "max_us": 1356.059
             },
             "encode_p2pkh_checked_us": {
               "iterations": 200,
-              "min_us": 9.137,
-              "median_us": 9.797,
-              "p95_us": 20.513,
-              "max_us": 38.108
+              "min_us": 8.533,
+              "median_us": 9.235,
+              "p95_us": 11.27,
+              "max_us": 21.964
             }
           },
           "GmpEncoder": {
             "decode_xpub_checked_us": {
               "iterations": 200,
-              "min_us": 5.906,
-              "median_us": 6.359,
-              "p95_us": 6.519,
-              "max_us": 38.854
+              "min_us": 5.583,
+              "median_us": 5.975,
+              "p95_us": 6.433,
+              "max_us": 18.659
             },
             "encode_p2pkh_checked_us": {
               "iterations": 200,
-              "min_us": 3.222,
-              "median_us": 3.269,
-              "p95_us": 3.735,
-              "max_us": 15.494
+              "min_us": 3.177,
+              "median_us": 3.226,
+              "p95_us": 3.703,
+              "max_us": 15.341
             }
           }
         }
       },
       "frontier_c": {
-        "bitwasp": {
-          "ordinary": {
-            "all_phases_completed": true,
-            "first_failing_phase": null,
-            "diagnostic_count": 0,
-            "stderr_bytes": 0,
-            "encode_200_median_us": 26.357,
-            "encode_200_p95_us": 29.081,
-            "autoload_peak_delta_bytes": 977472,
-            "total_cold_peak_delta_bytes": 977472,
-            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
-            "license_check": {
-              "package": "bitwasp/bech32",
-              "found": false,
-              "files": []
+        "all_strict_ok": true,
+        "cross_candidate_15_identical": true,
+        "cross_candidate_p2wsh_32b_identical": true,
+        "candidates": {
+          "bitwasp": {
+            "ordinary": {
+              "all_phases_completed": true,
+              "first_failing_phase": null,
+              "diagnostic_count": 0,
+              "stderr_bytes": 0,
+              "encode_200_median_us": 23.485,
+              "encode_200_p95_us": 24.97,
+              "autoload_peak_delta_bytes": 960664,
+              "total_cold_peak_delta_bytes": 960664,
+              "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+              "license_check": {
+                "package": "bitwasp/bech32",
+                "found": false,
+                "files": []
+              }
+            },
+            "strict_pre_autoload": {
+              "all_phases_completed": true,
+              "first_failing_phase": null,
+              "diagnostic_count": 0,
+              "stderr_bytes": 0,
+              "encode_200_median_us": 16.952,
+              "encode_200_p95_us": 17.762,
+              "autoload_peak_delta_bytes": 960664,
+              "total_cold_peak_delta_bytes": 960664,
+              "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+              "license_check": {
+                "package": "bitwasp/bech32",
+                "found": false,
+                "files": []
+              }
+            },
+            "strict_post_autoload": {
+              "all_phases_completed": true,
+              "first_failing_phase": null,
+              "diagnostic_count": 0,
+              "stderr_bytes": 0,
+              "encode_200_median_us": 16.937,
+              "encode_200_p95_us": 17.816,
+              "autoload_peak_delta_bytes": 960664,
+              "total_cold_peak_delta_bytes": 960664,
+              "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+              "license_check": {
+                "package": "bitwasp/bech32",
+                "found": false,
+                "files": []
+              }
             }
           },
-          "strict_pre_autoload": {
-            "all_phases_completed": true,
-            "first_failing_phase": null,
-            "diagnostic_count": 0,
-            "stderr_bytes": 0,
-            "encode_200_median_us": 23.52,
-            "encode_200_p95_us": 23.901,
-            "autoload_peak_delta_bytes": 977472,
-            "total_cold_peak_delta_bytes": 977472,
-            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
-            "license_check": {
-              "package": "bitwasp/bech32",
-              "found": false,
-              "files": []
+          "cardano": {
+            "ordinary": {
+              "all_phases_completed": true,
+              "first_failing_phase": null,
+              "diagnostic_count": 0,
+              "stderr_bytes": 0,
+              "encode_200_median_us": 22.376,
+              "encode_200_p95_us": 23.719,
+              "autoload_peak_delta_bytes": 960520,
+              "total_cold_peak_delta_bytes": 960520,
+              "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+              "license_check": {
+                "package": "cardano-php/bech32",
+                "found": true,
+                "files": [
+                  "LICENSE"
+                ]
+              }
+            },
+            "strict_pre_autoload": {
+              "all_phases_completed": true,
+              "first_failing_phase": null,
+              "diagnostic_count": 0,
+              "stderr_bytes": 0,
+              "encode_200_median_us": 23.212,
+              "encode_200_p95_us": 24.575,
+              "autoload_peak_delta_bytes": 960520,
+              "total_cold_peak_delta_bytes": 960520,
+              "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+              "license_check": {
+                "package": "cardano-php/bech32",
+                "found": true,
+                "files": [
+                  "LICENSE"
+                ]
+              }
+            },
+            "strict_post_autoload": {
+              "all_phases_completed": true,
+              "first_failing_phase": null,
+              "diagnostic_count": 0,
+              "stderr_bytes": 0,
+              "encode_200_median_us": 23.228,
+              "encode_200_p95_us": 24.249,
+              "autoload_peak_delta_bytes": 960520,
+              "total_cold_peak_delta_bytes": 960520,
+              "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+              "license_check": {
+                "package": "cardano-php/bech32",
+                "found": true,
+                "files": [
+                  "LICENSE"
+                ]
+              }
             }
           },
-          "strict_post_autoload": {
-            "all_phases_completed": true,
-            "first_failing_phase": null,
-            "diagnostic_count": 0,
-            "stderr_bytes": 0,
-            "encode_200_median_us": 19.202,
-            "encode_200_p95_us": 20.259,
-            "autoload_peak_delta_bytes": 977472,
-            "total_cold_peak_delta_bytes": 977472,
-            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
-            "license_check": {
-              "package": "bitwasp/bech32",
-              "found": false,
-              "files": []
-            }
-          }
-        },
-        "cardano": {
-          "ordinary": {
-            "all_phases_completed": true,
-            "first_failing_phase": null,
-            "diagnostic_count": 0,
-            "stderr_bytes": 0,
-            "encode_200_median_us": 21.293,
-            "encode_200_p95_us": 23.128,
-            "autoload_peak_delta_bytes": 977328,
-            "total_cold_peak_delta_bytes": 977328,
-            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
-            "license_check": {
-              "package": "cardano-php/bech32",
-              "found": true,
-              "files": [
-                "LICENSE"
-              ]
-            }
-          },
-          "strict_pre_autoload": {
-            "all_phases_completed": true,
-            "first_failing_phase": null,
-            "diagnostic_count": 0,
-            "stderr_bytes": 0,
-            "encode_200_median_us": 22.897,
-            "encode_200_p95_us": 31.059,
-            "autoload_peak_delta_bytes": 977328,
-            "total_cold_peak_delta_bytes": 977328,
-            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
-            "license_check": {
-              "package": "cardano-php/bech32",
-              "found": true,
-              "files": [
-                "LICENSE"
-              ]
-            }
-          },
-          "strict_post_autoload": {
-            "all_phases_completed": true,
-            "first_failing_phase": null,
-            "diagnostic_count": 0,
-            "stderr_bytes": 0,
-            "encode_200_median_us": 30.954,
-            "encode_200_p95_us": 33.887,
-            "autoload_peak_delta_bytes": 977328,
-            "total_cold_peak_delta_bytes": 977328,
-            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
-            "license_check": {
-              "package": "cardano-php/bech32",
-              "found": true,
-              "files": [
-                "LICENSE"
-              ]
-            }
-          }
-        },
-        "brooksyang": {
-          "ordinary": {
-            "all_phases_completed": true,
-            "first_failing_phase": null,
-            "diagnostic_count": 0,
-            "stderr_bytes": 0,
-            "encode_200_median_us": 15.552,
-            "encode_200_p95_us": 16.23,
-            "autoload_peak_delta_bytes": 977664,
-            "total_cold_peak_delta_bytes": 977664,
-            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
-            "license_check": {
-              "package": "brooksyang/bech32m",
-              "found": false,
-              "files": []
-            }
-          },
-          "strict_pre_autoload": {
-            "all_phases_completed": true,
-            "first_failing_phase": null,
-            "diagnostic_count": 0,
-            "stderr_bytes": 0,
-            "encode_200_median_us": 18.19,
-            "encode_200_p95_us": 22.41,
-            "autoload_peak_delta_bytes": 977664,
-            "total_cold_peak_delta_bytes": 977664,
-            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
-            "license_check": {
-              "package": "brooksyang/bech32m",
-              "found": false,
-              "files": []
-            }
-          },
-          "strict_post_autoload": {
-            "all_phases_completed": true,
-            "first_failing_phase": null,
-            "diagnostic_count": 0,
-            "stderr_bytes": 0,
-            "encode_200_median_us": 17.032,
-            "encode_200_p95_us": 17.886,
-            "autoload_peak_delta_bytes": 977664,
-            "total_cold_peak_delta_bytes": 977664,
-            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
-            "license_check": {
-              "package": "brooksyang/bech32m",
-              "found": false,
-              "files": []
+          "brooksyang": {
+            "ordinary": {
+              "all_phases_completed": true,
+              "first_failing_phase": null,
+              "diagnostic_count": 0,
+              "stderr_bytes": 0,
+              "encode_200_median_us": 16.858,
+              "encode_200_p95_us": 17.754,
+              "autoload_peak_delta_bytes": 960856,
+              "total_cold_peak_delta_bytes": 960856,
+              "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+              "license_check": {
+                "package": "brooksyang/bech32m",
+                "found": false,
+                "files": []
+              }
+            },
+            "strict_pre_autoload": {
+              "all_phases_completed": true,
+              "first_failing_phase": null,
+              "diagnostic_count": 0,
+              "stderr_bytes": 0,
+              "encode_200_median_us": 16.646,
+              "encode_200_p95_us": 17.078,
+              "autoload_peak_delta_bytes": 960856,
+              "total_cold_peak_delta_bytes": 960856,
+              "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+              "license_check": {
+                "package": "brooksyang/bech32m",
+                "found": false,
+                "files": []
+              }
+            },
+            "strict_post_autoload": {
+              "all_phases_completed": true,
+              "first_failing_phase": null,
+              "diagnostic_count": 0,
+              "stderr_bytes": 0,
+              "encode_200_median_us": 16.174,
+              "encode_200_p95_us": 16.464,
+              "autoload_peak_delta_bytes": 960856,
+              "total_cold_peak_delta_bytes": 960856,
+              "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+              "license_check": {
+                "package": "brooksyang/bech32m",
+                "found": false,
+                "files": []
+              }
             }
           }
         }
       }
     },
     "php85": {
+      "image": "localhost/primitives-php85-m05-gmp:latest",
       "image_id": "72c1cdc1ac79c39dffd2237f1605f32e4a78d9b7169da3cadaa9e2425dceb252",
       "php": "8.5.12",
+      "platform_checks_ok": true,
       "frontier_a": {
+        "simplito_parity_ok": true,
         "simplito_raw_x_over_field": {
           "kind": "point",
           "validate_result": true,
@@ -1209,94 +1402,182 @@
           "kind": "malformed_point"
         },
         "simplito_c3_zero_tweak_invalid_count": 10,
-        "paragonie_cold_bench": {
-          "cold_autoload": {
-            "wall_us": 6395.606,
-            "retained_delta_bytes": 854944,
-            "peak_delta_bytes": 988264
-          },
-          "cold_provider_init": {
-            "wall_us": 3512.191,
-            "retained_delta_bytes": 491856,
-            "peak_delta_bytes": 143608
-          },
-          "cold_first_hop": {
-            "wall_us": 9846.382,
-            "retained_delta_bytes": 71776,
-            "peak_delta_bytes": 48744
-          },
-          "total_cold_peak_delta_bytes": 1180616,
-          "total_cold_retained_delta_bytes": 1418576,
-          "loaded_vendor_files_count": 35,
-          "steady_state": {
-            "admit_us": {
-              "iterations": 50,
-              "min_us": 27.056,
-              "median_us": 27.563,
-              "p95_us": 35.364,
-              "max_us": 42.478
-            },
-            "tweak_1hop_us": {
-              "iterations": 50,
-              "min_us": 7661.413,
-              "median_us": 7989.555,
-              "p95_us": 8176.113,
-              "max_us": 8431.737
-            },
-            "ckdpub_2hop_us": {
-              "iterations": 50,
-              "min_us": 61137.689,
-              "median_us": 62309.278,
-              "p95_us": 64017.84,
-              "max_us": 65610.433
-            }
-          }
+        "simplito_address_agreement_with_paragonie": true,
+        "simplito_m03_fault_controls_ok": {
+          "parser-faults": true,
+          "hash-faults": true,
+          "common-mode": true,
+          "expect-disabled-hash": true,
+          "expect-disabled-hmac": true
         },
-        "simplito_cold_bench": {
-          "cold_autoload": {
-            "wall_us": 974.682,
-            "retained_delta_bytes": 105328,
-            "peak_delta_bytes": 0
-          },
-          "cold_provider_init": {
-            "wall_us": 6333.581,
-            "retained_delta_bytes": 942104,
-            "peak_delta_bytes": 854800
-          },
-          "cold_first_hop": {
-            "wall_us": 1359.172,
-            "retained_delta_bytes": 98144,
-            "peak_delta_bytes": 139328
-          },
-          "total_cold_peak_delta_bytes": 994128,
-          "total_cold_retained_delta_bytes": 1145576,
-          "loaded_vendor_files_count": 19,
-          "steady_state": {
-            "admit_us": {
-              "iterations": 50,
-              "min_us": 112.794,
-              "median_us": 118.002,
-              "p95_us": 129.031,
-              "max_us": 153.668
+        "simplito_bech32_startup_ok": {
+          "ordinary": true,
+          "strict_pre_autoload": true,
+          "strict_post_autoload": true
+        },
+        "paragonie_jacobian_parity_ok": true,
+        "paragonie_jacobian_c3_zero_tweak_invalid_count": 10,
+        "cold_bench": {
+          "paragonie-ladder": {
+            "cold_autoload": {
+              "wall_us": 4939.266,
+              "retained_delta_bytes": 854944,
+              "retained_delta_kib": 834.9,
+              "peak_delta_bytes": 971456,
+              "peak_delta_kib": 948.7
             },
-            "tweak_1hop_us": {
-              "iterations": 50,
-              "min_us": 162.23,
-              "median_us": 181.663,
-              "p95_us": 208.584,
-              "max_us": 239.493
+            "cold_provider_init": {
+              "wall_us": 2967.876,
+              "retained_delta_bytes": 491648,
+              "retained_delta_kib": 480.1,
+              "peak_delta_bytes": 143400,
+              "peak_delta_kib": 140
             },
-            "ckdpub_2hop_us": {
-              "iterations": 50,
-              "min_us": 3126.518,
-              "median_us": 3392.52,
-              "p95_us": 3514.057,
-              "max_us": 3527.737
-            }
+            "cold_first_ckdpub_2hop": {
+              "wall_us": 64480.664,
+              "retained_delta_bytes": 72520,
+              "retained_delta_kib": 70.8,
+              "peak_delta_bytes": 49912,
+              "peak_delta_kib": 48.7
+            },
+            "cold_single_request_2hop_wall_us": 72387.806,
+            "total_cold_peak_delta_bytes": 1164768,
+            "total_cold_peak_delta_kib": 1137.5,
+            "total_cold_retained_delta_bytes": 1419112,
+            "total_cold_retained_delta_kib": 1385.9,
+            "steady_state": {
+              "admit_us": {
+                "iterations": 50,
+                "min_us": 23.178,
+                "median_us": 23.697,
+                "p95_us": 36.955,
+                "max_us": 47.784
+              },
+              "tweak_1hop_us": {
+                "iterations": 50,
+                "min_us": 7651.789,
+                "median_us": 8111.919,
+                "p95_us": 8268.094,
+                "max_us": 8342.812
+              },
+              "ckdpub_2hop_us": {
+                "iterations": 50,
+                "min_us": 62996.565,
+                "median_us": 63534.468,
+                "p95_us": 64505.744,
+                "max_us": 66000.115
+              }
+            },
+            "loaded_vendor_files_count": 35
+          },
+          "paragonie-jacobian": {
+            "cold_autoload": {
+              "wall_us": 6296.58,
+              "retained_delta_bytes": 854944,
+              "retained_delta_kib": 834.9,
+              "peak_delta_bytes": 971456,
+              "peak_delta_kib": 948.7
+            },
+            "cold_provider_init": {
+              "wall_us": 4149.486,
+              "retained_delta_bytes": 584456,
+              "retained_delta_kib": 570.8,
+              "peak_delta_bytes": 299920,
+              "peak_delta_kib": 292.9
+            },
+            "cold_first_ckdpub_2hop": {
+              "wall_us": 7233.086,
+              "retained_delta_bytes": 72312,
+              "retained_delta_kib": 70.6,
+              "peak_delta_bytes": 0,
+              "peak_delta_kib": 0
+            },
+            "cold_single_request_2hop_wall_us": 17679.152,
+            "total_cold_peak_delta_bytes": 1271376,
+            "total_cold_peak_delta_kib": 1241.6,
+            "total_cold_retained_delta_bytes": 1511712,
+            "total_cold_retained_delta_kib": 1476.3,
+            "steady_state": {
+              "admit_us": {
+                "iterations": 50,
+                "min_us": 26.995,
+                "median_us": 28.441,
+                "p95_us": 38.82,
+                "max_us": 45.525
+              },
+              "tweak_1hop_us": {
+                "iterations": 50,
+                "min_us": 57.5,
+                "median_us": 60.128,
+                "p95_us": 68.538,
+                "max_us": 86.993
+              },
+              "ckdpub_2hop_us": {
+                "iterations": 50,
+                "min_us": 5331.198,
+                "median_us": 5683.216,
+                "p95_us": 5835.803,
+                "max_us": 5850.909
+              }
+            },
+            "loaded_vendor_files_count": 36
+          },
+          "simplito": {
+            "cold_autoload": {
+              "wall_us": 889.75,
+              "retained_delta_bytes": 105328,
+              "retained_delta_kib": 102.9,
+              "peak_delta_bytes": 0,
+              "peak_delta_kib": 0
+            },
+            "cold_provider_init": {
+              "wall_us": 6182.273,
+              "retained_delta_bytes": 941944,
+              "retained_delta_kib": 919.9,
+              "peak_delta_bytes": 837832,
+              "peak_delta_kib": 818.2
+            },
+            "cold_first_ckdpub_2hop": {
+              "wall_us": 4622.604,
+              "retained_delta_bytes": 98888,
+              "retained_delta_kib": 96.6,
+              "peak_delta_bytes": 140496,
+              "peak_delta_kib": 137.2
+            },
+            "cold_single_request_2hop_wall_us": 11694.627,
+            "total_cold_peak_delta_bytes": 978328,
+            "total_cold_peak_delta_kib": 955.4,
+            "total_cold_retained_delta_bytes": 1146160,
+            "total_cold_retained_delta_kib": 1119.3,
+            "steady_state": {
+              "admit_us": {
+                "iterations": 50,
+                "min_us": 105.151,
+                "median_us": 119.228,
+                "p95_us": 136.236,
+                "max_us": 150.225
+              },
+              "tweak_1hop_us": {
+                "iterations": 50,
+                "min_us": 160.981,
+                "median_us": 180.576,
+                "p95_us": 203.716,
+                "max_us": 213.822
+              },
+              "ckdpub_2hop_us": {
+                "iterations": 50,
+                "min_us": 3351.116,
+                "median_us": 3572.003,
+                "p95_us": 3665.564,
+                "max_us": 3745.329
+              }
+            },
+            "loaded_vendor_files_count": 19
           }
         }
       },
       "frontier_b": {
+        "assertions_ok": true,
         "all_ones_checksum_bypass_probe": {
           "PhpEncoder": {
             "1_char": {
@@ -1591,195 +1872,202 @@
           "PhpEncoder": {
             "decode_xpub_checked_us": {
               "iterations": 200,
-              "min_us": 1004.094,
-              "median_us": 1166.222,
-              "p95_us": 1249.704,
-              "max_us": 1359.309
+              "min_us": 1025.253,
+              "median_us": 1152.684,
+              "p95_us": 1285.064,
+              "max_us": 1485.89
             },
             "encode_p2pkh_checked_us": {
               "iterations": 200,
-              "min_us": 9.49,
-              "median_us": 9.642,
-              "p95_us": 9.822,
-              "max_us": 18.353
+              "min_us": 9.358,
+              "median_us": 9.481,
+              "p95_us": 9.634,
+              "max_us": 18.185
             }
           },
           "GmpEncoder": {
             "decode_xpub_checked_us": {
               "iterations": 200,
-              "min_us": 5.935,
-              "median_us": 6.355,
-              "p95_us": 6.466,
-              "max_us": 24.464
+              "min_us": 6.289,
+              "median_us": 6.375,
+              "p95_us": 6.507,
+              "max_us": 25.552
             },
             "encode_p2pkh_checked_us": {
               "iterations": 200,
-              "min_us": 3.452,
-              "median_us": 3.576,
-              "p95_us": 3.626,
-              "max_us": 15.227
+              "min_us": 3.315,
+              "median_us": 3.573,
+              "p95_us": 6.478,
+              "max_us": 22.522
             }
           }
         }
       },
       "frontier_c": {
-        "bitwasp": {
-          "ordinary": {
-            "all_phases_completed": true,
-            "first_failing_phase": null,
-            "diagnostic_count": 0,
-            "stderr_bytes": 0,
-            "encode_200_median_us": 15.58,
-            "encode_200_p95_us": 16.103,
-            "autoload_peak_delta_bytes": 978576,
-            "total_cold_peak_delta_bytes": 978576,
-            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
-            "license_check": {
-              "package": "bitwasp/bech32",
-              "found": false,
-              "files": []
+        "all_strict_ok": true,
+        "cross_candidate_15_identical": true,
+        "cross_candidate_p2wsh_32b_identical": true,
+        "candidates": {
+          "bitwasp": {
+            "ordinary": {
+              "all_phases_completed": true,
+              "first_failing_phase": null,
+              "diagnostic_count": 0,
+              "stderr_bytes": 0,
+              "encode_200_median_us": 13.977,
+              "encode_200_p95_us": 14.189,
+              "autoload_peak_delta_bytes": 961768,
+              "total_cold_peak_delta_bytes": 961768,
+              "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+              "license_check": {
+                "package": "bitwasp/bech32",
+                "found": false,
+                "files": []
+              }
+            },
+            "strict_pre_autoload": {
+              "all_phases_completed": true,
+              "first_failing_phase": null,
+              "diagnostic_count": 0,
+              "stderr_bytes": 0,
+              "encode_200_median_us": 17.225,
+              "encode_200_p95_us": 18.102,
+              "autoload_peak_delta_bytes": 961768,
+              "total_cold_peak_delta_bytes": 961768,
+              "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+              "license_check": {
+                "package": "bitwasp/bech32",
+                "found": false,
+                "files": []
+              }
+            },
+            "strict_post_autoload": {
+              "all_phases_completed": true,
+              "first_failing_phase": null,
+              "diagnostic_count": 0,
+              "stderr_bytes": 0,
+              "encode_200_median_us": 24.056,
+              "encode_200_p95_us": 26.074,
+              "autoload_peak_delta_bytes": 961768,
+              "total_cold_peak_delta_bytes": 961768,
+              "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+              "license_check": {
+                "package": "bitwasp/bech32",
+                "found": false,
+                "files": []
+              }
             }
           },
-          "strict_pre_autoload": {
-            "all_phases_completed": true,
-            "first_failing_phase": null,
-            "diagnostic_count": 0,
-            "stderr_bytes": 0,
-            "encode_200_median_us": 18.457,
-            "encode_200_p95_us": 18.721,
-            "autoload_peak_delta_bytes": 978576,
-            "total_cold_peak_delta_bytes": 978576,
-            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
-            "license_check": {
-              "package": "bitwasp/bech32",
-              "found": false,
-              "files": []
+          "cardano": {
+            "ordinary": {
+              "all_phases_completed": true,
+              "first_failing_phase": null,
+              "diagnostic_count": 0,
+              "stderr_bytes": 0,
+              "encode_200_median_us": 20.636,
+              "encode_200_p95_us": 20.926,
+              "autoload_peak_delta_bytes": 961624,
+              "total_cold_peak_delta_bytes": 961624,
+              "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+              "license_check": {
+                "package": "cardano-php/bech32",
+                "found": true,
+                "files": [
+                  "LICENSE"
+                ]
+              }
+            },
+            "strict_pre_autoload": {
+              "all_phases_completed": true,
+              "first_failing_phase": null,
+              "diagnostic_count": 0,
+              "stderr_bytes": 0,
+              "encode_200_median_us": 20.678,
+              "encode_200_p95_us": 21.012,
+              "autoload_peak_delta_bytes": 961624,
+              "total_cold_peak_delta_bytes": 961624,
+              "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+              "license_check": {
+                "package": "cardano-php/bech32",
+                "found": true,
+                "files": [
+                  "LICENSE"
+                ]
+              }
+            },
+            "strict_post_autoload": {
+              "all_phases_completed": true,
+              "first_failing_phase": null,
+              "diagnostic_count": 0,
+              "stderr_bytes": 0,
+              "encode_200_median_us": 18.643,
+              "encode_200_p95_us": 25.68,
+              "autoload_peak_delta_bytes": 961624,
+              "total_cold_peak_delta_bytes": 961624,
+              "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+              "license_check": {
+                "package": "cardano-php/bech32",
+                "found": true,
+                "files": [
+                  "LICENSE"
+                ]
+              }
             }
           },
-          "strict_post_autoload": {
-            "all_phases_completed": true,
-            "first_failing_phase": null,
-            "diagnostic_count": 0,
-            "stderr_bytes": 0,
-            "encode_200_median_us": 16.219,
-            "encode_200_p95_us": 16.983,
-            "autoload_peak_delta_bytes": 978576,
-            "total_cold_peak_delta_bytes": 978576,
-            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
-            "license_check": {
-              "package": "bitwasp/bech32",
-              "found": false,
-              "files": []
-            }
-          }
-        },
-        "cardano": {
-          "ordinary": {
-            "all_phases_completed": true,
-            "first_failing_phase": null,
-            "diagnostic_count": 0,
-            "stderr_bytes": 0,
-            "encode_200_median_us": 21.65,
-            "encode_200_p95_us": 21.977,
-            "autoload_peak_delta_bytes": 978432,
-            "total_cold_peak_delta_bytes": 978432,
-            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
-            "license_check": {
-              "package": "cardano-php/bech32",
-              "found": true,
-              "files": [
-                "LICENSE"
-              ]
-            }
-          },
-          "strict_pre_autoload": {
-            "all_phases_completed": true,
-            "first_failing_phase": null,
-            "diagnostic_count": 0,
-            "stderr_bytes": 0,
-            "encode_200_median_us": 18.342,
-            "encode_200_p95_us": 29.245,
-            "autoload_peak_delta_bytes": 978432,
-            "total_cold_peak_delta_bytes": 978432,
-            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
-            "license_check": {
-              "package": "cardano-php/bech32",
-              "found": true,
-              "files": [
-                "LICENSE"
-              ]
-            }
-          },
-          "strict_post_autoload": {
-            "all_phases_completed": true,
-            "first_failing_phase": null,
-            "diagnostic_count": 0,
-            "stderr_bytes": 0,
-            "encode_200_median_us": 22.314,
-            "encode_200_p95_us": 23.209,
-            "autoload_peak_delta_bytes": 978432,
-            "total_cold_peak_delta_bytes": 978432,
-            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
-            "license_check": {
-              "package": "cardano-php/bech32",
-              "found": true,
-              "files": [
-                "LICENSE"
-              ]
-            }
-          }
-        },
-        "brooksyang": {
-          "ordinary": {
-            "all_phases_completed": true,
-            "first_failing_phase": null,
-            "diagnostic_count": 0,
-            "stderr_bytes": 0,
-            "encode_200_median_us": 17.618,
-            "encode_200_p95_us": 23.517,
-            "autoload_peak_delta_bytes": 978768,
-            "total_cold_peak_delta_bytes": 978768,
-            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
-            "license_check": {
-              "package": "brooksyang/bech32m",
-              "found": false,
-              "files": []
-            }
-          },
-          "strict_pre_autoload": {
-            "all_phases_completed": true,
-            "first_failing_phase": null,
-            "diagnostic_count": 0,
-            "stderr_bytes": 0,
-            "encode_200_median_us": 17.748,
-            "encode_200_p95_us": 18.881,
-            "autoload_peak_delta_bytes": 978768,
-            "total_cold_peak_delta_bytes": 978768,
-            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
-            "license_check": {
-              "package": "brooksyang/bech32m",
-              "found": false,
-              "files": []
-            }
-          },
-          "strict_post_autoload": {
-            "all_phases_completed": true,
-            "first_failing_phase": null,
-            "diagnostic_count": 0,
-            "stderr_bytes": 0,
-            "encode_200_median_us": 21.376,
-            "encode_200_p95_us": 21.798,
-            "autoload_peak_delta_bytes": 978768,
-            "total_cold_peak_delta_bytes": 978768,
-            "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
-            "license_check": {
-              "package": "brooksyang/bech32m",
-              "found": false,
-              "files": []
+          "brooksyang": {
+            "ordinary": {
+              "all_phases_completed": true,
+              "first_failing_phase": null,
+              "diagnostic_count": 0,
+              "stderr_bytes": 0,
+              "encode_200_median_us": 18.515,
+              "encode_200_p95_us": 19.05,
+              "autoload_peak_delta_bytes": 961960,
+              "total_cold_peak_delta_bytes": 961960,
+              "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+              "license_check": {
+                "package": "brooksyang/bech32m",
+                "found": false,
+                "files": []
+              }
+            },
+            "strict_pre_autoload": {
+              "all_phases_completed": true,
+              "first_failing_phase": null,
+              "diagnostic_count": 0,
+              "stderr_bytes": 0,
+              "encode_200_median_us": 21.549,
+              "encode_200_p95_us": 22.068,
+              "autoload_peak_delta_bytes": 961960,
+              "total_cold_peak_delta_bytes": 961960,
+              "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+              "license_check": {
+                "package": "brooksyang/bech32m",
+                "found": false,
+                "files": []
+              }
+            },
+            "strict_post_autoload": {
+              "all_phases_completed": true,
+              "first_failing_phase": null,
+              "diagnostic_count": 0,
+              "stderr_bytes": 0,
+              "encode_200_median_us": 18.405,
+              "encode_200_p95_us": 25.886,
+              "autoload_peak_delta_bytes": 961960,
+              "total_cold_peak_delta_bytes": 961960,
+              "p2wsh_32b_address": "bc1q64vrqelq4af5968lxflgz3q6jrelazr30x3g7ajkg6xs4uf3ag9se6k6c5",
+              "license_check": {
+                "package": "brooksyang/bech32m",
+                "found": false,
+                "files": []
+              }
             }
           }
         }
       }
     }
-  }
+  },
+  "failures": [],
+  "passed": true
 }
