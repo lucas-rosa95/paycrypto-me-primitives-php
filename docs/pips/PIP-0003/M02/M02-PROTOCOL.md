@@ -66,6 +66,10 @@ When failures coincide, the first failed stage controls the public category: val
 
 The accepted exact-path choice and strict initial version-policy allowlist must be verified against consuming use cases and qualified adapters before a public PHP API is frozen. Changing either within the approved public-address capability is an implementation decision; a material departure from the Canonical or approved PIP returns to the Materiality Gate.
 
+### O06 reconciliation — `$network` parameter type check
+
+Per [Issue #87](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/87) and [PUBLIC-API-FREEZE.md](../M05/PUBLIC-API-FREEZE.md), `$network` is natively typed as `NetworkDefinition` on `DerivePublicAddress::derive()` and `DerivePublicAddress::inspectRoute()`. Passing a non-`NetworkDefinition` value throws PHP's native `\TypeError` at stage 1 (with `#[\SensitiveParameter]` still redacting arguments #1 and #2, verified on PHP `8.3–8.5`), while all other request fields (`$extendedPublicKey`, `$relativePath`, `$policy`) remain `mixed` and throw `PrimitivesException`.
+
 ## O07 — Candidate comparison and qualification map
 
 **M02 maintainer decision (2026-10-14): accept this candidate and qualification map as the M03/M04 investigation handoff.** Acceptance permits the named runtime facilities and focused packages to be tested against the same owned semantics; it does not approve any package for production. M03 qualifies ECC adapters and an independent mathematical reference. M04 qualifies checked Base58 and SegWit codecs, fixed-width conversion, key admission and definition composition. Both use PHP 8.3/8.4 and record actual dependency paths, failures and replacement evidence. A missing suitable second candidate remains an explicit qualification gap for plan-level reconsideration, not a presumed pass. M05 jointly selects providers from executed evidence.
