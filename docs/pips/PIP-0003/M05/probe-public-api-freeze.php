@@ -41,7 +41,7 @@ namespace PayCryptoMe\Primitives\FreezeLab\Failure {
         case INTERNAL_FAILURE = 'internal_failure';
     }
 
-    final readonly class SetupDiagnostic
+    final readonly class SetupDiagnostic implements \Serializable
     {
         public const int MAX_ID_BYTES = 64;
         public const int MAX_OCCURRENCE_SEGMENTS = 16;
@@ -49,6 +49,19 @@ namespace PayCryptoMe\Primitives\FreezeLab\Failure {
 
         /** @var list<string> */
         public const array ALLOWED_FIELDS = [
+            'id',
+            'contract',
+            'inputs',
+            'parameters',
+            'outputs',
+            'steps',
+            'target',
+            'set',
+            'at',
+            'composition',
+            'root',
+            'targets',
+            'limits',
             'protocolId',
             'revisionId',
             'maxSecurityTier',
@@ -62,10 +75,6 @@ namespace PayCryptoMe\Primitives\FreezeLab\Failure {
             'requiredProviderContracts',
             'preludeLabel',
             'assemblyLimits',
-            'inputs',
-            'parameters',
-            'outputs',
-            'targets',
             'providerBindings',
             'entries',
         ];
@@ -164,9 +173,19 @@ namespace PayCryptoMe\Primitives\FreezeLab\Failure {
         {
             throw new \BadMethodCallException('SetupDiagnostic cannot be unserialized.');
         }
+
+        public function serialize(): ?string
+        {
+            throw new \BadMethodCallException('SetupDiagnostic cannot be serialized.');
+        }
+
+        public function unserialize(string $data): void
+        {
+            throw new \BadMethodCallException('SetupDiagnostic cannot be unserialized.');
+        }
     }
 
-    final class PrimitivesException extends \RuntimeException
+    final class PrimitivesException extends \RuntimeException implements \Serializable
     {
         public readonly FailureReason $reason;
         public readonly ?SetupDiagnostic $setupDiagnostic;
@@ -191,6 +210,16 @@ namespace PayCryptoMe\Primitives\FreezeLab\Failure {
         {
             throw new \BadMethodCallException('PrimitivesException cannot be unserialized.');
         }
+
+        public function serialize(): ?string
+        {
+            throw new \BadMethodCallException('PrimitivesException cannot be serialized.');
+        }
+
+        public function unserialize(string $data): void
+        {
+            throw new \BadMethodCallException('PrimitivesException cannot be unserialized.');
+        }
     }
 }
 
@@ -203,7 +232,7 @@ namespace PayCryptoMe\Primitives\FreezeLab\Inspection {
     use PayCryptoMe\Primitives\FreezeLab\Failure\PrimitivesException;
     use const PayCryptoMe\FitnessLab\CandidateA\IDENTIFIER_PATTERN;
 
-    final readonly class StepInspectionView
+    final readonly class StepInspectionView implements \Serializable
     {
         public int $index;
         /** @var list<string> */
@@ -376,9 +405,19 @@ namespace PayCryptoMe\Primitives\FreezeLab\Inspection {
         {
             throw new \BadMethodCallException('StepInspectionView cannot be unserialized.');
         }
+
+        public function serialize(): ?string
+        {
+            throw new \BadMethodCallException('StepInspectionView cannot be serialized.');
+        }
+
+        public function unserialize(string $data): void
+        {
+            throw new \BadMethodCallException('StepInspectionView cannot be unserialized.');
+        }
     }
 
-    final readonly class RouteInspectionView
+    final readonly class RouteInspectionView implements \Serializable
     {
         public string $routeKey;
         public string $networkId;
@@ -448,9 +487,19 @@ namespace PayCryptoMe\Primitives\FreezeLab\Inspection {
         {
             throw new \BadMethodCallException('RouteInspectionView cannot be unserialized.');
         }
+
+        public function serialize(): ?string
+        {
+            throw new \BadMethodCallException('RouteInspectionView cannot be serialized.');
+        }
+
+        public function unserialize(string $data): void
+        {
+            throw new \BadMethodCallException('RouteInspectionView cannot be unserialized.');
+        }
     }
 
-    final readonly class AssemblyInspectionView
+    final readonly class AssemblyInspectionView implements \Serializable
     {
         public string $protocolId;
         public string $revisionId;
@@ -537,6 +586,16 @@ namespace PayCryptoMe\Primitives\FreezeLab\Inspection {
         {
             throw new \BadMethodCallException('AssemblyInspectionView cannot be unserialized.');
         }
+
+        public function serialize(): ?string
+        {
+            throw new \BadMethodCallException('AssemblyInspectionView cannot be serialized.');
+        }
+
+        public function unserialize(string $data): void
+        {
+            throw new \BadMethodCallException('AssemblyInspectionView cannot be unserialized.');
+        }
     }
 }
 
@@ -591,7 +650,7 @@ namespace PayCryptoMe\Primitives\FreezeLab\Provider {
         public function encode(mixed $hrp, #[\SensitiveParameter] mixed $program): string;
     }
 
-    final readonly class PointAdditionOutcome
+    final readonly class PointAdditionOutcome implements \Serializable
     {
         private function __construct(
             private bool $infinity,
@@ -639,9 +698,19 @@ namespace PayCryptoMe\Primitives\FreezeLab\Provider {
         {
             throw new \BadMethodCallException('PointAdditionOutcome cannot be unserialized.');
         }
+
+        public function serialize(): ?string
+        {
+            throw new \BadMethodCallException('PointAdditionOutcome cannot be serialized.');
+        }
+
+        public function unserialize(string $data): void
+        {
+            throw new \BadMethodCallException('PointAdditionOutcome cannot be unserialized.');
+        }
     }
 
-    final readonly class BitcoinProviders
+    final readonly class BitcoinProviders implements \Serializable
     {
         private function __construct(
             private Sha256 $sha256,
@@ -788,6 +857,16 @@ namespace PayCryptoMe\Primitives\FreezeLab\Provider {
         {
             throw new \BadMethodCallException('BitcoinProviders cannot be unserialized.');
         }
+
+        public function serialize(): ?string
+        {
+            throw new \BadMethodCallException('BitcoinProviders cannot be serialized.');
+        }
+
+        public function unserialize(string $data): void
+        {
+            throw new \BadMethodCallException('BitcoinProviders cannot be unserialized.');
+        }
     }
 }
 
@@ -824,7 +903,7 @@ namespace PayCryptoMe\Primitives\FreezeLab\Bitcoin\Address {
         private function __construct() {}
     }
 
-    final readonly class NetworkDefinition
+    final readonly class NetworkDefinition implements \Serializable
     {
         /** @var list<array{0: string, 1: string}> */
         private array $publicVersionsHex;
@@ -1096,9 +1175,19 @@ namespace PayCryptoMe\Primitives\FreezeLab\Bitcoin\Address {
         {
             throw new \BadMethodCallException('NetworkDefinition cannot be unserialized.');
         }
+
+        public function serialize(): ?string
+        {
+            throw new \BadMethodCallException('NetworkDefinition cannot be serialized.');
+        }
+
+        public function unserialize(string $data): void
+        {
+            throw new \BadMethodCallException('NetworkDefinition cannot be unserialized.');
+        }
     }
 
-    final readonly class NetworkDefinitions
+    final readonly class NetworkDefinitions implements \Serializable
     {
         /** @var array<string, NetworkDefinition> */
         private array $byId;
@@ -1185,22 +1274,31 @@ namespace PayCryptoMe\Primitives\FreezeLab\Bitcoin\Address {
         {
             throw new \BadMethodCallException('NetworkDefinitions cannot be unserialized.');
         }
+
+        public function serialize(): ?string
+        {
+            throw new \BadMethodCallException('NetworkDefinitions cannot be serialized.');
+        }
+
+        public function unserialize(string $data): void
+        {
+            throw new \BadMethodCallException('NetworkDefinitions cannot be unserialized.');
+        }
     }
 
-    final readonly class PublicAddressResult
+    final readonly class PublicAddressResult implements \Serializable
     {
-        public string $address;
-        public string $networkId;
-        public string $policy;
-        public string $compressedPublicKeyHex;
-        public int $depth;
+        /** @var list<int> */
+        public array $relativePath;
 
+        /**
+         * @param list<int> $relativePath
+         */
         public function __construct(
-            string $address,
-            string $networkId,
-            string $policy,
-            string $compressedPublicKeyHex,
-            int $depth,
+            public string $address,
+            public string $networkId,
+            public string $policy,
+            array $relativePath,
         ) {
             if (
                 $address === ''
@@ -1210,17 +1308,20 @@ namespace PayCryptoMe\Primitives\FreezeLab\Bitcoin\Address {
                 || strlen($networkId) > 64
                 || preg_match(IDENTIFIER_PATTERN, $networkId) !== 1
                 || !in_array($policy, AddressPolicy::ALL, true)
-                || preg_match('/\A0[23][0-9a-f]{64}\z/', $compressedPublicKeyHex) !== 1
-                || $depth < 0
-                || $depth > 255
+                || $relativePath === []
+                || count($relativePath) > 255
+                || !array_is_list($relativePath)
             ) {
                 throw new PrimitivesException(FailureReason::INTERNAL_FAILURE);
             }
-            $this->address = '' . $address;
-            $this->networkId = '' . $networkId;
-            $this->policy = '' . $policy;
-            $this->compressedPublicKeyHex = '' . $compressedPublicKeyHex;
-            $this->depth = $depth;
+            $cleanPath = [];
+            foreach (array_values($relativePath) as $coord) {
+                if (!is_int($coord) || $coord < 0 || $coord > 2147483647) {
+                    throw new PrimitivesException(FailureReason::INTERNAL_FAILURE);
+                }
+                $cleanPath[] = $coord;
+            }
+            $this->relativePath = $cleanPath;
         }
 
         /** @return array<string, mixed> */
@@ -1234,9 +1335,19 @@ namespace PayCryptoMe\Primitives\FreezeLab\Bitcoin\Address {
         {
             throw new \BadMethodCallException('PublicAddressResult cannot be unserialized.');
         }
+
+        public function serialize(): ?string
+        {
+            throw new \BadMethodCallException('PublicAddressResult cannot be serialized.');
+        }
+
+        public function unserialize(string $data): void
+        {
+            throw new \BadMethodCallException('PublicAddressResult cannot be unserialized.');
+        }
     }
 
-    final readonly class DerivePublicAddress
+    final readonly class DerivePublicAddress implements \Serializable
     {
         /**
          * @param array<string, ProtocolNetworkDefinition> $boundNetworks
@@ -1328,7 +1439,7 @@ namespace PayCryptoMe\Primitives\FreezeLab\Bitcoin\Address {
                 throw new PrimitivesException(FailureReason::UNSUPPORTED_INTENT);
             }
 
-            // Stage 4: $extendedPublicKey shape (non-empty printable ASCII string 1..160 bytes).
+            // Stage 4: $extendedPublicKey shape (non-empty printable non-whitespace ASCII \x21-\x7e, 1..160 bytes).
             if (
                 !is_string($extendedPublicKey)
                 || $extendedPublicKey === ''
@@ -1461,6 +1572,16 @@ namespace PayCryptoMe\Primitives\FreezeLab\Bitcoin\Address {
 
         /** @param array<string, mixed> $data */
         public function __unserialize(array $data): void
+        {
+            throw new \BadMethodCallException('DerivePublicAddress cannot be unserialized.');
+        }
+
+        public function serialize(): ?string
+        {
+            throw new \BadMethodCallException('DerivePublicAddress cannot be serialized.');
+        }
+
+        public function unserialize(string $data): void
         {
             throw new \BadMethodCallException('DerivePublicAddress cannot be unserialized.');
         }
@@ -1690,15 +1811,13 @@ namespace PayCryptoMe\Primitives\FreezeLab\Internal\Shared {
         }
     }
 
-    final class ExtendedPublicKeyRequest implements FieldProjectable
+    final readonly class ExtendedPublicKeyRequest implements FieldProjectable
     {
-        public readonly string $networkId;
-        public readonly string $policy;
-        public readonly string $extendedPublicKey;
+        public string $networkId;
+        public string $policy;
+        public string $extendedPublicKey;
         /** @var non-empty-list<int> */
-        public readonly array $relativePath;
-        private ?int $admittedDepth = null;
-        private ?ExtendedPublicNode $derivedNode = null;
+        public array $relativePath;
 
         public function __construct(
             #[\SensitiveParameter] mixed $networkId,
@@ -1730,33 +1849,6 @@ namespace PayCryptoMe\Primitives\FreezeLab\Internal\Shared {
             $this->policy = '' . $policy;
             $this->extendedPublicKey = '' . $extendedPublicKey;
             $this->relativePath = $ownedPath;
-        }
-
-        public function recordAdmittedDepth(int $depth): void
-        {
-            if ($this->admittedDepth !== null || $depth < 0 || $depth > 255) {
-                throw new CoreException(CoreFailureReason::INTERNAL_FAILURE, 'duplicate-admitted-depth');
-            }
-            $this->admittedDepth = $depth;
-        }
-
-        public function recordDerivedNode(#[\SensitiveParameter] ExtendedPublicNode $node): void
-        {
-            if ($this->derivedNode !== null || $this->admittedDepth === null) {
-                throw new CoreException(CoreFailureReason::INTERNAL_FAILURE, 'invalid-derived-node-binding');
-            }
-            if ($node->depth !== $this->admittedDepth + count($this->relativePath)) {
-                throw new CoreException(CoreFailureReason::INTERNAL_FAILURE, 'derived-depth-mismatch');
-            }
-            $this->derivedNode = $node;
-        }
-
-        public function derivedNode(): ExtendedPublicNode
-        {
-            if ($this->derivedNode === null) {
-                throw new CoreException(CoreFailureReason::INTERNAL_FAILURE, 'missing-derived-node');
-            }
-            return $this->derivedNode;
         }
 
         public function projectField(string $field): mixed
@@ -1796,7 +1888,6 @@ namespace PayCryptoMe\Primitives\FreezeLab\Internal\Shared {
             #[\SensitiveParameter] int $childNumber,
             #[\SensitiveParameter] string $chainCode,
             #[\SensitiveParameter] string $publicKey,
-            #[\SensitiveParameter] private ?ExtendedPublicKeyRequest $originRequest = null,
         ) {
             if (
                 strlen($version) !== 4
@@ -1815,11 +1906,6 @@ namespace PayCryptoMe\Primitives\FreezeLab\Internal\Shared {
             $this->childNumber = $childNumber;
             $this->chainCode = '' . $chainCode;
             $this->publicKey = '' . $publicKey;
-        }
-
-        public function bindDerivedToOrigin(#[\SensitiveParameter] self $derived): void
-        {
-            $this->originRequest?->recordDerivedNode($derived);
         }
 
         public function projectField(string $field): mixed
@@ -2066,7 +2152,6 @@ namespace PayCryptoMe\Primitives\FreezeLab\Internal\Shared {
                 throw new CoreException(CoreFailureReason::INCOMPATIBLE_INTENT, 'policy-version-mismatch');
             }
 
-            $req->recordAdmittedDepth($depth);
             return [
                 'node' => new ExtendedPublicNode(
                     $versionBin,
@@ -2075,7 +2160,6 @@ namespace PayCryptoMe\Primitives\FreezeLab\Internal\Shared {
                     $childNum,
                     $chainCode,
                     $admittedKey,
-                    $req,
                 ),
             ];
         }
@@ -2187,7 +2271,6 @@ namespace PayCryptoMe\Primitives\FreezeLab\Internal\Shared {
                 $curChainCode,
                 $curPubKey,
             );
-            $parent->bindDerivedToOrigin($derived);
             return ['node' => $derived];
         }
 
@@ -2472,6 +2555,7 @@ namespace PayCryptoMe\Primitives\FreezeLab\Internal\Bitcoin {
                 || $res->networkId !== $net->identifier
                 || $res->policy !== $policy
                 || !isset($meta['expectedPath'])
+                || $res->relativePath !== $meta['expectedPath']
             ) {
                 throw new CoreException(CoreFailureReason::INTERNAL_FAILURE, 'invalid-result-object');
             }
@@ -2551,12 +2635,14 @@ namespace PayCryptoMe\Primitives\FreezeLab\Internal\Bitcoin {
             }
             /** @var Base58Check $b58 */
             $b58 = $wiring->get('base58check');
-            return [
-                'address' => ProviderBoundary::call(
-                    ProviderBoundaryKind::INTERNAL_STAGE,
-                    static fn (): string => $b58->encode($payload),
-                ),
-            ];
+            $address = ProviderBoundary::call(
+                ProviderBoundaryKind::INTERNAL_STAGE,
+                static fn (): string => $b58->encode($payload),
+            );
+            if (!is_string($address) || preg_match('/\A[1-9A-HJ-NP-Za-km-z]{25,35}\z/', $address) !== 1) {
+                throw new CoreException(CoreFailureReason::PROVIDER_FAILURE, 'malformed-base58-address');
+            }
+            return ['address' => $address];
         }
 
         /**
@@ -2577,17 +2663,24 @@ namespace PayCryptoMe\Primitives\FreezeLab\Internal\Bitcoin {
             }
             /** @var SegwitV0KeyHashEncoder $segwit */
             $segwit = $wiring->get('segwit-v0-keyhash-encoder');
-            return [
-                'address' => ProviderBoundary::call(
-                    ProviderBoundaryKind::INTERNAL_STAGE,
-                    static fn (): string => $segwit->encode($hrp, $program),
-                ),
-            ];
+            $address = ProviderBoundary::call(
+                ProviderBoundaryKind::INTERNAL_STAGE,
+                static fn (): string => $segwit->encode($hrp, $program),
+            );
+            if (
+                !is_string($address)
+                || strlen($address) !== strlen($hrp) + 40
+                || !str_starts_with($address, $hrp . '1q')
+                || preg_match('/\A[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{38}\z/', substr($address, strlen($hrp) + 2)) !== 1
+            ) {
+                throw new CoreException(CoreFailureReason::PROVIDER_FAILURE, 'malformed-bech32-address');
+            }
+            return ['address' => $address];
         }
 
         /**
-         * Replaces legacy BitcoinAdmittedRequest / BitcoinPublicAddressResult aliases (G13)
-         * by reading ExtendedPublicKeyRequest and constructing Bitcoin\Address\PublicAddressResult.
+         * Reads ONLY ExtendedPublicKeyRequest and encoded address to construct
+         * Bitcoin\Address\PublicAddressResult (matching Candidate A's 5-step flow, zero side-channel).
          *
          * @param array<string, mixed> $in
          * @param array<string, mixed> $params
@@ -2607,14 +2700,12 @@ namespace PayCryptoMe\Primitives\FreezeLab\Internal\Bitcoin {
             if ($req->networkId !== $ctx->network->identifier || $req->policy !== $ctx->policy) {
                 throw new CoreException(CoreFailureReason::INTERNAL_FAILURE, 'context-mismatch');
             }
-            $derived = $req->derivedNode();
             try {
                 $result = new PublicAddressResult(
                     address: $addr,
                     networkId: $req->networkId,
                     policy: $req->policy,
-                    compressedPublicKeyHex: bin2hex($derived->publicKey),
-                    depth: $derived->depth,
+                    relativePath: $req->relativePath,
                 );
             } catch (PrimitivesException) {
                 throw new CoreException(CoreFailureReason::INTERNAL_FAILURE, 'invalid-public-address-result');
@@ -3652,7 +3743,7 @@ namespace PayCryptoMe\Primitives\FreezeLab\Internal\Adapter\Tuupola {
                 throw new PrimitivesException(FailureReason::PROVIDER_FAILURE);
             }
 
-            if (!is_string($text) || $text === '' || strlen($text) > 160) {
+            if (!is_string($text) || preg_match('/\A[1-9A-HJ-NP-Za-km-z]{1,160}\z/', $text) !== 1) {
                 throw new PrimitivesException(FailureReason::PROVIDER_FAILURE);
             }
 
@@ -3667,7 +3758,10 @@ namespace PayCryptoMe\Primitives\FreezeLab\Internal\Adapter\Tuupola {
 // =============================================================================
 
 namespace PayCryptoMe\Primitives\FreezeLab\Probe {
+    use PayCryptoMe\FitnessLab\CandidateA\CoreException;
+    use PayCryptoMe\FitnessLab\CandidateA\CoreFailureReason;
     use PayCryptoMe\FitnessLab\CandidateA\ProtocolPack;
+    use PayCryptoMe\FitnessLab\CandidateA\RouteSpec;
     use PayCryptoMe\Primitives\FreezeLab\Bitcoin\Address\AddressPolicy;
     use PayCryptoMe\Primitives\FreezeLab\Bitcoin\Address\DerivePublicAddress;
     use PayCryptoMe\Primitives\FreezeLab\Bitcoin\Address\NetworkDefinition;
@@ -3685,6 +3779,7 @@ namespace PayCryptoMe\Primitives\FreezeLab\Probe {
     use PayCryptoMe\Primitives\FreezeLab\Internal\Adapter\Simplito\SimplitoSecp256k1Adapter;
     use PayCryptoMe\Primitives\FreezeLab\Internal\Adapter\Tuupola\TuupolaBase58CheckAdapter;
     use PayCryptoMe\Primitives\FreezeLab\Internal\Bitcoin\BitcoinPackBuilder;
+    use PayCryptoMe\Primitives\FreezeLab\Internal\Shared\ExtendedPublicKeyRequest;
     use PayCryptoMe\Primitives\FreezeLab\Provider\Base58Check;
     use PayCryptoMe\Primitives\FreezeLab\Provider\BitcoinProviders;
     use PayCryptoMe\Primitives\FreezeLab\Provider\HmacSha512;
@@ -3697,12 +3792,10 @@ namespace PayCryptoMe\Primitives\FreezeLab\Probe {
 
     // Pre-verified real crypto vectors (Simplito 1.0.13 + Tuupola 2.2.0 PhpEncoder).
     const REAL_TV1_XPUB = 'xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8';
-    const REAL_TV1_EXPECTED_PUBKEY = '02e740d213a1aa5746c66bae1ecda3b95d7f64d4bf8aff9d93702fc302f28df0f1';
     const REAL_TV1_EXPECTED_ADDR = '13Q3u97PKtyERBpXg31MLoJbQsECgJiMMw';
     const REAL_TV1_BAD_CHECKSUM = 'xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet7';
 
     const REAL_BIP44_TPUB_HARDENED_ANCESTRY = 'tpubDDfL2NTwFPJYae4hLev6qSEJNWB7of1mJreoK32H1t96fLTbDXho74vzuSG56div6cLQHkNjiDpmz5AX1xYsRQeAmLHTjGkS16psNfh4WCC';
-    const REAL_BIP44_TPUB_EXPECTED_PUBKEY = '02756de182c5dd4b717ea87e693006da62dbb3cddaa4a5cad2ed1f5bbab755f0f5';
     const REAL_BIP44_TPUB_EXPECTED_ADDR = 'mgiHMN7dJsANUWwLfgbiw7hc4kR5xMjPhw';
 
     const REAL_OFF_CURVE_XPUB = 'xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gYym6yCVZtiQKSpLUqpuy2xafsZZR8vydJmD1kZ1yXu2LotCeeYJ';
@@ -3721,6 +3814,7 @@ namespace PayCryptoMe\Primitives\FreezeLab\Probe {
     final class DoubleSha256 implements Sha256
     {
         public int $calls = 0;
+        public ?string $lastInput = null;
 
         public function __construct(
             public readonly string $label = 'freeze-double-sha256',
@@ -3740,6 +3834,7 @@ namespace PayCryptoMe\Primitives\FreezeLab\Probe {
             if ($this->throwVendor) {
                 throw new \RuntimeException('SECRET_VENDOR_SHA256_FAULT');
             }
+            $this->lastInput = $bytes;
             return hash('sha256', $this->label . "\0" . $bytes, true);
         }
     }
@@ -3867,6 +3962,7 @@ namespace PayCryptoMe\Primitives\FreezeLab\Probe {
             private readonly ?FailureReason $throwOnDecode = null,
             private readonly ?FailureReason $throwOnEncode = null,
             private readonly bool $throwVendorOnDecode = false,
+            private readonly ?string $forcedEncodeOutput = null,
         ) {}
 
         /**
@@ -3911,7 +4007,7 @@ namespace PayCryptoMe\Primitives\FreezeLab\Probe {
             if (!is_string($payload) || $payload === '' || strlen($payload) > 78) {
                 throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
             }
-            return 'addr_' . $this->label . '_' . bin2hex($payload);
+            return $this->forcedEncodeOutput ?? '123456789ABCDEFGHJKLMNPQRSTUVWXYZ1';
         }
     }
 
@@ -3922,6 +4018,7 @@ namespace PayCryptoMe\Primitives\FreezeLab\Probe {
         public function __construct(
             public readonly string $label = 'freeze-double-segwit-v0',
             private readonly ?FailureReason $throwOnEncode = null,
+            private readonly ?string $forcedEncodeOutput = null,
         ) {}
 
         public function encode(mixed $hrp, #[\SensitiveParameter] mixed $program): string
@@ -3933,7 +4030,7 @@ namespace PayCryptoMe\Primitives\FreezeLab\Probe {
             if (!is_string($hrp) || preg_match('/\A[a-z0-9]{1,83}\z/', $hrp) !== 1 || !is_string($program) || strlen($program) !== 20) {
                 throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
             }
-            return $hrp . '1q' . bin2hex($program);
+            return $this->forcedEncodeOutput ?? ($hrp . '1qqpzry9x8gf2tvdw0s3jn54khce6mua7lqpzry9');
         }
     }
 
@@ -4198,6 +4295,21 @@ namespace PayCryptoMe\Primitives\FreezeLab\Probe {
             (string) $p->getType() === 'mixed' && $p->getAttributes(\SensitiveParameter::class) !== [],
         );
     }
+    $expectedAllowedFields = [
+        'id', 'contract', 'inputs', 'parameters', 'outputs', 'steps', 'target', 'set', 'at', 'composition', 'root', 'targets', 'limits',
+        'protocolId', 'revisionId', 'maxSecurityTier', 'networkSchema', 'networks', 'capabilities', 'contracts', 'projections',
+        'flows', 'routeSpecs', 'requiredProviderContracts', 'preludeLabel', 'assemblyLimits', 'providerBindings', 'entries',
+    ];
+    $assertCheck(
+        'suite1_reflection',
+        'SetupDiagnostic::ALLOWED_FIELDS includes all 13 Candidate A + 15 pack/pair-list fields',
+        SetupDiagnostic::ALLOWED_FIELDS === $expectedAllowedFields
+            && array_reduce(
+                $expectedAllowedFields,
+                static fn (bool $ok, string $f): bool => $ok && SetupDiagnostic::create(field: $f)->field === $f,
+                true,
+            ),
+    );
 
     $rcEx = new \ReflectionClass(PrimitivesException::class);
     $assertCheck(
@@ -4225,11 +4337,11 @@ namespace PayCryptoMe\Primitives\FreezeLab\Probe {
     sort($netPubMethods);
     $assertCheck(
         'suite1_reflection',
-        'NetworkDefinition pure final readonly without FieldProjectable',
+        'NetworkDefinition pure final readonly without FieldProjectable (implements Serializable)',
         $rcNet->isFinal()
             && $rcNet->isReadOnly()
             && $rcNet->getConstructor()?->isPrivate() === true
-            && $rcNet->getInterfaceNames() === []
+            && $rcNet->getInterfaceNames() === [\Serializable::class]
             && $netPubMethods === [
                 '__serialize',
                 '__unserialize',
@@ -4240,6 +4352,8 @@ namespace PayCryptoMe\Primitives\FreezeLab\Probe {
                 'publicVersionBytesForPolicy',
                 'publicVersionsHex',
                 'semanticallyEquals',
+                'serialize',
+                'unserialize',
             ],
     );
 
@@ -4260,18 +4374,33 @@ namespace PayCryptoMe\Primitives\FreezeLab\Probe {
                 'get',
                 'identifiers',
                 'resolveEquivalent',
+                'serialize',
                 'shipped',
+                'unserialize',
             ],
     );
 
     $rcRes = new \ReflectionClass(PublicAddressResult::class);
+    $resCtorParams = array_map(
+        static fn (\ReflectionParameter $p): string => $p->getName(),
+        $rcRes->getConstructor()?->getParameters() ?? [],
+    );
+    $resPubProps = array_map(
+        static fn (\ReflectionProperty $p): string => $p->getName(),
+        $rcRes->getProperties(\ReflectionProperty::IS_PUBLIC),
+    );
+    sort($resPubProps);
     $assertCheck(
         'suite1_reflection',
-        'PublicAddressResult final readonly validated public __construct(5 params)',
+        'PublicAddressResult final readonly validated public __construct(4 params) matching M02 O01/C4/C6',
         $rcRes->isFinal()
             && $rcRes->isReadOnly()
+            && $rcRes->implementsInterface(\Serializable::class)
             && $rcRes->getConstructor()?->isPublic() === true
-            && count($rcRes->getConstructor()->getParameters()) === 5,
+            && $resCtorParams === ['address', 'networkId', 'policy', 'relativePath']
+            && $resPubProps === ['address', 'networkId', 'policy', 'relativePath']
+            && !$rcRes->hasProperty('compressedPublicKeyHex')
+            && !$rcRes->hasProperty('depth'),
     );
 
     foreach ([
@@ -4364,6 +4493,8 @@ namespace PayCryptoMe\Primitives\FreezeLab\Probe {
                 'derive',
                 'inspect',
                 'inspectRoute',
+                'serialize',
+                'unserialize',
                 'withProviders',
             ]
             && count($deriveParams) === 4
@@ -4530,6 +4661,25 @@ namespace PayCryptoMe\Primitives\FreezeLab\Probe {
         static fn (): PublicAddressResult => $m06DoubleService->derive(makeBip32Envelope(), '0/1', $mainnet, 'foo'),
     );
 
+    // Direct ExtendedPublicKeyRequest Stage 2 partition parity: non-array -> MALFORMED_INPUT, invalid list/bounds -> BOUNDS_EXCEEDED.
+    foreach ([
+        'non-array' => ['0/1', CoreFailureReason::MALFORMED_INPUT],
+        'empty-list' => [[], CoreFailureReason::BOUNDS_EXCEEDED],
+        'assoc-map' => [['idx' => 0], CoreFailureReason::BOUNDS_EXCEEDED],
+        'over-255' => [array_fill(0, 256, 0), CoreFailureReason::BOUNDS_EXCEEDED],
+        'non-int-elem' => [['0'], CoreFailureReason::BOUNDS_EXCEEDED],
+        'negative-elem' => [[-1], CoreFailureReason::BOUNDS_EXCEEDED],
+        'hardened-elem' => [[2147483648], CoreFailureReason::BOUNDS_EXCEEDED],
+    ] as $reqCase => [$badReqPath, $expectedCoreReason]) {
+        $reqMatched = false;
+        try {
+            new ExtendedPublicKeyRequest('mainnet', AddressPolicy::P2PKH, makeBip32Envelope(), $badReqPath);
+        } catch (CoreException $ce) {
+            $reqMatched = $ce->reason === $expectedCoreReason;
+        }
+        $assertCheck('suite2_o06_precedence', "ExtendedPublicKeyRequest Stage 2 partition ({$reqCase})", $reqMatched);
+    }
+
     // Stage 3 before Stage 4 / Stage 7: unknown 'foo' policy + invalid point -> UNSUPPORTED_INTENT (0 provider calls).
     $spyB58Stage3 = new DoubleBase58Check();
     $spyEccStage3 = new DoubleSecp256k1();
@@ -4550,10 +4700,10 @@ namespace PayCryptoMe\Primitives\FreezeLab\Probe {
     $assertCheck('suite2_o06_precedence', 'Stage 3 reject executes 0 Base58/ECC calls', $spyB58Stage3->decodeCalls === 0 && $spyEccStage3->admitCalls === 0);
 
     // Stage 4 before Stage 4b, and Stage 4b before Stage 5 Base58 decode (Base58 spy call count === 0!).
-    // Note: PUBLIC-API-FREEZE.md §3.2 defines Stage 4 as non-empty printable ASCII 1..160 bytes, so empty '',
-    // int 0, control/NUL, whitespace, non-ASCII, and >160B fail Stage 4 (MALFORMED_INPUT before Stage 4b),
-    // while 1..160B printable ASCII strings (both 1-byte '0' and full-length xpubs) pass Stage 4 and hit
-    // Stage 4b (UNSUPPORTED_INTENT on M06 inactive routes) with 0 Base58 decode calls.
+    // Note: PUBLIC-API-FREEZE.md §3.2 defines Stage 4 as non-empty printable non-whitespace ASCII (\x21-\x7e),
+    // 1..160 bytes, so empty '', int 0, control/NUL, whitespace, non-ASCII, and >160B fail Stage 4
+    // (MALFORMED_INPUT before Stage 4b), while 1..160B printable non-whitespace ASCII strings (both 1-byte '0'
+    // and full-length xpubs) pass Stage 4 and hit Stage 4b (UNSUPPORTED_INTENT on M06 inactive routes) with 0 Base58 decode calls.
     $spyB58Stage4 = new DoubleBase58Check();
     $svcStage4M06 = DerivePublicAddress::withProviders(makeDoubleProviders(b58: $spyB58Stage4));
     foreach ([
@@ -4663,8 +4813,20 @@ namespace PayCryptoMe\Primitives\FreezeLab\Probe {
         FailureReason::INCOMPATIBLE_INTENT,
         static fn (): PublicAddressResult => $m06DoubleService->derive($validTpubDepth255, [0], $mainnet, AddressPolicy::P2PKH),
     );
+    $assertRejects(
+        'suite2_o06_precedence',
+        'Stage 8 valid tpub + mainnet p2pkh -> INCOMPATIBLE_INTENT',
+        FailureReason::INCOMPATIBLE_INTENT,
+        static fn (): PublicAddressResult => $m06DoubleService->derive(makeBip32Envelope(versionHex: '043587cf'), [0], $mainnet, AddressPolicy::P2PKH),
+    );
+    $assertRejects(
+        'suite2_o06_precedence',
+        'Stage 8 valid xpub + testnet p2pkh -> INCOMPATIBLE_INTENT',
+        FailureReason::INCOMPATIBLE_INTENT,
+        static fn (): PublicAddressResult => $m06DoubleService->derive(makeBip32Envelope(versionHex: '0488b21e'), [0], $testnet, AddressPolicy::P2PKH),
+    );
 
-    // Stage 9 before Stage 10: depth + count(path) > 255 -> PATH_BOUNDS with 0 HMAC calls; depth=254 + [0] -> depth=255 succeeds!
+    // Stage 9 before Stage 10: depth + count(path) > 255 -> PATH_BOUNDS with 0 HMAC calls; depth=254 + [0] -> succeeds!
     $spyHmacDepth = new DoubleHmacSha512();
     $svcDepth = DerivePublicAddress::withProviders(makeDoubleProviders(hmac: $spyHmacDepth));
     $validXpubDepth254 = makeBip32Envelope(versionHex: '0488b21e', depth: 254, parentFp: "\x11\x22\x33\x44", childNum: 1);
@@ -4683,7 +4845,11 @@ namespace PayCryptoMe\Primitives\FreezeLab\Probe {
     $assertCheck('suite2_o06_precedence', 'Stage 9 depth overflow executes 0 HMAC calls', $spyHmacDepth->calls === 0);
 
     $resDepth255 = $svcDepth->derive($validXpubDepth254, [0], $mainnet, AddressPolicy::P2PKH);
-    $assertCheck('suite2_o06_precedence', 'Boundary depth=254 + [0] succeeds with depth=255', $resDepth255->depth === 255);
+    $assertCheck(
+        'suite2_o06_precedence',
+        'Boundary depth=254 + [0] succeeds with relativePath=[0]',
+        $resDepth255->relativePath === [0] && $resDepth255->networkId === 'mainnet' && $resDepth255->policy === AddressPolicy::P2PKH,
+    );
 
     // G16: BIP44 hardened ancestry (depth=3, childNumber=0x80000000 and max uint32 0xffffffff) -> succeeds!
     $bip44HardenedXpub = makeBip32Envelope(versionHex: '0488b21e', depth: 3, parentFp: "\xde\xad\xbe\xef", childNum: 0x80000000);
@@ -4693,12 +4859,16 @@ namespace PayCryptoMe\Primitives\FreezeLab\Probe {
     $assertCheck(
         'suite2_o06_precedence',
         'G16 BIP44 hardened ancestry childNumber=0x80000000 & 0xffffffff succeed',
-        $resHardened->depth === 5 && $resMaxUint32->depth === 4,
+        $resHardened->relativePath === [0, 0] && $resMaxUint32->relativePath === [0],
     );
 
     // Stage 10 CKDpub: tweak === 0 valid, tweak >= n -> INVALID_CHILD (0 addScalar calls), infinity -> INVALID_CHILD (0 post-infinity HASH160).
+    $spyShaZeroTweak = new DoubleSha256();
     $svcZeroTweak = DerivePublicAddress::withProviders(
-        makeDoubleProviders(hmac: new DoubleHmacSha512(forcedLeftByCall: [1 => str_repeat("\x00", 32)])),
+        makeDoubleProviders(
+            sha: $spyShaZeroTweak,
+            hmac: new DoubleHmacSha512(forcedLeftByCall: [1 => str_repeat("\x00", 32)]),
+        ),
     );
     $parentPubKey = "\x03" . str_repeat("\x55", 32);
     $zeroTweakEnvelope = makeBip32Envelope(versionHex: '0488b21e', depth: 1, parentFp: "\x01\x02\x03\x04", childNum: 0, pubKey33: $parentPubKey);
@@ -4706,7 +4876,7 @@ namespace PayCryptoMe\Primitives\FreezeLab\Probe {
     $assertCheck(
         'suite2_o06_precedence',
         'Stage 10 tweak === 0 succeeds and preserves compressed parent public key (M02 O01)',
-        $zeroTweakRes->depth === 2 && $zeroTweakRes->compressedPublicKeyHex === bin2hex($parentPubKey),
+        $zeroTweakRes->relativePath === [7] && $spyShaZeroTweak->lastInput === $parentPubKey,
     );
 
     foreach (['tweak_eq_n' => SECP256K1_N_BIN, 'tweak_gt_n' => str_repeat("\xff", 32)] as $tweakLabel => $badIl) {
@@ -4818,6 +4988,93 @@ namespace PayCryptoMe\Primitives\FreezeLab\Probe {
         $nonDefEx->setupDiagnostic === null && $defEx->setupDiagnostic?->code === 'kept-on-invalid-def',
     );
 
+    // 5) Candidate A SetupDiagnostic fields ('id' on duplicate-flow, 'at' on missing-occurrence-binding) survive conversion intact!
+    $fromPackFn = \Closure::bind(
+        static fn (ProtocolPack $pack, BitcoinProviders $providers): DerivePublicAddress => DerivePublicAddress::fromPack($pack, $providers),
+        null,
+        DerivePublicAddress::class,
+    );
+    $m06BasePack = BitcoinPackBuilder::buildBitcoinM06P2pkhPack();
+    $dupFlowPack = new ProtocolPack(
+        $m06BasePack->protocolId,
+        $m06BasePack->revisionId,
+        $m06BasePack->maxSecurityTier,
+        $m06BasePack->networkSchema,
+        $m06BasePack->networks,
+        $m06BasePack->capabilities,
+        $m06BasePack->contracts,
+        $m06BasePack->projections,
+        [$m06BasePack->flows[0], $m06BasePack->flows[0]],
+        $m06BasePack->routeSpecs,
+        $m06BasePack->requiredProviderContracts,
+        $m06BasePack->preludeLabel,
+    );
+    $dupFlowEx = $assertRejects(
+        'suite2_o06_precedence',
+        'Candidate A duplicate-flow -> INVALID_DEFINITION preserving field=id',
+        FailureReason::INVALID_DEFINITION,
+        static fn (): DerivePublicAddress => $fromPackFn($dupFlowPack, makeDoubleProviders()),
+    );
+    $assertCheck(
+        'suite2_o06_precedence',
+        'Candidate A duplicate-flow SetupDiagnostic preserves code=duplicate-flow & field=id',
+        $dupFlowEx->setupDiagnostic?->code === 'duplicate-flow' && $dupFlowEx->setupDiagnostic?->field === 'id',
+    );
+
+    $missingBindingPack = new ProtocolPack(
+        $m06BasePack->protocolId,
+        $m06BasePack->revisionId,
+        $m06BasePack->maxSecurityTier,
+        $m06BasePack->networkSchema,
+        $m06BasePack->networks,
+        $m06BasePack->capabilities,
+        $m06BasePack->contracts,
+        $m06BasePack->projections,
+        $m06BasePack->flows,
+        [new RouteSpec('mainnet', AddressPolicy::P2PKH, 'public-address', 'public-address', [])],
+        $m06BasePack->requiredProviderContracts,
+        $m06BasePack->preludeLabel,
+    );
+    $missingBindingEx = $assertRejects(
+        'suite2_o06_precedence',
+        'Candidate A missing-occurrence-binding -> INVALID_DEFINITION preserving field=at',
+        FailureReason::INVALID_DEFINITION,
+        static fn (): DerivePublicAddress => $fromPackFn($missingBindingPack, makeDoubleProviders()),
+    );
+    $assertCheck(
+        'suite2_o06_precedence',
+        'Candidate A missing-occurrence-binding SetupDiagnostic preserves code=missing-occurrence-binding, field=at & occurrencePath=[encode]',
+        $missingBindingEx->setupDiagnostic?->code === 'missing-occurrence-binding'
+            && $missingBindingEx->setupDiagnostic?->field === 'at'
+            && $missingBindingEx->setupDiagnostic?->occurrencePath === ['encode'],
+    );
+
+    // 6) Base58Check::encode adversarial output shapes on M06 -> PROVIDER_FAILURE (never SUCCESS / INTERNAL_FAILURE).
+    $adversarialEncodeOutputs = [
+        'empty' => '',
+        'ambiguous-chars' => '0OIl',
+        'single-x' => 'x',
+        'single-A' => 'A',
+        'repeat-A-160' => str_repeat('A', 160),
+        'nul-byte' => "1abc\0def",
+        'whitespace' => '1abc def',
+        'non-ascii' => "\xff",
+        'uppercase-bech32' => 'BC1QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7LQPZRY9',
+        'b58-too-short-24' => str_repeat('1', 24),
+        'b58-too-long-36' => str_repeat('1', 36),
+    ];
+    foreach ($adversarialEncodeOutputs as $outKind => $badOut) {
+        $svcBadB58Out = DerivePublicAddress::withProviders(
+            makeDoubleProviders(b58: new DoubleBase58Check(forcedEncodeOutput: $badOut)),
+        );
+        $assertRejects(
+            'suite2_o06_precedence',
+            "M06 Base58Check::encode adversarial output ({$outKind}) -> PROVIDER_FAILURE",
+            FailureReason::PROVIDER_FAILURE,
+            static fn (): PublicAddressResult => $svcBadB58Out->derive(makeBip32Envelope(), [0], $mainnet, AddressPolicy::P2PKH),
+        );
+    }
+
     // -------------------------------------------------------------------------
     // SUITE 3: BitcoinProviders Wiring Rules (D6 / 2A)
     // -------------------------------------------------------------------------
@@ -4868,9 +5125,45 @@ namespace PayCryptoMe\Primitives\FreezeLab\Probe {
             $assertCheck(
                 'suite3_provider_wiring',
                 "M07 executes {$netId}/{$pol}",
-                $res->networkId === $netId && $res->policy === $pol && $res->depth === 2,
+                $res->networkId === $netId && $res->policy === $pol && $res->relativePath === [0, 1],
             );
         }
+    }
+
+    // M07 Base58Check::encode (P2PKH / P2SH-P2WPKH) & SegwitV0KeyHashEncoder::encode (P2WPKH) adversarial output checks -> PROVIDER_FAILURE.
+    foreach ($adversarialEncodeOutputs as $outKind => $badOut) {
+        $svcM07BadB58 = $buildM07(makeDoubleProviders(
+            b58: new DoubleBase58Check(forcedEncodeOutput: $badOut),
+            segwit: new DoubleSegwitV0Encoder(),
+        ));
+        $assertRejects(
+            'suite3_provider_wiring',
+            "M07 P2PKH Base58Check::encode adversarial output ({$outKind}) -> PROVIDER_FAILURE",
+            FailureReason::PROVIDER_FAILURE,
+            static fn (): PublicAddressResult => $svcM07BadB58->derive(makeBip32Envelope(versionHex: '0488b21e'), [0], $mainnet, AddressPolicy::P2PKH),
+        );
+        $assertRejects(
+            'suite3_provider_wiring',
+            "M07 P2SH-P2WPKH Base58Check::encode adversarial output ({$outKind}) -> PROVIDER_FAILURE",
+            FailureReason::PROVIDER_FAILURE,
+            static fn (): PublicAddressResult => $svcM07BadB58->derive(makeBip32Envelope(versionHex: '049d7cb2'), [0], $mainnet, AddressPolicy::P2SH_P2WPKH),
+        );
+    }
+    foreach ($adversarialEncodeOutputs + [
+        'wrong-hrp' => 'tb1qqpzry9x8gf2tvdw0s3jn54khce6mua7lqpzry9',
+        'wrong-witness-ver' => 'bc1pqpzry9x8gf2tvdw0s3jn54khce6mua7lqpzry9',
+        'invalid-bech32-char' => 'bc1q' . str_repeat('b', 38),
+        'bech32-wrong-len' => 'bc1q' . str_repeat('q', 37),
+    ] as $outKind => $badOut) {
+        $svcM07BadSegwit = $buildM07(makeDoubleProviders(
+            segwit: new DoubleSegwitV0Encoder(forcedEncodeOutput: $badOut),
+        ));
+        $assertRejects(
+            'suite3_provider_wiring',
+            "M07 P2WPKH SegwitV0KeyHashEncoder::encode adversarial output ({$outKind}) -> PROVIDER_FAILURE",
+            FailureReason::PROVIDER_FAILURE,
+            static fn (): PublicAddressResult => $svcM07BadSegwit->derive(makeBip32Envelope(versionHex: '04b24746'), [0], $mainnet, AddressPolicy::P2WPKH),
+        );
     }
 
     // 1-line withSecp256k1() swap + immutability of all 6 withers.
@@ -4903,7 +5196,7 @@ namespace PayCryptoMe\Primitives\FreezeLab\Probe {
         '1-line withSecp256k1() swap routes derivation and updates inspection binding',
         $altEcc->admitCalls === 1
             && $altEcc->addScalarCalls === 1
-            && $resSwapped->depth === 1
+            && $resSwapped->relativePath === [0]
             && $svcSwappedEcc->inspect()->providerBindings['secp256k1-point-ops'] === 'alt-secp256k1',
     );
 
@@ -5169,11 +5462,32 @@ namespace PayCryptoMe\Primitives\FreezeLab\Probe {
         FailureReason::INTERNAL_FAILURE,
         static fn (): StepInspectionView => new StepInspectionView(0, ['sha'], 'sha256', 'delegated', 'VIEW_ONLY', [], [], [], [], ['digest']),
     );
-    $assertRejects(
+    foreach ([
+        'empty-address' => static fn (): PublicAddressResult => new PublicAddressResult('', 'mainnet', 'p2pkh', [0]),
+        'empty-network' => static fn (): PublicAddressResult => new PublicAddressResult('13Q3u97PKtyERBpXg31MLoJbQsECgJiMMw', '', 'p2pkh', [0]),
+        'invalid-policy' => static fn (): PublicAddressResult => new PublicAddressResult('13Q3u97PKtyERBpXg31MLoJbQsECgJiMMw', 'mainnet', 'foo', [0]),
+        'empty-path' => static fn (): PublicAddressResult => new PublicAddressResult('13Q3u97PKtyERBpXg31MLoJbQsECgJiMMw', 'mainnet', 'p2pkh', []),
+        'assoc-path' => static fn (): PublicAddressResult => new PublicAddressResult('13Q3u97PKtyERBpXg31MLoJbQsECgJiMMw', 'mainnet', 'p2pkh', ['idx' => 0]),
+        'negative-coord' => static fn (): PublicAddressResult => new PublicAddressResult('13Q3u97PKtyERBpXg31MLoJbQsECgJiMMw', 'mainnet', 'p2pkh', [-1]),
+        'hardened-coord' => static fn (): PublicAddressResult => new PublicAddressResult('13Q3u97PKtyERBpXg31MLoJbQsECgJiMMw', 'mainnet', 'p2pkh', [2147483648]),
+        'over-255-coords' => static fn (): PublicAddressResult => new PublicAddressResult('13Q3u97PKtyERBpXg31MLoJbQsECgJiMMw', 'mainnet', 'p2pkh', array_fill(0, 256, 0)),
+    ] as $badResCase => $badResFn) {
+        $assertRejects(
+            'suite5_inspection',
+            "PublicAddressResult rejects {$badResCase} -> INTERNAL_FAILURE",
+            FailureReason::INTERNAL_FAILURE,
+            $badResFn,
+        );
+    }
+    $aliasedCoord = 0;
+    $aliasedRelPath = [&$aliasedCoord, 1];
+    $detachedResult = new PublicAddressResult('13Q3u97PKtyERBpXg31MLoJbQsECgJiMMw', 'mainnet', 'p2pkh', $aliasedRelPath);
+    $derivedDetachedResult = $m06DoubleService->derive(makeBip32Envelope(), $aliasedRelPath, $mainnet, AddressPolicy::P2PKH);
+    $aliasedCoord = 999;
+    $assertCheck(
         'suite5_inspection',
-        'PublicAddressResult rejects invalid compressedPublicKeyHex -> INTERNAL_FAILURE',
-        FailureReason::INTERNAL_FAILURE,
-        static fn (): PublicAddressResult => new PublicAddressResult('13Q3u97PKtyERBpXg31MLoJbQsECgJiMMw', 'mainnet', 'p2pkh', '04' . str_repeat('a', 64), 1),
+        'PublicAddressResult and derive() deep-detach &-aliased relativePath',
+        $detachedResult->relativePath === [0, 1] && $derivedDetachedResult->relativePath === [0, 1],
     );
     $assertRejects(
         'suite5_inspection',
@@ -5214,15 +5528,23 @@ namespace PayCryptoMe\Primitives\FreezeLab\Probe {
         } catch (\BadMethodCallException) {
             $blockedSerialize = true;
         }
-        $blockedUnserialize = false;
-        $payload = sprintf('O:%d:"%s":0:{}', strlen($fqcn), $fqcn);
+        $blockedUnserializeO = false;
+        $payloadO = 'O:' . strlen($fqcn) . ':"' . $fqcn . '":0:{}';
         try {
-            unserialize($payload);
+            unserialize($payloadO);
         } catch (\BadMethodCallException) {
-            $blockedUnserialize = true;
+            $blockedUnserializeO = true;
+        }
+        $blockedUnserializeC = false;
+        $payloadC = 'C:' . strlen($fqcn) . ':"' . $fqcn . '":0:{}';
+        try {
+            unserialize($payloadC);
+        } catch (\BadMethodCallException) {
+            $blockedUnserializeC = true;
         }
         $assertCheck('suite6_serialization', "{$shortName} serialize() throws BadMethodCallException", $blockedSerialize);
-        $assertCheck('suite6_serialization', "{$shortName} unserialize() throws BadMethodCallException", $blockedUnserialize);
+        $assertCheck('suite6_serialization', "{$shortName} unserialize(O:) throws BadMethodCallException", $blockedUnserializeO);
+        $assertCheck('suite6_serialization', "{$shortName} unserialize(C:) throws BadMethodCallException", $blockedUnserializeC);
     }
 
     // -------------------------------------------------------------------------
@@ -5452,24 +5774,36 @@ namespace PayCryptoMe\Primitives\FreezeLab\Probe {
     $tv1Res = $realService->derive(REAL_TV1_XPUB, [0, 1], $mainnet, AddressPolicy::P2PKH);
     $assertCheck(
         'suite9_real_vendor',
-        'Real BIP32 TV1 mainnet m -> [0, 1] P2PKH matches exact address, pubkey & depth=2',
+        'Real BIP32 TV1 mainnet m -> [0, 1] P2PKH matches exact address, networkId, policy & relativePath=[0, 1]',
         $tv1Res->address === REAL_TV1_EXPECTED_ADDR
-            && $tv1Res->compressedPublicKeyHex === REAL_TV1_EXPECTED_PUBKEY
-            && $tv1Res->depth === 2
             && $tv1Res->networkId === 'mainnet'
-            && $tv1Res->policy === AddressPolicy::P2PKH,
+            && $tv1Res->policy === AddressPolicy::P2PKH
+            && $tv1Res->relativePath === [0, 1],
     );
 
     // Real Vector 2: Testnet BIP44 Hardened Ancestry (depth=3, fp=0xdeadbeef, child=0x80000000) -> [0, 0] (p2pkh, G16).
     $bip44Res = $realService->derive(REAL_BIP44_TPUB_HARDENED_ANCESTRY, [0, 0], $testnet, AddressPolicy::P2PKH);
     $assertCheck(
         'suite9_real_vendor',
-        'Real BIP44 hardened ancestry tpub (child=0x80000000) -> [0, 0] P2PKH matches exact address, pubkey & depth=5 (G16)',
+        'Real BIP44 hardened ancestry tpub (child=0x80000000) -> [0, 0] P2PKH matches exact address, networkId, policy & relativePath=[0, 0] (G16)',
         $bip44Res->address === REAL_BIP44_TPUB_EXPECTED_ADDR
-            && $bip44Res->compressedPublicKeyHex === REAL_BIP44_TPUB_EXPECTED_PUBKEY
-            && $bip44Res->depth === 5
             && $bip44Res->networkId === 'testnet'
-            && $bip44Res->policy === AddressPolicy::P2PKH,
+            && $bip44Res->policy === AddressPolicy::P2PKH
+            && $bip44Res->relativePath === [0, 0],
+    );
+
+    // Real Vector 2b: Cross-network Stage 8 INCOMPATIBLE_INTENT with real tpub on mainnet & real xpub on testnet.
+    $assertRejects(
+        'suite9_real_vendor',
+        'Real Stage 8 cross-network tpub on mainnet P2PKH -> INCOMPATIBLE_INTENT',
+        FailureReason::INCOMPATIBLE_INTENT,
+        static fn (): PublicAddressResult => $realService->derive(REAL_BIP44_TPUB_HARDENED_ANCESTRY, [0, 0], $mainnet, AddressPolicy::P2PKH),
+    );
+    $assertRejects(
+        'suite9_real_vendor',
+        'Real Stage 8 cross-network xpub on testnet P2PKH -> INCOMPATIBLE_INTENT',
+        FailureReason::INCOMPATIBLE_INTENT,
+        static fn (): PublicAddressResult => $realService->derive(REAL_TV1_XPUB, [0, 1], $testnet, AddressPolicy::P2PKH),
     );
 
     // Real Vector 3: Valid xpub envelope + off-curve point (02 + x=5) -> Exception('Invalid point') -> MALFORMED_INPUT via CoreProviderBridge (G11).
@@ -5547,6 +5881,16 @@ namespace PayCryptoMe\Primitives\FreezeLab\Probe {
         'Real fault-injected Base58Check encoder -> PROVIDER_FAILURE',
         FailureReason::PROVIDER_FAILURE,
         static fn (): PublicAddressResult => $svcFaultEncode->derive(REAL_TV1_XPUB, [0, 1], $mainnet, AddressPolicy::P2PKH),
+    );
+
+    $badOutputEncodeB58 = new TuupolaBase58CheckAdapter(
+        encodeOverride: static fn (): string => '0OIl',
+    );
+    $assertRejects(
+        'suite9_real_vendor',
+        'Real TuupolaBase58CheckAdapter::encode rejects non-Base58 output "0OIl" -> PROVIDER_FAILURE',
+        FailureReason::PROVIDER_FAILURE,
+        static fn (): string => $badOutputEncodeB58->encode(str_repeat("\x00", 21)),
     );
 
     // Direct Simplito Issue #50 obligations: x === 0, x >= FIELD_PRIME, tweak === 0 (valid vs invalid parent), tweak === 1, tweak === n-1 -> infinity, tweak === n -> MALFORMED_INPUT, post-parse validate() fault -> PROVIDER_FAILURE.
