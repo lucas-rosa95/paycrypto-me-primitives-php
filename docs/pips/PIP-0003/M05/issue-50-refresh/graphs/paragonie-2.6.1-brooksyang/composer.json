@@ -1,0 +1,22 @@
+{
+  "name": "paycrypto-me/m05-paragonie-2.6.1-brooksyang-trial",
+  "description": "Isolated M05 deepening graph (Paragonie 2.6.1 + Tuupola + BrooksYang Bech32m); not production selection.",
+  "type": "project",
+  "license": "MIT",
+  "require": {
+    "brooksyang/bech32m": "1.0.1",
+    "ext-ctype": "*",
+    "ext-gmp": "*",
+    "ext-hash": "*",
+    "paragonie/ecc": "2.6.1",
+    "php": "^8.1",
+    "php-64bit": "*",
+    "tuupola/base58": "2.2.0"
+  },
+  "config": {
+    "platform": {
+      "php": "8.1.0"
+    },
+    "sort-packages": true
+  }
+}

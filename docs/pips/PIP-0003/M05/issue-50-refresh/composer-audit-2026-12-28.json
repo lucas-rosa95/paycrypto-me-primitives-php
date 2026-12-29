@@ -1,0 +1,556 @@
+{
+  "checked_on": "2026-12-28",
+  "command": "composer audit --locked --no-dev --format=json",
+  "packagist_latest": {
+    "paragonie/ecc": {
+      "latest_version": "v2.6.1",
+      "time": "2026-11-18T13:34:09+00:00",
+      "require_php": "^7.1||^8.0",
+      "abandoned": false
+    },
+    "simplito/elliptic-php": {
+      "latest_version": "1.0.13",
+      "time": "2026-12-03T10:58:15+00:00",
+      "require_php": null,
+      "abandoned": false
+    },
+    "tuupola/base58": {
+      "latest_version": "2.2.0",
+      "time": "2025-12-29T07:13:44+00:00",
+      "require_php": "^7.2|^8.0",
+      "abandoned": false
+    },
+    "bitwasp/bech32": {
+      "latest_version": "v0.0.1",
+      "time": "2018-02-05T22:23:47+00:00",
+      "require_php": null,
+      "abandoned": false
+    },
+    "cjpgdk/bech32": {
+      "latest_version": "v0.1.2",
+      "time": "2022-03-23T10:10:10+00:00",
+      "require_php": "^8.1",
+      "abandoned": false
+    },
+    "cardano-php/bech32": {
+      "latest_version": "v1.1.0",
+      "time": "2025-01-07T23:59:44+00:00",
+      "require_php": "^8.2",
+      "abandoned": false
+    }
+  },
+  "graphs": {
+    "paragonie-bitwasp": {
+      "lock_sha256": "cd94f8b4019b4b973ca5af45510c483c82383288b80b1212149a1b0aba9a956c",
+      "packages": [
+        {
+          "name": "bitwasp/bech32",
+          "version": "v0.0.1",
+          "reference": "e1ea58c848a4ec59d81b697b3dfe9cc99968d0e7",
+          "license": [
+            "Unlicense"
+          ],
+          "require": null
+        },
+        {
+          "name": "genkgo/php-asn1",
+          "version": "v2.9.0",
+          "reference": "dc535345d0ecc69181c6a1e17e57a625bd01f891",
+          "license": [
+            "MIT"
+          ],
+          "require": {
+            "php": "~8.1.0 || ~8.2.0 || ~8.3.0 || ~8.4.0 || ~8.5.0"
+          }
+        },
+        {
+          "name": "paragonie/ecc",
+          "version": "v2.6.0",
+          "reference": "1a49380410b8ce826bc7fd3de6324053e049205c",
+          "license": [
+            "MIT"
+          ],
+          "require": {
+            "ext-gmp": "*",
+            "genkgo/php-asn1": "^2",
+            "paragonie/sodium_compat": "^1|^2",
+            "php": "^7.1||^8.0"
+          }
+        },
+        {
+          "name": "paragonie/sodium_compat",
+          "version": "v2.5.2",
+          "reference": "3246b36803c177847e677862fedeb7f937869adb",
+          "license": [
+            "ISC"
+          ],
+          "require": {
+            "php": "^8.1",
+            "php-64bit": "*"
+          }
+        },
+        {
+          "name": "tuupola/base58",
+          "version": "2.2.0",
+          "reference": "a2fac671f14890c8fa62ac081eeeb90f42839637",
+          "license": [
+            "MIT"
+          ],
+          "require": {
+            "php": "^7.2|^8.0"
+          }
+        }
+      ],
+      "audit_exit": 1,
+      "audit_result": {
+        "advisories": {
+          "paragonie/sodium_compat": [
+            {
+              "advisoryId": "PKSA-pwjg-54xx-2tdv",
+              "packageName": "paragonie/sodium_compat",
+              "affectedVersions": ">=2,<=2.5.2|<=1.24.2",
+              "title": "base642bin() accepts non-canonical base64 that libsodium rejects (encoding malleability)",
+              "cve": null,
+              "link": "https://github.com/paragonie/sodium_compat/security/advisories/GHSA-w8p5-4444-rwh5",
+              "reportedAt": "2026-11-20T07:24:49+00:00",
+              "sources": [
+                {
+                  "name": "GitHubRepository",
+                  "remoteId": "GHSA-w8p5-4444-rwh5"
+                }
+              ],
+              "severity": "low"
+            }
+          ]
+        },
+        "abandoned": [],
+        "filter": []
+      }
+    },
+    "paragonie-2.6.1-bitwasp": {
+      "lock_sha256": "95585571da1a8400ccc4fd0fed02be1f009d9535984f0e8cde0beae798284ff4",
+      "packages": [
+        {
+          "name": "bitwasp/bech32",
+          "version": "v0.0.1",
+          "reference": "e1ea58c848a4ec59d81b697b3dfe9cc99968d0e7",
+          "license": [
+            "Unlicense"
+          ],
+          "require": null
+        },
+        {
+          "name": "genkgo/php-asn1",
+          "version": "v2.10.0",
+          "reference": "b92e4756f8e7a9dac9b11cec0f45e282ef1a77ef",
+          "license": [
+            "MIT"
+          ],
+          "require": {
+            "php": "~8.1.0 || ~8.2.0 || ~8.3.0 || ~8.4.0 || ~8.5.0 || ~8.6.0"
+          }
+        },
+        {
+          "name": "paragonie/ecc",
+          "version": "v2.6.1",
+          "reference": "69871d2a8c4f6c7042885c786842c3dc6978970f",
+          "license": [
+            "MIT"
+          ],
+          "require": {
+            "ext-gmp": "*",
+            "genkgo/php-asn1": "^2",
+            "paragonie/sodium_compat": "^1|^2",
+            "php": "^7.1||^8.0"
+          }
+        },
+        {
+          "name": "paragonie/sodium_compat",
+          "version": "v2.6.5",
+          "reference": "06c7a9a2c9e7e00ddbb62163b295b63902e23cc9",
+          "license": [
+            "ISC"
+          ],
+          "require": {
+            "php": "^8.1",
+            "php-64bit": "*"
+          }
+        },
+        {
+          "name": "tuupola/base58",
+          "version": "2.2.0",
+          "reference": "a2fac671f14890c8fa62ac081eeeb90f42839637",
+          "license": [
+            "MIT"
+          ],
+          "require": {
+            "php": "^7.2|^8.0"
+          }
+        }
+      ],
+      "audit_exit": 0,
+      "audit_result": {
+        "advisories": [],
+        "abandoned": [],
+        "filter": []
+      }
+    },
+    "simplito-cjpgdk": {
+      "lock_sha256": "e89f88fd8e5cf38fd72c36cd5f5c31f23266f5a756037b110318a0cfd5f97d7c",
+      "packages": [
+        {
+          "name": "cjpgdk/bech32",
+          "version": "v0.1.2",
+          "reference": "179e48a87d7824cda335636443fdd2ebc4f96255",
+          "license": [
+            "MIT"
+          ],
+          "require": {
+            "php": "^8.1"
+          }
+        },
+        {
+          "name": "simplito/bigint-wrapper-php",
+          "version": "1.0.0",
+          "reference": "cf21ec76d33f103add487b3eadbd9f5033a25930",
+          "license": [
+            "MIT"
+          ],
+          "require": null
+        },
+        {
+          "name": "simplito/bn-php",
+          "version": "1.1.4",
+          "reference": "83446756a81720eacc2ffb87ff97958431451fd6",
+          "license": [
+            "MIT"
+          ],
+          "require": {
+            "simplito/bigint-wrapper-php": "~1.0.0"
+          }
+        },
+        {
+          "name": "simplito/elliptic-php",
+          "version": "1.0.12",
+          "reference": "be321666781be2be2c89c79c43ffcac834bc8868",
+          "license": [
+            "MIT"
+          ],
+          "require": {
+            "ext-gmp": "*",
+            "simplito/bn-php": "~1.1.0"
+          }
+        },
+        {
+          "name": "tuupola/base58",
+          "version": "2.2.0",
+          "reference": "a2fac671f14890c8fa62ac081eeeb90f42839637",
+          "license": [
+            "MIT"
+          ],
+          "require": {
+            "php": "^7.2|^8.0"
+          }
+        }
+      ],
+      "audit_exit": 0,
+      "audit_result": {
+        "advisories": [],
+        "abandoned": [],
+        "filter": []
+      }
+    },
+    "simplito-1.0.13-bitwasp": {
+      "lock_sha256": "2cab87bcf57bcc13aa71b458532efeb31331ef37d36e0d58ea7ff2a8dddea28e",
+      "packages": [
+        {
+          "name": "bitwasp/bech32",
+          "version": "v0.0.1",
+          "reference": "e1ea58c848a4ec59d81b697b3dfe9cc99968d0e7",
+          "license": [
+            "Unlicense"
+          ],
+          "require": null
+        },
+        {
+          "name": "simplito/bigint-wrapper-php",
+          "version": "1.0.0",
+          "reference": "cf21ec76d33f103add487b3eadbd9f5033a25930",
+          "license": [
+            "MIT"
+          ],
+          "require": null
+        },
+        {
+          "name": "simplito/bn-php",
+          "version": "1.1.4",
+          "reference": "83446756a81720eacc2ffb87ff97958431451fd6",
+          "license": [
+            "MIT"
+          ],
+          "require": {
+            "simplito/bigint-wrapper-php": "~1.0.0"
+          }
+        },
+        {
+          "name": "simplito/elliptic-php",
+          "version": "1.0.13",
+          "reference": "5d4387a20ede46302d81123bc28995484d6d5d2d",
+          "license": [
+            "MIT"
+          ],
+          "require": {
+            "ext-gmp": "*",
+            "simplito/bn-php": "~1.1.0"
+          }
+        },
+        {
+          "name": "tuupola/base58",
+          "version": "2.2.0",
+          "reference": "a2fac671f14890c8fa62ac081eeeb90f42839637",
+          "license": [
+            "MIT"
+          ],
+          "require": {
+            "php": "^7.2|^8.0"
+          }
+        }
+      ],
+      "audit_exit": 0,
+      "audit_result": {
+        "advisories": [],
+        "abandoned": [],
+        "filter": []
+      }
+    },
+    "paragonie-cardano": {
+      "lock_sha256": "c37a2596dd707a2cc594ae495c07ad95bd8a8708527c23eb1c875d932d18d746",
+      "packages": [
+        {
+          "name": "cardano-php/bech32",
+          "version": "v1.1.0",
+          "reference": "4d46b51f78a1968d7d0a0ddccf9595ac47294060",
+          "license": [
+            "Apache-2.0"
+          ],
+          "require": {
+            "ext-sodium": "*",
+            "php": "^8.2"
+          }
+        },
+        {
+          "name": "genkgo/php-asn1",
+          "version": "v2.9.0",
+          "reference": "dc535345d0ecc69181c6a1e17e57a625bd01f891",
+          "license": [
+            "MIT"
+          ],
+          "require": {
+            "php": "~8.1.0 || ~8.2.0 || ~8.3.0 || ~8.4.0 || ~8.5.0"
+          }
+        },
+        {
+          "name": "paragonie/ecc",
+          "version": "v2.6.0",
+          "reference": "1a49380410b8ce826bc7fd3de6324053e049205c",
+          "license": [
+            "MIT"
+          ],
+          "require": {
+            "ext-gmp": "*",
+            "genkgo/php-asn1": "^2",
+            "paragonie/sodium_compat": "^1|^2",
+            "php": "^7.1||^8.0"
+          }
+        },
+        {
+          "name": "paragonie/sodium_compat",
+          "version": "v2.5.2",
+          "reference": "3246b36803c177847e677862fedeb7f937869adb",
+          "license": [
+            "ISC"
+          ],
+          "require": {
+            "php": "^8.1",
+            "php-64bit": "*"
+          }
+        },
+        {
+          "name": "tuupola/base58",
+          "version": "2.2.0",
+          "reference": "a2fac671f14890c8fa62ac081eeeb90f42839637",
+          "license": [
+            "MIT"
+          ],
+          "require": {
+            "php": "^7.2|^8.0"
+          }
+        }
+      ],
+      "audit_exit": 1,
+      "audit_result": {
+        "advisories": {
+          "paragonie/sodium_compat": [
+            {
+              "advisoryId": "PKSA-pwjg-54xx-2tdv",
+              "packageName": "paragonie/sodium_compat",
+              "affectedVersions": ">=2,<=2.5.2|<=1.24.2",
+              "title": "base642bin() accepts non-canonical base64 that libsodium rejects (encoding malleability)",
+              "cve": null,
+              "link": "https://github.com/paragonie/sodium_compat/security/advisories/GHSA-w8p5-4444-rwh5",
+              "reportedAt": "2026-11-20T07:24:49+00:00",
+              "sources": [
+                {
+                  "name": "GitHubRepository",
+                  "remoteId": "GHSA-w8p5-4444-rwh5"
+                }
+              ],
+              "severity": "low"
+            }
+          ]
+        },
+        "abandoned": [],
+        "filter": []
+      }
+    },
+    "paragonie-2.6.1-cardano": {
+      "lock_sha256": "f7a8e570bcc4fccbf6982d2bc6b8050f2e1f1ca4982fd156e848925620ff9eb7",
+      "packages": [
+        {
+          "name": "cardano-php/bech32",
+          "version": "v1.1.0",
+          "reference": "4d46b51f78a1968d7d0a0ddccf9595ac47294060",
+          "license": [
+            "Apache-2.0"
+          ],
+          "require": {
+            "ext-sodium": "*",
+            "php": "^8.2"
+          }
+        },
+        {
+          "name": "genkgo/php-asn1",
+          "version": "v2.10.0",
+          "reference": "b92e4756f8e7a9dac9b11cec0f45e282ef1a77ef",
+          "license": [
+            "MIT"
+          ],
+          "require": {
+            "php": "~8.1.0 || ~8.2.0 || ~8.3.0 || ~8.4.0 || ~8.5.0 || ~8.6.0"
+          }
+        },
+        {
+          "name": "paragonie/ecc",
+          "version": "v2.6.1",
+          "reference": "69871d2a8c4f6c7042885c786842c3dc6978970f",
+          "license": [
+            "MIT"
+          ],
+          "require": {
+            "ext-gmp": "*",
+            "genkgo/php-asn1": "^2",
+            "paragonie/sodium_compat": "^1|^2",
+            "php": "^7.1||^8.0"
+          }
+        },
+        {
+          "name": "paragonie/sodium_compat",
+          "version": "v2.6.5",
+          "reference": "06c7a9a2c9e7e00ddbb62163b295b63902e23cc9",
+          "license": [
+            "ISC"
+          ],
+          "require": {
+            "php": "^8.1",
+            "php-64bit": "*"
+          }
+        },
+        {
+          "name": "tuupola/base58",
+          "version": "2.2.0",
+          "reference": "a2fac671f14890c8fa62ac081eeeb90f42839637",
+          "license": [
+            "MIT"
+          ],
+          "require": {
+            "php": "^7.2|^8.0"
+          }
+        }
+      ],
+      "audit_exit": 0,
+      "audit_result": {
+        "advisories": [],
+        "abandoned": [],
+        "filter": []
+      }
+    },
+    "paragonie-2.6.1-brooksyang": {
+      "lock_sha256": "e71b7b0a2ea842b02d535c709dcd795781e9f078f5a4f702183bc7abbf636b67",
+      "packages": [
+        {
+          "name": "brooksyang/bech32m",
+          "version": "v1.0.1",
+          "reference": "3ae7faf8d7ea55ba3f9c86689da4a3714c287dea",
+          "license": [
+            "MIT"
+          ],
+          "require": null
+        },
+        {
+          "name": "genkgo/php-asn1",
+          "version": "v2.10.0",
+          "reference": "b92e4756f8e7a9dac9b11cec0f45e282ef1a77ef",
+          "license": [
+            "MIT"
+          ],
+          "require": {
+            "php": "~8.1.0 || ~8.2.0 || ~8.3.0 || ~8.4.0 || ~8.5.0 || ~8.6.0"
+          }
+        },
+        {
+          "name": "paragonie/ecc",
+          "version": "v2.6.1",
+          "reference": "69871d2a8c4f6c7042885c786842c3dc6978970f",
+          "license": [
+            "MIT"
+          ],
+          "require": {
+            "ext-gmp": "*",
+            "genkgo/php-asn1": "^2",
+            "paragonie/sodium_compat": "^1|^2",
+            "php": "^7.1||^8.0"
+          }
+        },
+        {
+          "name": "paragonie/sodium_compat",
+          "version": "v2.6.5",
+          "reference": "06c7a9a2c9e7e00ddbb62163b295b63902e23cc9",
+          "license": [
+            "ISC"
+          ],
+          "require": {
+            "php": "^8.1",
+            "php-64bit": "*"
+          }
+        },
+        {
+          "name": "tuupola/base58",
+          "version": "2.2.0",
+          "reference": "a2fac671f14890c8fa62ac081eeeb90f42839637",
+          "license": [
+            "MIT"
+          ],
+          "require": {
+            "php": "^7.2|^8.0"
+          }
+        }
+      ],
+      "audit_exit": 0,
+      "audit_result": {
+        "advisories": [],
+        "abandoned": [],
+        "filter": []
+      }
+    }
+  }
+}
