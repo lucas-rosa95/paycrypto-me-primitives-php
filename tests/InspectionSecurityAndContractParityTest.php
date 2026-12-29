@@ -459,10 +459,17 @@ final class InspectionSecurityAndContractParityTest extends TestCase
         self::assertNull($diag->rootCompositionId);
 
         // 5. Provider throwing paths redact input canaries and strip vendor exception messages.
-        $throwingSha = new SpySha256(static function () use ($canaryVendor): never {
+        $validXpub = 'xpub6BosfCnifzxcFwrSzQiqu2DBVTshkCXacvNsWGYJVVhhawA7d4R5WSWGFNbi8Aw6ZRc1brxMyWMzG3DSSSSoekkudhUd9yLb6qx39T9nMdj';
+        $shaCalled = false;
+        $throwingSha = new SpySha256(static function () use ($canaryVendor, &$shaCalled): never {
+            $shaCalled = true;
+
             throw new \RuntimeException("internal secret {$canaryVendor}");
         });
-        $throwingBase58 = new SpyBase58Check(decodeHandler: static function () use ($canaryVendor): never {
+        $base58Called = false;
+        $throwingBase58 = new SpyBase58Check(decodeHandler: static function () use ($canaryVendor, &$base58Called): never {
+            $base58Called = true;
+
             throw new \RuntimeException("decode secret {$canaryVendor}");
         });
 
@@ -472,14 +479,16 @@ final class InspectionSecurityAndContractParityTest extends TestCase
         ] as $providers) {
             $throwingService = DerivePublicAddress::withProviders($providers);
             try {
-                $throwingService->derive($canaryKey, [$canaryPath], $mainnet, AddressPolicy::P2PKH);
+                $throwingService->derive($validXpub, [0], $mainnet, AddressPolicy::P2PKH);
                 self::fail('Expected failure');
             } catch (PrimitivesException $e) {
-                $this->assertNoCanaryLeak($e, $canaryKey);
-                $this->assertNoCanaryLeak($e, $canaryPath);
+                self::assertSame(FailureReason::PROVIDER_FAILURE, $e->reason);
+                $this->assertNoCanaryLeak($e, $validXpub);
                 $this->assertNoCanaryLeak($e, $canaryVendor);
             }
         }
+        self::assertTrue($shaCalled, 'Throwing SHA-256 spy must execute on valid xpub/path.');
+        self::assertTrue($base58Called, 'Throwing Base58Check spy must execute on valid xpub/path.');
     }
 
     public function testColdSetupMemoryBudgetUnder128KiB(): void
@@ -538,6 +547,14 @@ final class InspectionSecurityAndContractParityTest extends TestCase
             }
             $seenObjects[$id] = true;
             self::assertStringNotContainsString($canary, $node::class);
+            if ($node instanceof \Throwable) {
+                self::assertStringNotContainsString($canary, $node->getMessage());
+                self::assertStringNotContainsString($canary, $node->getTraceAsString());
+                $this->walkTraceNode($node->getTrace(), $canary, $seenObjects);
+                if ($node->getPrevious() !== null) {
+                    $this->walkTraceNode($node->getPrevious(), $canary, $seenObjects);
+                }
+            }
             foreach (get_object_vars($node) as $prop => $val) {
                 self::assertStringNotContainsString($canary, $prop);
                 $this->walkTraceNode($val, $canary, $seenObjects);
