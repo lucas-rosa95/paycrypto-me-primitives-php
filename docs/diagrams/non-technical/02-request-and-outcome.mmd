@@ -6,20 +6,20 @@ config:
     wrappingWidth: 300
 ---
 flowchart LR
-    subgraph INPUTS["Four explicit inputs"]
+    subgraph INPUTS["Four things you choose"]
         direction TB
-        XPUB["Public extended key<br/>xpub · ypub · zpub<br/>tpub · upub · vpub"]
-        PATH["Exact relative path<br/>e.g. [0, 0]"]
-        NET["Network definition<br/>mainnet or testnet"]
-        POLICY["Address policy<br/>p2pkh · p2sh-p2wpkh · p2wpkh"]
-        XPUB ~~~ PATH ~~~ NET ~~~ POLICY
+        KEY["Public wallet key<br/>can prepare addresses<br/>cannot spend funds"]
+        POS["Chosen position<br/>for this order or invoice"]
+        NET["Network<br/>real or practice"]
+        FMT["Address format<br/>classic · wrapped · newer"]
+        KEY ~~~ POS ~~~ NET ~~~ FMT
     end
 
-    PRIM["One stateless call<br/>checks that the inputs agree<br/>follows the requested public path<br/>formats the address"]
+    PRIM["Each request stands alone<br/>checks that the four agree<br/>follows only the chosen position<br/>builds the address"]
 
-    RESULT["Complete result<br/>address · network · policy · path"]
-    FAIL["Defined failure<br/>clear reason · no partial address"]
-    NEVER["Never needed<br/>private keys · seeds · mnemonics<br/>signing · transactions"]
+    RESULT["Complete address<br/>ready to show or share"]
+    FAIL["Clear refusal<br/>brief reason · no partial address"]
+    NEVER["Never needed<br/>recovery words · private keys<br/>signing payments · moving funds"]
 
     INPUTS -->|request| PRIM
     PRIM -->|success| RESULT
@@ -31,7 +31,7 @@ flowchart LR
     classDef outcome fill:#eaf7ed,stroke:#28783b,color:#173b20
     classDef failure fill:#fff0ee,stroke:#b33d32,color:#57231e
     classDef never fill:#f4f4f4,stroke:#7a7a7a,color:#333333,stroke-dasharray: 5 4
-    class XPUB,PATH,NET,POLICY input
+    class KEY,POS,NET,FMT input
     class PRIM owned
     class RESULT outcome
     class FAIL failure

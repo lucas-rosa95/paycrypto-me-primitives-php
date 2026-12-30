@@ -6,13 +6,13 @@ config:
     wrappingWidth: 360
 ---
 flowchart TB
-    WALLET["WALLET / CUSTODY<br/>Holds seed and private keys<br/>Signs transactions<br/>Exports the public xpub"]:::private
-    APP["APP OR SITE USING IT<br/>Maps each wallet or account to its xpub<br/>Chooses the relative path (e.g. [0, index])<br/>Tracks requests, displayed addresses,<br/>and payment state"]:::app
-    PRIM["PRIMITIVES — THIS LIBRARY<br/>Checks key, network, policy and path agree<br/>Derives only the exact public path<br/>Formats the address<br/>or returns a clear failure"]:::focus
+    WALLET["WALLET / CUSTODY<br/>Holds the spending keys<br/>Approves and signs payments<br/>Shares a public wallet key"]:::private
+    APP["PAYMENT SOFTWARE<br/>store · checkout · app · site<br/>Links each wallet to its public key<br/>Picks the position for each order<br/>Shows addresses and tracks payment status"]:::app
+    PRIM["PAYCRYPTO.ME PRIMITIVES<br/>Checks that key, position, network and format agree<br/>Follows only the chosen position<br/>Builds the address or returns a clear refusal"]:::focus
 
-    WALLET -.->|public xpub only| APP
-    APP -->|request: xpub + path + network + policy| PRIM
-    PRIM -->|complete address or clear failure| APP
+    WALLET -.->|public wallet key only| APP
+    APP -->|public wallet key + position + network + format| PRIM
+    PRIM -->|complete address or clear refusal| APP
 
     classDef private fill:#f4f4f4,stroke:#7a7a7a,color:#333333,stroke-dasharray: 5 4
     classDef app fill:#eaf7ed,stroke:#28783b,color:#173b20

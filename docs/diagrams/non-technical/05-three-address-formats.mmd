@@ -1,0 +1,21 @@
+---
+config:
+  htmlLabels: false
+  flowchart:
+    htmlLabels: false
+    wrappingWidth: 360
+---
+flowchart TB
+    subgraph MAIN["Real Bitcoin network"]
+        direction LR
+        M1["Classic<br/>start with 1…"]:::format ~~~ M2["Wrapped<br/>start with 3…"]:::format ~~~ M3["Newer<br/>start with bc1…"]:::format
+    end
+
+    subgraph TEST["Practice Bitcoin network"]
+        direction LR
+        T1["Classic<br/>start with m… or n…"]:::format ~~~ T2["Wrapped<br/>start with 2…"]:::format ~~~ T3["Newer<br/>start with tb1…"]:::format
+    end
+
+    MAIN ~~~ TEST
+
+    classDef format fill:#eef5ff,stroke:#3d6fb8,color:#14233b

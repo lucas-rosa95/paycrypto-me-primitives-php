@@ -1,0 +1,22 @@
+---
+config:
+  htmlLabels: false
+  flowchart:
+    htmlLabels: false
+    wrappingWidth: 300
+---
+flowchart LR
+    WALLET["Merchant wallet<br/>keeps spending keys<br/>shares a public wallet key"]:::private
+    CHECKOUT["Payment link / checkout<br/>needs one address<br/>for each order or invoice"]:::app
+    PRIM["PayCrypto.Me Primitives<br/>builds that exact address<br/>from public information"]:::focus
+    PAYER["Customer<br/>pays the address<br/>shown on the payment link"]:::payer
+
+    WALLET -.->|public wallet key only| CHECKOUT
+    CHECKOUT -->|public wallet key + chosen position + network + format| PRIM
+    PRIM -->|complete address or clear refusal| CHECKOUT
+    CHECKOUT -->|shows the address| PAYER
+
+    classDef private fill:#f4f4f4,stroke:#7a7a7a,color:#333333,stroke-dasharray: 5 4
+    classDef app fill:#eaf7ed,stroke:#28783b,color:#173b20
+    classDef focus fill:#eaf2ff,stroke:#2456a6,color:#14233b,stroke-width:2px
+    classDef payer fill:#fff8df,stroke:#98751c,color:#47380e

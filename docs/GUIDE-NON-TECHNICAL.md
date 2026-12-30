@@ -1,103 +1,81 @@
 # PayCrypto.Me Primitives PHP — A Visual Showcase
 
-> **Who this is for:** curious readers who want to understand what this project offers and proposes — no cryptography or protocol background needed.
+> **Who this is for:** curious readers who want to understand what this project offers and proposes — no cryptography or programming background needed.
 >
-> **What this page is:** a plain-language, diagram-led tour of the project's purpose, the promise of its first proposal ([PIP-0003](pips/PIP-0003/PIP-0003.md)), and a growing catalog of definitions, compositions, and flows as they are integrated.
+> **What this page is:** a plain-language, diagram-led tour of the project's purpose, what it offers, and what its first proposal ([PIP-0003](pips/PIP-0003/PIP-0003.md)) sets out to do. It also keeps a growing catalog of public pieces as the project is built.
 >
-> **What this page is not:** the technical manual or the source of truth. If this page and an owning record disagree, the owning record wins; this page is explanatory and non-normative.
->
-> **Status snapshot:** 30 December 2026. The public interface is frozen, and the first working version is in review (not yet merged). For exact live status, see the [Execution Plan](pips/PIP-0003/EXECUTION-PLAN.md#current-state).
+> **What this page is not:** the technical manual or the source of truth. If this page and an owning record disagree, the owning record wins; this page is explanatory and non-normative. Live availability, supported combinations, and next steps belong to the [Execution Plan](pips/PIP-0003/EXECUTION-PLAN.md#current-state).
 
 ---
 
-## The big picture in one minute
+## The project in one minute
 
-**One sentence:** PayCrypto.Me Primitives PHP turns **public** wallet information into **public receiving addresses** (the payment addresses you share to get paid), in a small, explicit, checkable way — without ever needing private keys.
+**One sentence.** PayCrypto.Me Primitives PHP helps payment software turn a **public wallet key** into **receiving addresses** — the payment addresses a customer sends funds to — without ever touching the keys that can spend money.
 
-**The mailbox analogy.** Think of a wallet as a post office that can create a very large number of mailbox addresses from one master secret. The master key stays in the wallet. To print new mailbox labels, you only need a **public branch of the wallet directory** — called an *extended public key* — plus a note saying which shelf and slot you want.
+**A familiar case: a payment link.** Imagine an online store that sends a payment link with every order. The store's wallet holds the spending keys and shares only a **public wallet key** with the checkout. For each order or invoice, the checkout needs one fresh receiving address. Instead of re-implementing wallet rules itself, it asks Primitives: *"Using this public wallet key, this chosen position, this network, and this address format, what is the address?"* Primitives returns a complete address — or a clear refusal if something does not fit.
 
-Primitives is a careful **address-label printer**:
+![A merchant wallet shares only a public wallet key with a payment link or checkout; the checkout asks Primitives for an address from public information, and the customer pays the address shown on the payment link](diagrams/non-technical/01-payment-link-flow.svg)
 
-1. You give it the public branch, an exact slot, a network (real or test), and an address style.
-2. It checks that all four agree with each other.
-3. It returns a **complete address** or a **clear, safe failure** — never a guessed or half-finished one.
-
-![A wallet owner shares only a public extended key with any receiving product; the product asks Primitives for an address from explicit public inputs, and the payer sends funds to that address](diagrams/non-technical/01-public-address-without-keys.svg)
+The customer never sees this exchange; they simply pay the address shown on the payment link. The wallet never hands over spending power.
 
 ### If you remember only five things
 
 | # | Idea | Why it matters |
 |---|---|---|
-| 1 | **Public only** | It works with public extended keys and public derivation. It never asks for a seed, private key, mnemonic, signing, or transaction. |
-| 2 | **One explicit job** | Given a public extended key, an exact relative path, a network, and an address style, it returns a receiving address or a clear failure. |
-| 3 | **No hidden behavior** | Same inputs give the same result. It does not keep state, pick address indexes, or silently try again. |
-| 4 | **Data and behavior grow separately** | Network parameters live in validated data; reusable behavior is shared and new pieces appear only when something genuinely new is needed. |
-| 5 | **Built to be checked** | Published examples, fixed test cases, boundary inputs, and planned independent verification let outside readers challenge the claims. |
+| 1 | **Public only** | It works from public wallet keys. It never needs recovery words, private keys, or the ability to sign payments or move funds. |
+| 2 | **One explicit job** | Given a public wallet key, one chosen position, a network, and an address format, it returns a receiving address or a clear refusal. |
+| 3 | **No hidden behavior** | Same inputs give the same address. It remembers nothing between requests, does not pick the next position, and does not quietly try again. |
+| 4 | **Built from reusable pieces** | Network details live in checked data; shared behavior is reused; new pieces are added only when something genuinely new is needed. |
+| 5 | **Meant to be checked** | Published examples, fixed test cases, tricky boundary inputs, and independent checks let outside readers challenge the claims. |
 
 ---
 
 ## What the project offers
 
-![Four explicit inputs — public extended key, exact relative path, network definition and address policy — enter one stateless call, which returns a complete result or a defined failure and never handles private keys, seeds, signing or transactions](diagrams/non-technical/02-request-and-outcome.svg)
+![Four explicit choices — public wallet key, chosen position, network, and address format — enter one request that stands alone; it returns a complete address or a clear refusal and never handles private keys, signing, or moving funds](diagrams/non-technical/02-request-and-outcome.svg)
 
 ### The offer at a glance
 
 | | |
 |---|---|
-| **Job** | Derive a public receiving address from public information |
-| **Inputs** | Extended public key · exact relative path · network definition · address policy |
-| **Success** | A complete result: address, network, policy, and exact path |
-| **Failure** | One defined, safe failure: no partial address, no leak of sensitive inputs, no silent fallback |
-| **State** | Stateless: no memory between calls, no hidden address allocation |
-| **Private material** | Never needed or handled: seed, mnemonic, private key, signing, transactions |
-| **Approved initial reach** | Bitcoin `mainnet` and `testnet`, with three address styles (`p2pkh`, `p2sh-p2wpkh`, `p2wpkh`) as the target |
+| **Job** | Build a public receiving address from public information |
+| **Inputs** | Public wallet key · chosen position · network · address format |
+| **Success** | A complete address, ready to show or share |
+| **Refusal** | A clear failure with a brief reason: no partial address and no silent fallback |
+| **Memory between requests** | None. Each request stands alone and leaves nothing behind |
+| **Spending power** | Never needed or handled: no recovery words, private keys, signing payments, or moving funds |
 
 ### The four inputs in everyday language
 
 | Input | What it means | What to know |
 |---|---|---|
-| **Public extended key** | A public branch of a hierarchical wallet, written as a long text key such as `xpub…`, `ypub…`, `zpub…` on mainnet or `tpub…`, `upub…`, `vpub…` on testnet | It cannot spend funds, but it can reveal addresses and balances — treat it as private for privacy. |
-| **Exact relative path** | The branch and slot you want below that key, for example `[0, 0]` | It must be a non-empty list within the key's remaining depth. You choose it; the library never advances to another slot on its own. |
-| **Network definition** | The named network profile whose parameters apply | Today the shipped profiles are `mainnet` and `testnet`. Network and style are declared explicitly, never guessed from the key's appearance. |
-| **Address policy** | The address style you want | The initial approved set is `p2pkh`, `p2sh-p2wpkh`, and `p2wpkh`. |
+| **Public wallet key** | A text key shared by the wallet that can prepare receiving addresses | It cannot spend funds, but it can reveal addresses and balances — treat it as private for privacy. |
+| **Chosen position** | Which slot in the wallet this request is for, such as "branch 0, slot 0" — chosen by the payment software for each order or invoice | It must be an exact, non-empty list within the key's available depth. The library follows only the position you pass; it never advances to another slot on its own. |
+| **Network** | Whether the address is for the real Bitcoin network or the practice Bitcoin network | Declared explicitly, never guessed from how a key looks. |
+| **Address format** | Which kind of Bitcoin address to produce: classic, wrapped, or newer | Declared explicitly, never inferred. |
 
-### For the code-curious
-
-The frozen public API reads a public call like this:
-
-```php
-$result = DerivePublicAddress::default()->derive(
-    $xpub,
-    [0, 0],
-    NetworkDefinitions::shipped()->get('mainnet'),
-    AddressPolicy::P2PKH,
-);
-
-echo $result->address;
-```
-
-With the public example key used in the test vectors, path `[0, 0]` on `mainnet` yields `1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA`. A successful call returns the address plus the network, policy, and exact relative path it used. Anything wrong ends in one defined failure instead of a partial result.
+For method names, exact types, and return shapes, see the [Public PHP interface reference](pips/PIP-0003/M05/PUBLIC-API-FREEZE.md). This page stays at the level of the offer.
 
 ---
 
-## What PIP-0003 proposes
+## What the first proposal, PIP-0003, sets out to do
 
-A **PIP** (PayCrypto.Me Improvement Proposal) is the record of **what** changes, **why**, and its **boundaries**. [PIP-0003](pips/PIP-0003/PIP-0003.md) is the proposal behind this first capability: **public address derivation**.
+A **PIP** (PayCrypto.Me Improvement Proposal) records **what** changes, **why**, and its **boundaries**. [PIP-0003](pips/PIP-0003/PIP-0003.md) is the proposal behind this first capability: building public receiving addresses.
 
 Its promise is deliberately modest and strict:
 
 | Promise | In plain words |
 |---|---|
-| **Explicit inputs** | The caller declares the network and address style. They are never inferred from a prefix or default. |
-| **Matching key** | The extended public key must belong to the declared network and address style. |
-| **Exact path** | The library follows only the relative path you pass and tries each requested step once. If the protocol says the step cannot produce a valid child, it fails — it does not silently try the next number. |
-| **Complete outcome** | You get the full result or a defined failure. There is no partial address and no second error channel. |
-| **Safe failures** | Failures never echo sensitive inputs, paths, or third-party library internals. |
-| **Public-only and local** | No private keys, seeds, signing, or transactions. Basic use does not depend on a mandatory cloud service. |
+| **Explicit choices** | The caller declares the network and address format. They are never guessed or assumed. |
+| **Matching key** | The public wallet key must belong to the declared network and address format. |
+| **Exact position** | The library follows only the position you pass and tries each requested step once. If a step cannot produce a valid next key, it stops with a refusal instead of silently trying the next number. |
+| **Complete outcome** | You get the full result or a clear refusal. There is no partial address and no second error channel. |
+| **Safe refusals** | Refusals never echo sensitive inputs, positions, or third-party library internals. |
+| **Public-only and local** | No private keys, recovery words, signing, or transactions. Everyday use does not depend on a mandatory cloud service. |
 
-![A request passes through three caller-facing stages: check the request and its agreement, follow only the requested path once, then build the address for the chosen style; any problem returns a defined failure](diagrams/non-technical/04-request-journey.svg)
+![A request passes through three stages: check that network, format, key, and position agree; follow only the chosen position once; build the address in the chosen format. Any problem ends in a clear refusal](diagrams/non-technical/04-request-journey.svg)
 
-**Approved target vs. current delivery.** The approved target covers six combinations: `mainnet` and `testnet` × `p2pkh`, `p2sh-p2wpkh`, and `p2wpkh`. The first working version, now in review, covers `p2pkh` on both networks and explicitly rejects the other styles until they land. The showcase catalog below tracks what is actually integrated.
+**Scope of the proposal.** PIP-0003 covers Bitcoin's real and practice networks and the three address formats described below: classic, wrapped, and newer. It does not try to cover other coins or payment features.
 
 ---
 
@@ -105,96 +83,95 @@ Its promise is deliberately modest and strict:
 
 One of the most useful parts of the offer is what it **does not** try to own:
 
-![Responsibilities split across the wallet, the app or site using Primitives, and Primitives itself: the wallet exports only a public xpub and keeps private keys, the app chooses paths and tracks payment state, and Primitives derives and formats the requested public address](diagrams/non-technical/03-who-does-what.svg)
+![Responsibilities split across the wallet, the payment software, and Primitives: the wallet shares only a public wallet key and keeps spending keys; the payment software chooses positions and tracks payment status; Primitives builds the requested address or returns a clear refusal](diagrams/non-technical/03-who-does-what.svg)
 
 | Who | Keeps or decides |
 |---|---|
-| **Wallet / custody** | Seed, private keys, signing, and exporting the public extended key |
-| **App or site using Primitives** (the *calling application*) | Which wallet or account maps to which extended public key, which relative path to ask for (for example `[0, index]`), requests, displayed addresses, and payment status |
-| **Primitives** | Checking the request and its agreement, deriving exactly the public path you asked for, formatting the requested address, and returning a complete result or a clear failure |
+| **Wallet or custody provider** | Holds the spending keys, approves and signs payments, and shares only a public wallet key |
+| **Payment software** (store, checkout, app, or site) | Links each wallet to its public key, chooses the position for each order or invoice, decides which addresses to show, and tracks payment status |
+| **PayCrypto.Me Primitives** | Checks that key, position, network, and format agree; follows only the chosen position; builds the requested address; and returns a complete address or a clear refusal |
 
-Primitives is therefore **not** a wallet, a key manager, a transaction builder or signer, a blockchain node, a payment processor, an address allocator, or a catalog of every coin. It is one reusable public-information building block. Address allocation, order or invoice state, and payment detection stay in the software that uses it.
+Primitives is therefore **not** a wallet or key manager, a payment processor, an order or payment tracker, an address planner that picks the next slot, or a catalog of every coin. It is one reusable building block for public information. Address planning, orders, invoices, and payment detection stay in the software that uses it.
 
-### Why the path is explicit: the PIP00061 story
+### Why the payment software chooses the position: the PIP00061 story
 
-An earlier proposal, [PIP00010](pips/PIP00010/PIP00010.md), imagined adding a merchant/account catalog and a fixed receiving branch `[0, index]` inside Primitives. Later analysis showed those belong to the payment application, not to a stateless public helper: mapping accounts to wallet keys is an application decision, and keeping such a catalog inside this library added complexity without making the address result any stronger.
+An earlier proposal, [PIP00010](pips/PIP00010/PIP00010.md), imagined keeping an account catalog and a fixed receiving position inside Primitives. Later analysis found those belong to the payment software: matching accounts to wallets, deciding which address belongs to which order, and remembering payment status are application decisions. Keeping such a catalog inside a library that remembers nothing added complexity without making the address result any stronger.
 
-[PIP00061](pips/PIP00061/PIP00061.md) superseded PIP00010. Primitives kept **one stateless operation** with an explicit relative path, while the app or site using it owns account mapping and chooses paths. The old proposal stays in history; the simpler boundary is the current one.
+[PIP00061](pips/PIP00061/PIP00061.md) superseded PIP00010. Primitives kept **one standalone operation** with a chosen position, while the payment software keeps account mapping and chooses positions. The older proposal remains in history; the simpler boundary is the current one.
 
 ---
 
 ## The showcase catalog
 
-This is the part of the page designed to grow. Every public-facing **definition**, **composition**, and **flow** — whether in review or integrated — gets an entry here with a plain description and its snapshot status.
+This is the part of the page designed to grow. Every public-facing **definition**, **composition**, and **flow** gets a plain-language entry here. Exact rules and current availability stay in the owning records and the [Execution Plan](pips/PIP-0003/EXECUTION-PLAN.md#current-state).
 
-- **Definition** — validated data describing a network or format the library needs (for example, which key prefixes and address parameters belong to a network). New definitions appear here as they are admitted.
-- **Composition** — a reusable piece of behavior assembled from smaller pieces and shared by one or more flows.
-- **Flow** — one complete end-to-end task with clear inputs and outcomes.
+- **Definition** — checked data the library needs, such as a network profile.
+- **Composition** — reusable behavior assembled from smaller pieces and shared by one or more flows.
+- **Flow** — one complete end-to-end job with clear inputs and outcomes.
 
 ### Definitions
 
-| Definition | What it describes | Snapshot status |
-|---|---|---|
-| **`mainnet`** | Bitcoin's real network profile: `p2pkh` (`1…`), `p2sh-p2wpkh` (`3…`), `p2wpkh` (`bc1…`), and allowed public key prefixes `xpub` / `ypub` / `zpub` | Frozen in the public interface; `p2pkh` in review, other styles planned |
-| **`testnet`** | Bitcoin's practice network profile: the same three styles with test-network prefixes (`tpub` / `upub` / `vpub`) and test address forms (`m…` / `n…`, `2…`, `tb1…`) | Frozen in the public interface; `p2pkh` in review, other styles planned |
+| Definition | What it describes |
+|---|---|
+| **Real Bitcoin network** | The network profile for Bitcoin's real network: its three address formats and the public keys accepted for it |
+| **Practice Bitcoin network** | The same profile for Bitcoin's practice network, with practice-network address forms and keys so nobody spends real funds by mistake |
 
-No other networks are admitted yet.
+These network profiles are the starting scope of [PIP-0003](pips/PIP-0003/PIP-0003.md). Other networks would need their own proposal and definition.
 
 ### Compositions
 
-| Composition | What it does for you | Snapshot status |
-|---|---|---|
-| **Request and key validation** | Rejects malformed public keys and keys that do not match the declared network and address style | In review with the first working version |
-| **Exact public derivation** | Walks the requested relative path using public information only, one requested step at a time | In review with the first working version |
-| **Address construction** | Turns the derived public key into the requested address style | `p2pkh` in review; wrapped and native SegWit planned |
+| Composition | What it does for you |
+|---|---|
+| **Checking the request** | Rejects malformed public keys and keys that do not match the declared network and address format |
+| **Following the chosen position** | Walks the exact position asked for using public information only, one step at a time |
+| **Building the address** | Turns the resulting public key into an address in the chosen format |
 
 ### Flows
 
-| Flow | Inputs → outcome | Snapshot status |
-|---|---|---|
-| **Derive public address** | Extended public key + exact relative path + network + address policy → complete result or defined failure | In review for `p2pkh` on `mainnet` and `testnet`; `p2sh-p2wpkh` and `p2wpkh` planned |
+| Flow | Inputs → outcome |
+|---|---|
+| **Build a public receiving address** | Public wallet key + chosen position + network + address format → complete address or clear refusal |
 
-At this snapshot, that is the whole public-facing set: two network definitions, three compositions, and one flow. New entries appear here as work is added or integrated.
+The proposal starts with two network definitions, three shared compositions, and one complete flow. New entries appear here as the project takes on new capabilities.
 
-### Address styles at a glance
+### The three address formats at a glance
 
-![Availability map for Bitcoin mainnet and testnet across the three address styles; p2pkh is in review now, while p2sh-p2wpkh and p2wpkh are planned next](diagrams/non-technical/05-address-styles-status.svg)
+![Three Bitcoin address formats on the real and practice networks: classic starts with 1… on the real network or m…/n… on practice; wrapped starts with 3… or 2…; newer starts with bc1… or tb1…](diagrams/non-technical/05-three-address-formats.svg)
 
-`p2pkh` produces the familiar legacy-style labels (`1…` on mainnet; `m…` or `n…` on testnet). `p2sh-p2wpkh` produces wrapped SegWit labels (`3…` on mainnet; `2…` on testnet). `p2wpkh` produces native SegWit labels (`bc1…` on mainnet; `tb1…` on testnet). They share the same explicit-input and exact-path rules; the final step builds each style's own address form.
+| Format | Real network | Practice network | In plain words |
+|---|---|---|---|
+| **Classic** | starts with `1…` | starts with `m…` or `n…` | the oldest and most familiar form |
+| **Wrapped** | starts with `3…` | starts with `2…` | a newer payment scheme wrapped inside an older-looking address |
+| **Newer** | starts with `bc1…` | starts with `tb1…` | the newest native form, written in lowercase letters and digits |
 
----
-
-## Where the project stands today
-
-![Delivery path: scope and public interface settled, first working version in review, remaining address styles planned, and independent verification planned after delivery](diagrams/non-technical/06-delivery-path.svg)
-
-- **Settled:** the proposal scope and one stateless, public-only operation; the public interface is frozen.
-- **In review:** the first working version (`p2pkh` on `mainnet` and `testnet`), with tests and a standalone example.
-- **Planned next:** `p2sh-p2wpkh` and `p2wpkh` on both networks, followed by independent verification of the whole capability.
-- **Not yet ready:** no production release has been made. Passing tests and checks do not prove a release is defect-free; review supported behavior, test vectors, dependency versions, and release status before using it where real money is at stake.
-
-Exact status, technical milestones, and next actions live in the [Execution Plan](pips/PIP-0003/EXECUTION-PLAN.md#current-state).
+All three follow the same rules: explicit inputs, exact position, and a complete address or a clear refusal. Only the final building step differs.
 
 ---
 
-## Why you can check it
+## Availability and honest limits
 
-- **Independent anchors:** results are checked against published protocol examples, fixed project test cases, tricky boundary and malformed-input cases, and comparisons with other implementations. Disagreement is investigated, never settled by majority vote.
-- **Borrowed expertise, contained:** heavy cryptographic math and standard encodings come from established libraries or runtime facilities. Their internal objects and errors do not leak into the public result.
-- **No silent fallback:** if something required is missing or misbehaves, the call ends in a defined failure rather than a guess.
-- **Honest limits:** the project is public-key-only, narrow in scope today, and still pre-release. A public extended key cannot spend funds, but it can reveal addresses and balances.
+This page explains the offer; it is not a release announcement. The project is still under development, so what is available, which combinations are supported, and what comes next can change. For exact live status and next steps, see the [Execution Plan](pips/PIP-0003/EXECUTION-PLAN.md#current-state).
+
+What stays true regardless of delivery stage:
+
+- **Results can be checked:** results are tested against published protocol examples, fixed project test cases, tricky boundary and bad-input cases, and comparisons with other implementations. Disagreement is investigated, never settled by majority vote.
+- **Borrowed expertise, kept inside:** heavy cryptographic math and standard encodings come from established libraries or runtime facilities. Their internal objects and errors never leak into the public result.
+- **No silent fallback:** if something required is missing or misbehaves, the request ends in a clear refusal rather than a guess.
+- **Narrow on purpose:** the project handles public information only. A public wallet key cannot spend funds, but it can reveal addresses and balances, so it still deserves careful handling.
+
+Before using pre-release software with real money, check the latest review, tests, dependency versions, and release notes.
 
 ---
 
 ## How this page grows
 
-When a new definition, composition, or flow is integrated, or an entry's status changes:
+When a new public definition, composition, or flow is proposed or added:
 
-1. Add or update its row in the **showcase catalog** with a plain description and snapshot status.
-2. Update the affected diagrams and their `.mmd` sources, then regenerate the SVG and PNG exports.
-3. Bump the **status snapshot** date and keep the link to the [Execution Plan](pips/PIP-0003/EXECUTION-PLAN.md#current-state) as the live source of truth.
+1. Add or update its plain-language row in the **showcase catalog**, linking the owning record for exact rules and status.
+2. Update any affected diagram `.mmd` source, then regenerate its SVG and PNG exports.
+3. Keep this page focused on what the project offers and proposes; leave availability and progress in the [Execution Plan](pips/PIP-0003/EXECUTION-PLAN.md#current-state).
 
-The owning records keep the detailed rules, contracts, evidence, and review history. This page stays a showcase: what the project offers, what it proposes next, and how a curious reader can explore it.
+The owning records keep the detailed rules, contracts, evidence, and review history. This page stays a showcase: what the project offers, what it proposes, and how a curious reader can explore it.
 
 ---
 
@@ -204,9 +181,9 @@ The owning records keep the detailed rules, contracts, evidence, and review hist
 |---|---|
 | See the project's public overview | [Root README](../README.md) |
 | Read the first capability proposal | [PIP-0003 — Public Address Derivation](pips/PIP-0003/PIP-0003.md) |
-| Understand the simplified stateless boundary | [PIP00061](pips/PIP00061/PIP00061.md) and its superseded predecessor [PIP00010](pips/PIP00010/PIP00010.md) |
+| Understand the simpler standalone boundary | [PIP00061](pips/PIP00061/PIP00061.md) and its superseded predecessor [PIP00010](pips/PIP00010/PIP00010.md) |
 | Check exact current status and next steps | [PIP-0003 Execution Plan](pips/PIP-0003/EXECUTION-PLAN.md#current-state) |
-| Inspect the frozen public PHP interface | [Public PHP API Freeze](pips/PIP-0003/M05/PUBLIC-API-FREEZE.md) |
+| Inspect method names, types, and return shapes | [Public PHP interface reference](pips/PIP-0003/M05/PUBLIC-API-FREEZE.md) |
 | Explore technical documentation, including internals | [Documentation Map](README.md) |
 
 ---
@@ -217,11 +194,10 @@ Each diagram on this page has an editable Mermaid source beside its portable SVG
 
 | Diagram | Editable source | SVG | PNG |
 |---|---|---|---|
-| Addresses without keys | [01-public-address-without-keys.mmd](diagrams/non-technical/01-public-address-without-keys.mmd) | [SVG](diagrams/non-technical/01-public-address-without-keys.svg) | [PNG](diagrams/non-technical/01-public-address-without-keys.png) |
+| Payment link flow | [01-payment-link-flow.mmd](diagrams/non-technical/01-payment-link-flow.mmd) | [SVG](diagrams/non-technical/01-payment-link-flow.svg) | [PNG](diagrams/non-technical/01-payment-link-flow.png) |
 | The offer | [02-request-and-outcome.mmd](diagrams/non-technical/02-request-and-outcome.mmd) | [SVG](diagrams/non-technical/02-request-and-outcome.svg) | [PNG](diagrams/non-technical/02-request-and-outcome.png) |
 | Who does what | [03-who-does-what.mmd](diagrams/non-technical/03-who-does-what.mmd) | [SVG](diagrams/non-technical/03-who-does-what.svg) | [PNG](diagrams/non-technical/03-who-does-what.png) |
 | Request journey | [04-request-journey.mmd](diagrams/non-technical/04-request-journey.mmd) | [SVG](diagrams/non-technical/04-request-journey.svg) | [PNG](diagrams/non-technical/04-request-journey.png) |
-| Address styles and status | [05-address-styles-status.mmd](diagrams/non-technical/05-address-styles-status.mmd) | [SVG](diagrams/non-technical/05-address-styles-status.svg) | [PNG](diagrams/non-technical/05-address-styles-status.png) |
-| Delivery path | [06-delivery-path.mmd](diagrams/non-technical/06-delivery-path.mmd) | [SVG](diagrams/non-technical/06-delivery-path.svg) | [PNG](diagrams/non-technical/06-delivery-path.png) |
+| Three address formats | [05-three-address-formats.mmd](diagrams/non-technical/05-three-address-formats.mmd) | [SVG](diagrams/non-technical/05-three-address-formats.svg) | [PNG](diagrams/non-technical/05-three-address-formats.png) |
 
 Rendered with the configured local Mermaid MCP server (`mcp-mermaid` 0.2.1, Mermaid 11.12.0, tool `generate_mermaid_diagram`, theme `default`, white background, output type `svg`, native SVG text via `htmlLabels: false`). Final SVGs and PNGs were produced with [`export_artifacts.py`](../tools/skills/diagram-artifacts/scripts/export_artifacts.py) at 1600 px width using librsvg `rsvg-convert` 2.63.4 and `pngquant` 3.0.3. Sources remain the authority for regeneration.

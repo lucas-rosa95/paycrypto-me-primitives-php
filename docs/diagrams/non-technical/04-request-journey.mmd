@@ -6,20 +6,20 @@ config:
     wrappingWidth: 300
 ---
 flowchart TB
-    REQ["A request arrives<br/>xpub · exact path<br/>network · policy"]
-    CHECK["1 · Check the request<br/>known network and policy?<br/>public key matches both?<br/>path valid and within depth?"]
-    DERIVE["2 · Follow the exact path<br/>only the steps you asked for<br/>no hidden index · no retry"]
-    FORMAT["3 · Build the address<br/>for the chosen policy"]
-    RESULT["Complete result<br/>address + network<br/>+ policy + path"]
-    FAIL["Defined failure<br/>first problem wins<br/>no partial address"]
+    REQ["A payment request arrives<br/>public wallet key · chosen position<br/>network · address format"]
+    CHECK["1 · Check the request<br/>are network and format supported?<br/>does the key match both?<br/>is the position usable?"]
+    DERIVE["2 · Follow the chosen position<br/>only the steps you asked for<br/>no guessing · no retrying another position"]
+    FORMAT["3 · Build the address<br/>in the chosen format"]
+    RESULT["Complete address<br/>with network, format<br/>and position used"]
+    FAIL["Clear refusal<br/>first problem stops the request<br/>no partial address"]
 
     REQ --> CHECK
-    CHECK -->|valid| DERIVE
-    DERIVE -->|step succeeds| FORMAT
-    FORMAT -->|valid| RESULT
-    CHECK -.->|invalid input<br/>or definition| FAIL
-    DERIVE -.->|path step refused| FAIL
-    FORMAT -.->|calculation fault| FAIL
+    CHECK -->|all agree| DERIVE
+    DERIVE -->|works| FORMAT
+    FORMAT -->|done| RESULT
+    CHECK -.->|unsupported<br/>or mismatched| FAIL
+    DERIVE -.->|position<br/>cannot be used| FAIL
+    FORMAT -.->|calculation<br/>problem| FAIL
 
     classDef request fill:#eef5ff,stroke:#3d6fb8,color:#14233b
     classDef owned fill:#eaf2ff,stroke:#2456a6,color:#14233b
