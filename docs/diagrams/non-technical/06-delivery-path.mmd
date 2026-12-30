@@ -1,0 +1,17 @@
+---
+config:
+  htmlLabels: false
+  flowchart:
+    htmlLabels: false
+    wrappingWidth: 180
+---
+flowchart LR
+    SETTLED["SETTLED<br/>PIP-0003 + PIP00061<br/>public info only<br/>no hidden state<br/>public interface frozen"]:::done
+    REVIEW["IN REVIEW NOW<br/>First working version<br/>p2pkh<br/>mainnet + testnet"]:::review
+    NEXT["PLANNED NEXT<br/>p2sh-p2wpkh + p2wpkh<br/>then independent<br/>verification"]:::planned
+
+    SETTLED --> REVIEW --> NEXT
+
+    classDef done fill:#eaf7ed,stroke:#28783b,color:#173b20
+    classDef review fill:#fff8df,stroke:#98751c,color:#47380e,stroke-width:2px
+    classDef planned fill:#f4f4f4,stroke:#7a7a7a,color:#333333,stroke-dasharray: 5 4

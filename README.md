@@ -6,6 +6,8 @@ PayCrypto.Me Primitives is a focused library for building and verifying **public
 
 > **We own the composition, not the cryptography.**
 
+> **New to the project or curious what it offers?** Start with the [Visual Showcase](docs/GUIDE-NON-TECHNICAL.md) — a plain-language, diagram-led tour of the purpose, the PIP-0003 proposal, the growing catalog of definitions, compositions and flows, and current status. It is explanatory and non-normative; the owning records linked below remain authoritative.
+
 Rather than hiding protocol behavior behind a large coin-specific abstraction, Primitives keeps key boundaries visible: protocol semantics, definitions, composition, cryptographic capabilities, and delegated implementations.
 
 ---

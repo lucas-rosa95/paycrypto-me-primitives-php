@@ -2,6 +2,8 @@
 
 Directs human and agent readers to the single owning record for each decision, review, and procedure.
 
+New to the project or curious what it offers? Start with the [Visual Showcase](GUIDE-NON-TECHNICAL.md) — a plain-language, diagram-led tour of the purpose, the PIP-0003 proposal, the growing catalog of definitions, compositions and flows, and current status. It is explanatory and non-normative; the owning records below remain authoritative.
+
 ## Repository operations
 
 - [GitLab recovery mirror](operations/gitlab-mirror.md) — synchronization policy, security settings, recovery, and local validation. Authorized activation, live runs, and independent ref comparison are recorded in [Issue #42](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/42).
@@ -12,7 +14,9 @@ Directs human and agent readers to the single owning record for each decision, r
 ```text
 README.md
 docs/
+├── GUIDE-NON-TECHNICAL.md            # Non-technical visual showcase (non-normative)
 ├── GUIDE-RELEASE.md
+├── diagrams/non-technical/           # Editable .mmd sources + SVG/PNG for the showcase
 ├── operations/gitlab-mirror.md
 ├── canonicals/
 │   ├── primitives/paycrypto-primitives-canonical-architecture-reference-v1.8.md
@@ -59,6 +63,7 @@ tools/
 
 | Question | Owning record | Current scope |
 |---|---|---|
+| Plain-language showcase for curious readers (non-normative) | [Visual Showcase](GUIDE-NON-TECHNICAL.md) | Explains purpose, PIP-0003 offer, living catalog of definitions/compositions/flows, and snapshot status; live status stays in the [Execution Plan](pips/PIP-0003/EXECUTION-PLAN.md#current-state). |
 | Approved capability and boundaries | [PIP-0003 at approved revision](https://github.com/paycrypto-me/paycrypto-me-primitives-php/blob/72c4fa1f0a2c9449a93071b55bf20f85b0008621/docs/pips/PIP-0003/PIP-0003.md) and [PIP00061 at `fb7b461`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/blob/fb7b46101c48f2a1b945ffad3e927fa8a9fb055e/docs/pips/PIP00061/PIP00061.md) (superseding [PIP00010](pips/PIP00010/PIP00010.md)) | Single stateless public-only generic address derivation boundary (account cataloging & receiving policy returned to Core per `PIP00061`). |
 | Active execution status and next gate | [Execution Plan](pips/PIP-0003/EXECUTION-PLAN.md#current-state) | M00–M05 complete. **M05 complete:** C1–C6 merged ([PR #59](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/59) at `06282e1`, [PR #67](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/67) at `13cc593`, [PR #72](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/72) at `5e134f4`, [PR #75](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/75) at `add19b3`); `PIP00061` merged ([PR #63](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/63) at `e0e8b34`); Optimized Candidate A + Issue #48 invariants merged ([PR #83](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/83) at `e5b2838`); production providers & rolling PHP policy merged ([Issue #50](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/50) / [PR #85](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/85) at `68de53c`); **Concrete Public PHP API Freeze merged** ([Issue #87](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/87) closed; [PR #88](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/88) at [`2eaf2ca`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/2eaf2caa020b03062c50571ddb9be95713c65c19), dual blind `APPROVE` at `5823a18` / `579701a`; [PUBLIC-API-FREEZE.md](pips/PIP-0003/M05/PUBLIC-API-FREEZE.md)). **Next active milestone: M06 Entry (`src/` + 7 mechanical quality gates).** |
 | Accepted protocol semantics | [M02 O01–O06](pips/PIP-0003/M02/M02-PROTOCOL.md) | Exact path without advancement, strict 6-version admission, complete nodes, and owned failures *(historical receiving `[0, index]` superseded by [PIP00061](pips/PIP00061/PIP00061.md))*. |

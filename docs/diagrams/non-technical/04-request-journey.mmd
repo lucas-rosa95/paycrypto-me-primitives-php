@@ -1,0 +1,31 @@
+---
+config:
+  htmlLabels: false
+  flowchart:
+    htmlLabels: false
+    wrappingWidth: 300
+---
+flowchart TB
+    REQ["A request arrives<br/>xpub · exact path<br/>network · policy"]
+    CHECK["1 · Check the request<br/>known network and policy?<br/>public key matches both?<br/>path valid and within depth?"]
+    DERIVE["2 · Follow the exact path<br/>only the steps you asked for<br/>no hidden index · no retry"]
+    FORMAT["3 · Build the address<br/>for the chosen policy"]
+    RESULT["Complete result<br/>address + network<br/>+ policy + path"]
+    FAIL["Defined failure<br/>first problem wins<br/>no partial address"]
+
+    REQ --> CHECK
+    CHECK -->|valid| DERIVE
+    DERIVE -->|step succeeds| FORMAT
+    FORMAT -->|valid| RESULT
+    CHECK -.->|invalid input<br/>or definition| FAIL
+    DERIVE -.->|path step refused| FAIL
+    FORMAT -.->|calculation fault| FAIL
+
+    classDef request fill:#eef5ff,stroke:#3d6fb8,color:#14233b
+    classDef owned fill:#eaf2ff,stroke:#2456a6,color:#14233b
+    classDef outcome fill:#eaf7ed,stroke:#28783b,color:#173b20
+    classDef failure fill:#fff0ee,stroke:#b33d32,color:#57231e
+    class REQ request
+    class CHECK,DERIVE,FORMAT owned
+    class RESULT outcome
+    class FAIL failure

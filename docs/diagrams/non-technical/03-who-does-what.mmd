@@ -1,0 +1,19 @@
+---
+config:
+  htmlLabels: false
+  flowchart:
+    htmlLabels: false
+    wrappingWidth: 360
+---
+flowchart TB
+    WALLET["WALLET / CUSTODY<br/>Holds seed and private keys<br/>Signs transactions<br/>Exports the public xpub"]:::private
+    APP["APP OR SITE USING IT<br/>Maps each wallet or account to its xpub<br/>Chooses the relative path (e.g. [0, index])<br/>Tracks requests, displayed addresses,<br/>and payment state"]:::app
+    PRIM["PRIMITIVES — THIS LIBRARY<br/>Checks key, network, policy and path agree<br/>Derives only the exact public path<br/>Formats the address<br/>or returns a clear failure"]:::focus
+
+    WALLET -.->|public xpub only| APP
+    APP -->|request: xpub + path + network + policy| PRIM
+    PRIM -->|complete address or clear failure| APP
+
+    classDef private fill:#f4f4f4,stroke:#7a7a7a,color:#333333,stroke-dasharray: 5 4
+    classDef app fill:#eaf7ed,stroke:#28783b,color:#173b20
+    classDef focus fill:#eaf2ff,stroke:#2456a6,color:#14233b,stroke-width:2px

@@ -1,0 +1,26 @@
+---
+config:
+  htmlLabels: false
+  flowchart:
+    htmlLabels: false
+    wrappingWidth: 360
+---
+flowchart LR
+    OWNER["Wallet owner or organization<br/>keeps seed and private keys<br/>and approves spending"]
+    SERVICE["Any product receiving payments<br/>shop · invoice · donation page · app<br/>chooses its own paths and records"]
+    PRIM["PayCrypto.Me Primitives<br/>turns public inputs into<br/>a receiving address"]
+    PAYER["Payer<br/>sends funds to that address"]
+
+    OWNER -.->|shares public xpub only| SERVICE
+    SERVICE -->|xpub + exact path + network + policy| PRIM
+    PRIM -->|complete address or clear failure| SERVICE
+    SERVICE -->|shows the address| PAYER
+
+    classDef private fill:#f4f4f4,stroke:#7a7a7a,color:#333333,stroke-dasharray: 5 4
+    classDef service fill:#eaf7ed,stroke:#28783b,color:#173b20
+    classDef focus fill:#eaf2ff,stroke:#2456a6,color:#14233b,stroke-width:2px
+    classDef payer fill:#fff8df,stroke:#98751c,color:#47380e
+    class OWNER private
+    class SERVICE service
+    class PRIM focus
+    class PAYER payer
