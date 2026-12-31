@@ -541,6 +541,7 @@ foreach ($declaredSymbols as $fqcn => $relPath) {
 /** @var list<array{class-string, string, list<string>}> $sensitiveRequirements */
 $sensitiveRequirements = [
     [DerivePublicAddress::class, 'derive', ['extendedPublicKey', 'relativePath']],
+    [PublicAddressResult::class, '__construct', ['relativePath']],
     [
         SetupDiagnostic::class,
         'create',
@@ -637,13 +638,13 @@ try {
         }
 
         $operations = [
-            'serialize()' => static fn () => serialize($obj),
-            '__serialize()' => static fn () => $obj->__serialize(),
-            '__unserialize([])' => static fn () => $obj->__unserialize([]),
-            '->serialize()' => static fn () => $obj->serialize(),
-            '->unserialize()' => static fn () => $obj->unserialize('x'),
-            'unserialize(O:)' => static fn () => unserialize('O:' . strlen($cls) . ':"' . $cls . '":0:{}'),
-            'unserialize(C:)' => static fn () => unserialize('C:' . strlen($cls) . ':"' . $cls . '":0:{}'),
+            'serialize()' => static fn() => serialize($obj),
+            '__serialize()' => static fn() => $obj->__serialize(),
+            '__unserialize([])' => static fn() => $obj->__unserialize([]),
+            '->serialize()' => static fn() => $obj->serialize(),
+            '->unserialize()' => static fn() => $obj->unserialize('x'),
+            'unserialize(O:)' => static fn() => unserialize('O:' . strlen($cls) . ':"' . $cls . '":0:{}'),
+            'unserialize(C:)' => static fn() => unserialize('C:' . strlen($cls) . ':"' . $cls . '":0:{}'),
         ];
 
         foreach ($operations as $opLabel => $op) {

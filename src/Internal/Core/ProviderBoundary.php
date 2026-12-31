@@ -14,7 +14,7 @@ namespace PayCryptoMe\Primitives\Internal\Core;
 final readonly class ProviderBoundary
 {
     /** @var array<string, array<string, true>> */
-    private const ALLOWED = [
+    private const array ALLOWED = [
         'input-admitting' => [
             'malformed_input' => true,
             'environment_failure' => true,

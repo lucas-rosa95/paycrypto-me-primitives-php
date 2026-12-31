@@ -2,6 +2,8 @@
 
 > **Status:** **FROZEN — Merged via [PR #88](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/88) at [`2eaf2ca`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/2eaf2caa020b03062c50571ddb9be95713c65c19)** (2026-12-29; dual cross-model blind `APPROVE` at `5823a18` / `579701a`; [Issue #87](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/87) closed `completed`) · **Freeze Base:** `main@fa6b77c441b80e91b767978f0edca164af5aff7e`
 >
+> **M06 Amendment ([Issue #90](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/90)):** Declarative `$provider` parameter naming on `BitcoinProviders::with*` (§3.4) and `#[\SensitiveParameter]` on `PublicAddressResult::__construct(..., array $relativePath)` (§3.2) were reconciled with the M06 implementation while preserving the frozen [`2eaf2ca`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/2eaf2caa020b03062c50571ddb9be95713c65c19) revision.
+>
 > **Governance:** [Issue #87](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/87) (M05 Stage) · [Issue #3](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/3) (Parent) · [PIP-0003](https://github.com/paycrypto-me/paycrypto-me-primitives-php/blob/72c4fa1f0a2c9449a93071b55bf20f85b0008621/docs/pips/PIP-0003/PIP-0003.md) · [PIP00061](../../PIP00061/PIP00061.md) · [Canonical v1.8](../../../canonicals/primitives/paycrypto-primitives-canonical-architecture-reference-v1.8.md)
 
 This specification freezes the concrete public PHP API, internal porting rules, engineering standards, 7 mechanical quality gates, and M06–M09 handoff obligations for `paycrypto-me/primitives`. No production `src/` files are created during M05 Freeze; M06 Entry implements these frozen contracts verbatim.
@@ -414,7 +416,7 @@ final readonly class PublicAddressResult implements \Serializable
         public string $address,
         public string $networkId,
         public string $policy,
-        public array $relativePath,
+        #[\SensitiveParameter] public array $relativePath,
     ) {}
 
     /** @return array<string, mixed> */
@@ -605,12 +607,12 @@ All 6 provider interfaces keep native `mixed` parameters (PHP forbids narrowing 
     public function base58Check(): Base58Check;
     public function segwitV0KeyHashEncoder(): ?SegwitV0KeyHashEncoder;
 
-    public function withSha256(Sha256 $p): self;
-    public function withRipemd160(Ripemd160 $p): self;
-    public function withHmacSha512(HmacSha512 $p): self;
-    public function withSecp256k1(Secp256k1PointOperations $p): self;
-    public function withBase58Check(Base58Check $p): self;
-    public function withSegwitV0KeyHashEncoder(SegwitV0KeyHashEncoder $p): self;
+    public function withSha256(Sha256 $provider): self;
+    public function withRipemd160(Ripemd160 $provider): self;
+    public function withHmacSha512(HmacSha512 $provider): self;
+    public function withSecp256k1(Secp256k1PointOperations $provider): self;
+    public function withBase58Check(Base58Check $provider): self;
+    public function withSegwitV0KeyHashEncoder(SegwitV0KeyHashEncoder $provider): self;
     ```
 
     ```php

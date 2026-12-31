@@ -22,6 +22,7 @@ final readonly class PublicAddressResult implements \Serializable
         public string $address,
         public string $networkId,
         public string $policy,
+        #[\SensitiveParameter]
         array $relativePath,
     ) {
         if (

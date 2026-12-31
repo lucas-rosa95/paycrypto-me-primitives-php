@@ -14,11 +14,11 @@ namespace PayCryptoMe\Primitives\Internal\Core;
  */
 final readonly class SetupDiagnostic
 {
-    public const MAX_ID_BYTES = 64;
-    public const MAX_OCCURRENCE_SEGMENTS = 16;
-    public const MAX_ORDINAL = 65535;
+    public const int MAX_ID_BYTES = 64;
+    public const int MAX_OCCURRENCE_SEGMENTS = 16;
+    public const int MAX_ORDINAL = 65535;
     /** @var array<string, true> */
-    public const ALLOWED_FIELDS = [
+    public const array ALLOWED_FIELDS = [
         'id' => true,
         'contract' => true,
         'inputs' => true,

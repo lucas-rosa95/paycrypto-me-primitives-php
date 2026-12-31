@@ -86,8 +86,8 @@ final class WeakCallerBoundaryTest extends TestCase
             try {
                 $service->inspectRoute($badNet, AddressPolicy::P2PKH);
                 self::fail('Expected \TypeError for inspectRoute non-NetworkDefinition.');
-            } catch (\TypeError) {
-                self::assertTrue(true);
+            } catch (\TypeError $e) {
+                self::assertStringContainsString('NetworkDefinition', $e->getMessage());
             }
         }
         foreach ([123, true, false, $stringable(AddressPolicy::P2PKH)] as $badPolicy) {
