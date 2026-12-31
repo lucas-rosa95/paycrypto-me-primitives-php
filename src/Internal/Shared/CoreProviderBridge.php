@@ -90,8 +90,8 @@ final class CoreProviderBridge
     {
         return match ($reason) {
             FailureReason::MALFORMED_INPUT => CoreFailureReason::MALFORMED_INPUT,
-            FailureReason::UNSUPPORTED_INTENT,
-            FailureReason::UNSUPPORTED_VERSION => CoreFailureReason::UNSUPPORTED_INTENT,
+            FailureReason::UNSUPPORTED_INTENT => CoreFailureReason::UNSUPPORTED_INTENT,
+            FailureReason::UNSUPPORTED_VERSION => CoreFailureReason::UNSUPPORTED_VERSION,
             FailureReason::INCOMPATIBLE_INTENT => CoreFailureReason::INCOMPATIBLE_INTENT,
             FailureReason::PATH_BOUNDS => CoreFailureReason::BOUNDS_EXCEEDED,
             FailureReason::INVALID_CHILD => CoreFailureReason::DERIVATION_REJECTED,

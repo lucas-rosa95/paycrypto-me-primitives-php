@@ -28,6 +28,7 @@ final readonly class CoreGuards
             && is_string($fn[0]) && $fn[0] !== ''
             && is_string($fn[1]) && $fn[1] !== ''
             && class_exists($fn[0])
+            && method_exists($fn[0], $fn[1])
             && is_callable($fn)
         ) {
             $rm = new \ReflectionMethod($fn[0], $fn[1]);
@@ -44,17 +45,13 @@ final readonly class CoreGuards
 
     public static function providerLabel(object $provider): string
     {
-        if (property_exists($provider, 'label')) {
-            $rp = new \ReflectionProperty($provider, 'label');
-            if ($rp->isPublic()) {
-                $val = $rp->getValue($provider);
-                if (is_string($val) && $val !== '') {
-                    return $val;
-                }
-            }
+        $label = $provider instanceof LabeledProvider ? $provider->providerLabel() : $provider::class;
+        $nulPos = strpos($label, "\0");
+        if ($nulPos !== false) {
+            $label = substr($label, 0, $nulPos);
         }
 
-        return $provider::class;
+        return $label;
     }
 
     /**

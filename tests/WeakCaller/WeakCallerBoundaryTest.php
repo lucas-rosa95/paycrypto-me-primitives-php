@@ -11,11 +11,7 @@ use PayCryptoMe\Primitives\Bitcoin\Address\NetworkDefinitions;
 use PayCryptoMe\Primitives\Failure\FailureReason;
 use PayCryptoMe\Primitives\Failure\PrimitivesException;
 use PayCryptoMe\Primitives\Failure\SetupDiagnostic;
-use PayCryptoMe\Primitives\Internal\Adapter\Runtime\PhpRuntimeHmacSha512;
-use PayCryptoMe\Primitives\Internal\Adapter\Runtime\PhpRuntimeRipemd160;
-use PayCryptoMe\Primitives\Internal\Adapter\Runtime\PhpRuntimeSha256;
-use PayCryptoMe\Primitives\Internal\Adapter\Simplito\SimplitoSecp256k1Adapter;
-use PayCryptoMe\Primitives\Internal\Adapter\Tuupola\TuupolaBase58CheckAdapter;
+use PayCryptoMe\Primitives\Provider\BitcoinProviders;
 use PayCryptoMe\Primitives\Provider\PointAdditionOutcome;
 use PHPUnit\Framework\TestCase;
 
@@ -161,14 +157,15 @@ final class WeakCallerBoundaryTest extends TestCase
         self::assertNull($diag->bindingSetId);
         self::assertNull($diag->rootCompositionId);
 
-        // PointAdditionOutcome::finite() & all runtime/vendor adapters.
+        // PointAdditionOutcome::finite() & all default runtime/vendor adapters obtained via public API.
         $g = hex2bin(self::COMPRESSED_G_HEX);
         $zero32 = str_repeat("\x00", 32);
-        $sha = new PhpRuntimeSha256();
-        $ripe = new PhpRuntimeRipemd160();
-        $hmac = new PhpRuntimeHmacSha512();
-        $ecc = new SimplitoSecp256k1Adapter();
-        $b58 = new TuupolaBase58CheckAdapter();
+        $defaults = BitcoinProviders::default();
+        $sha = $defaults->sha256();
+        $ripe = $defaults->ripemd160();
+        $hmac = $defaults->hmacSha512();
+        $ecc = $defaults->secp256k1();
+        $b58 = $defaults->base58Check();
 
         foreach ([123, true, false, $stringable($g)] as $badPoint) {
             $this->assertPrimitivesReason(

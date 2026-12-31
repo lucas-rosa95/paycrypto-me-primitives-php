@@ -86,7 +86,7 @@ final class SharedPackValidators
     ): string {
         return (is_string($val) && $port !== '' && strlen($val) === 21)
             ? $val
-            : throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
+            : throw new CoreException(CoreFailureReason::INTERNAL_FAILURE);
     }
 
     public static function bytes22(
@@ -96,7 +96,7 @@ final class SharedPackValidators
     ): string {
         return (is_string($val) && $port !== '' && strlen($val) === 22)
             ? $val
-            : throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
+            : throw new CoreException(CoreFailureReason::INTERNAL_FAILURE);
     }
 
     public static function nonEmptyString(
@@ -116,6 +116,6 @@ final class SharedPackValidators
     ): ExtendedPublicNode {
         return ($val instanceof ExtendedPublicNode && $port !== '')
             ? $val
-            : throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
+            : throw new CoreException(CoreFailureReason::INTERNAL_FAILURE);
     }
 }

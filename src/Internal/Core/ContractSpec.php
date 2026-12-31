@@ -24,7 +24,6 @@ final readonly class ContractSpec
     public array $inputRequiredSubjects;
     /** @var \Closure|(array{0: class-string, 1: string}&callable)|null */
     public \Closure|array|null $exportVerifier;
-    public bool $allowZeroStepExport;
 
     /**
      * @param array<mixed> $inputs
@@ -44,7 +43,6 @@ final readonly class ContractSpec
         array $outputTiers = [],
         array $inputRequiredSubjects = [],
         \Closure|array|null $exportVerifier = null,
-        bool $allowZeroStepExport = false,
     ) {
         $this->id = CoreIdentifiers::validateIdentifier($id, 'invalid-contract-id');
         foreach ($inputs as $p => $t) {
@@ -104,7 +102,6 @@ final readonly class ContractSpec
         $this->exportVerifier = $exportVerifier !== null
             ? CoreGuards::validateCallable($exportVerifier, 'invalid-export-verifier')
             : null;
-        $this->allowZeroStepExport = $allowZeroStepExport;
     }
 
     /** @return array<string, mixed> */

@@ -53,6 +53,8 @@
         "deps": "vendor/bin/composer-dependency-analyser --config=composer-dependency-analyser.php",
         "invariants": "php scripts/check-architecture-invariants.php",
         "spec-gates": "php scripts/check-spec-and-quality-gates.php",
+        "example": "php -d error_reporting=E_ALL -d display_errors=stderr -r 'ob_start(); require \"examples/derive-p2pkh.php\"; $out = (string) ob_get_clean(); $expected = \"mainnet p2pkh [0, 0]: 1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA\\ntestnet p2pkh [0, 0]: mgiHMN7dJsANUWwLfgbiw7hc4kR5xMjPhw\\n\"; if ($out !== $expected) { fwrite(STDERR, \"Example output mismatch.\\n\" . $out); exit(1); } echo $out;'",
+        "budget": "php -d opcache.enable_cli=0 scripts/check-memory-budget.php",
         "ci": [
             "@composer validate --strict",
             "@composer check-platform-reqs",
@@ -63,7 +65,9 @@
             "@deps",
             "@invariants",
             "@spec-gates",
-            "@test"
+            "@test",
+            "@example",
+            "@budget"
         ]
     },
     "config": {

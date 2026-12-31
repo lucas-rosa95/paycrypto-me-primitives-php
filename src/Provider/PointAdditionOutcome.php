@@ -9,6 +9,9 @@ use PayCryptoMe\Primitives\Failure\PrimitivesException;
 
 final readonly class PointAdditionOutcome implements \Serializable
 {
+    private const string ZERO_32 = "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00";
+    private const string FIELD_PRIME_BIN = "\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xfe\xff\xff\xfc\x2f";
+
     private function __construct(
         private bool $infinity,
         #[\SensitiveParameter]
@@ -24,6 +27,11 @@ final readonly class PointAdditionOutcome implements \Serializable
             || strlen($compressedPublicKey) !== 33
             || ($compressedPublicKey[0] !== "\x02" && $compressedPublicKey[0] !== "\x03")
         ) {
+            throw new PrimitivesException(FailureReason::PROVIDER_FAILURE);
+        }
+
+        $xBytes = substr($compressedPublicKey, 1, 32);
+        if (strcmp($xBytes, self::ZERO_32) <= 0 || strcmp($xBytes, self::FIELD_PRIME_BIN) >= 0) {
             throw new PrimitivesException(FailureReason::PROVIDER_FAILURE);
         }
 

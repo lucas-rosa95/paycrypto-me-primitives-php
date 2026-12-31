@@ -56,34 +56,32 @@ final readonly class DirectFrameExecutor
                 ++$paramIdx;
             }
 
+            $stepFailure = $cap->ownership === 'delegated'
+                ? CoreFailureReason::PROVIDER_FAILURE
+                : CoreFailureReason::INTERNAL_FAILURE;
+
             try {
                 $handler = $cap->handler;
                 $rawOut = $handler($resolvedIn, $resolvedParams, $wiring, $ctx);
             } catch (CoreException $e) {
                 if ($e->reason === CoreFailureReason::INVALID_DEFINITION) {
-                    throw new CoreException(
-                        $cap->ownership === 'delegated'
-                            ? CoreFailureReason::PROVIDER_FAILURE
-                            : CoreFailureReason::INTERNAL_FAILURE,
-                    );
+                    throw new CoreException($stepFailure);
                 }
 
                 throw new CoreException($e->reason, $e->detailCode);
             } catch (\Throwable) {
-                throw new CoreException(
-                    $cap->ownership === 'delegated' ? CoreFailureReason::PROVIDER_FAILURE : CoreFailureReason::INTERNAL_FAILURE,
-                );
+                throw new CoreException($stepFailure);
             }
 
             if (!is_array($rawOut)) {
-                throw new CoreException(CoreFailureReason::PROVIDER_FAILURE, 'invalid-step-output-map');
+                throw new CoreException($stepFailure, 'invalid-step-output-map');
             }
 
             $validator = $cap->outputValidator;
             $stepFrame = [];
             foreach ($cap->outputPorts as $outPort) {
                 if (!array_key_exists($outPort, $rawOut)) {
-                    throw new CoreException(CoreFailureReason::PROVIDER_FAILURE, 'missing-step-output-port');
+                    throw new CoreException($stepFailure, 'missing-step-output-port');
                 }
                 try {
                     $stepFrame[$outPort] = $validator($outPort, $rawOut[$outPort]);
@@ -94,7 +92,7 @@ final readonly class DirectFrameExecutor
 
                     throw new CoreException($e->reason, $e->detailCode);
                 } catch (\Throwable) {
-                    throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
+                    throw new CoreException($stepFailure);
                 }
             }
             $frame[$node[0]] = $stepFrame;

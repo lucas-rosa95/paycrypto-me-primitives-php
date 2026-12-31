@@ -70,7 +70,10 @@ final readonly class BoundRoute
         ksort($bindings, SORT_STRING);
         $templateKey = $spec->rootFlow . "\0" . $rootContractId . "\0" . $spec->policy . "\0" . self::encodeTargetsKey($bindings);
 
+        $maxDepthReached = 0;
+        $maxStepsReached = 0;
         if (isset($verifiedTemplateCache[$templateKey])) {
+            $fromCache = true;
             $cached = $verifiedTemplateCache[$templateKey];
             $cachedCount = count($cached['nodes']);
             $cachedMaxDepth = $cached['maxDepth'] ?? 1;
@@ -82,150 +85,143 @@ final readonly class BoundRoute
             ) {
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'resource-limit-exceeded');
             }
-            $totalNodesBudget = $workingBudget + $cachedCount;
-
-            return new self(
-                $spec->routeKey(),
-                $net,
-                $spec->policy,
-                $rootContractId,
+            $expandedNodes = $cached['nodes'];
+            $exports = $cached['outputs'];
+            $workingBudget += $cachedCount;
+        } else {
+            $fromCache = false;
+            $routeNodeBudget = 0;
+            $limitStack = [];
+            self::enforceLimitsWalk(
+                $catalogue->indexedFlows,
                 $spec->rootFlow,
-                $cached['nodes'],
-                $cached['outputs'],
-                $spec->entryAdapter,
-                $spec->resultAdapter,
+                [],
+                0,
+                $bindings,
+                $limits,
+                $routeNodeBudget,
+                $workingBudget,
+                $limitStack,
+                $maxDepthReached,
+                $maxStepsReached,
             );
-        }
+            unset($limitStack);
 
-        $routeNodeBudget = 0;
-        $limitStack = [];
-        $maxDepthReached = 0;
-        $maxStepsReached = 0;
-        self::enforceLimitsWalk(
-            $catalogue->indexedFlows,
-            $spec->rootFlow,
-            [],
-            0,
-            $bindings,
-            $limits,
-            $routeNodeBudget,
-            $workingBudget,
-            $limitStack,
-            $maxDepthReached,
-            $maxStepsReached,
-        );
-        unset($limitStack);
+            $expandedNodes = [];
+            $usedBindings = [];
+            /** @var array<string, array{0: string, 1: array<string, string>}> $reachedSubs */
+            $reachedSubs = [];
+            $rootContract = $pack->contracts[$rootContractId];
 
-        $expandedNodes = [];
-        $usedBindings = [];
-        $reachedSubs = [];
-        $rootContract = $pack->contracts[$rootContractId];
-
-        $rootInOrigins = [];
-        foreach ($rootContract->inputs as $p => $_t) {
-            $rootInOrigins[$p] = 'i' . $p;
-        }
-        $rootParamOrigins = [];
-        foreach ($rootContract->parameters as $p => $_t) {
-            $rootParamOrigins[$p] = 'p' . $p;
-        }
-
-        $exports = self::expandFlow(
-            $spec->rootFlow,
-            $catalogue->indexedFlows,
-            $pack->contracts,
-            $pack->capabilities,
-            $bindings,
-            $usedBindings,
-            $expandedNodes,
-            $reachedSubs,
-            [],
-            $rootInOrigins,
-            $rootParamOrigins,
-            [],
-        );
-        if (count($usedBindings) !== count($bindings)) {
-            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unused-occurrence-binding');
-        }
-        if ($expandedNodes === [] && !$rootContract->allowZeroStepExport) {
-            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'zero-step-not-permitted');
-        }
-
-        // Verify every reached subcomposition ONCE (cached across routes).
-        foreach ($reachedSubs as $subId => $_) {
-            $subCacheKey = $subId . "\0" . $spec->policy;
-            if (isset($verifiedSubCache[$subCacheKey])) {
-                continue;
+            $rootInOrigins = [];
+            foreach ($rootContract->inputs as $p => $_t) {
+                $rootInOrigins[$p] = 'i' . $p;
             }
-            $subFlow = $catalogue->indexedFlows[$subId];
-            $subContractId = $subFlow['contract'];
-            if (!is_string($subContractId) || !isset($pack->contracts[$subContractId])) {
-                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unknown-contract');
+            $rootParamOrigins = [];
+            foreach ($rootContract->parameters as $p => $_t) {
+                $rootParamOrigins[$p] = 'p' . $p;
             }
-            $subContract = $pack->contracts[$subContractId];
-            $subInOrigins = [];
-            foreach ($subContract->inputs as $p => $_t) {
-                $subInOrigins[$p] = 'i' . $p;
-            }
-            $subParamOrigins = [];
-            foreach ($subContract->parameters as $p => $_t) {
-                $subParamOrigins[$p] = 'p' . $p;
-            }
-            $subNodes = [];
-            $subUsed = [];
-            $subNested = [];
-            $subExports = self::expandFlow(
-                $subId,
+
+            $exports = self::expandFlow(
+                $spec->rootFlow,
                 $catalogue->indexedFlows,
                 $pack->contracts,
                 $pack->capabilities,
+                $bindings,
+                $usedBindings,
+                $expandedNodes,
+                $reachedSubs,
                 [],
-                $subUsed,
-                $subNodes,
-                $subNested,
-                [],
-                $subInOrigins,
-                $subParamOrigins,
+                $rootInOrigins,
+                $rootParamOrigins,
                 [],
             );
+            if (count($usedBindings) !== count($bindings)) {
+                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unused-occurrence-binding');
+            }
+            if ($expandedNodes === []) {
+                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'zero-step-not-permitted');
+            }
+
+            // Verify every reached subcomposition ONCE per (subId, policy, slicedBindings) (cached across routes).
+            foreach ($reachedSubs as [$subId, $slicedBindings]) {
+                $subCacheKey = $subId . "\0" . $spec->policy . "\0" . self::encodeTargetsKey($slicedBindings);
+                if (isset($verifiedSubCache[$subCacheKey])) {
+                    continue;
+                }
+                $subFlow = $catalogue->indexedFlows[$subId];
+                $subContractId = $subFlow['contract'];
+                if (!is_string($subContractId) || !isset($pack->contracts[$subContractId])) {
+                    throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unknown-contract');
+                }
+                $subContract = $pack->contracts[$subContractId];
+                $subInOrigins = [];
+                foreach ($subContract->inputs as $p => $_t) {
+                    $subInOrigins[$p] = 'i' . $p;
+                }
+                $subParamOrigins = [];
+                foreach ($subContract->parameters as $p => $_t) {
+                    $subParamOrigins[$p] = 'p' . $p;
+                }
+                $subNodes = [];
+                $subUsed = [];
+                $subNested = [];
+                $subExports = self::expandFlow(
+                    $subId,
+                    $catalogue->indexedFlows,
+                    $pack->contracts,
+                    $pack->capabilities,
+                    $slicedBindings,
+                    $subUsed,
+                    $subNodes,
+                    $subNested,
+                    [],
+                    $subInOrigins,
+                    $subParamOrigins,
+                    [],
+                );
+                self::verifyRouteLineage(
+                    $subNodes,
+                    $subExports,
+                    $subContract,
+                    $pack->capabilities,
+                    $catalogue->projections,
+                    $spec->policy,
+                    $pack->maxSecurityTier,
+                );
+                $verifiedSubCache[$subCacheKey] = true;
+                unset($subNodes, $subExports, $subUsed, $subNested);
+            }
+
+            // Verify complete expanded route DAG lineage + SecurityTier.
             self::verifyRouteLineage(
-                $subNodes,
-                $subExports,
-                $subContract,
+                $expandedNodes,
+                $exports,
+                $rootContract,
                 $pack->capabilities,
                 $catalogue->projections,
                 $spec->policy,
                 $pack->maxSecurityTier,
             );
-            $verifiedSubCache[$subCacheKey] = true;
-            unset($subNodes, $subExports, $subUsed, $subNested);
         }
 
-        // Verify complete expanded route DAG lineage + SecurityTier.
-        self::verifyRouteLineage(
-            $expandedNodes,
-            $exports,
-            $rootContract,
-            $pack->capabilities,
-            $catalogue->projections,
-            $spec->policy,
-            $pack->maxSecurityTier,
-        );
-
-        // Verify every capability's required provider contracts are bound.
+        // Verify every capability's required provider contracts are bound (runs on template cache hits too).
         foreach ($expandedNodes as $node) {
-            $desc = $pack->capabilities[$node[1]];
+            $desc = $pack->capabilities[$node[1]]
+                ?? throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unknown-capability');
             foreach ($desc->providerContracts as $reqContract) {
                 $wiring->get($reqContract);
             }
         }
 
-        $verifiedTemplateCache[$templateKey] = [
-            'nodes' => $expandedNodes,
-            'outputs' => $exports,
-            'maxDepth' => $maxDepthReached,
-            'maxSteps' => $maxStepsReached,
-        ];
+        if (!$fromCache) {
+            $verifiedTemplateCache[$templateKey] = [
+                'nodes' => $expandedNodes,
+                'outputs' => $exports,
+                'maxDepth' => $maxDepthReached,
+                'maxSteps' => $maxStepsReached,
+            ];
+        }
         $totalNodesBudget = $workingBudget;
 
         return new self(
@@ -338,25 +334,17 @@ final readonly class BoundRoute
             if (!is_array($step)) {
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-step');
             }
-            if (array_key_exists('kind', $step)) {
-                if (!is_string($step['kind'])) {
-                    throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-step');
-                }
-                $kind = $step['kind'];
-                $target = $step['target'] ?? null;
+            if (isset($step['capability']) && is_string($step['capability'])) {
+                $kind = 'capability';
+                $target = $step['capability'];
+            } elseif (isset($step['composition']) && is_string($step['composition'])) {
+                $kind = 'composition';
+                $target = $step['composition'];
+            } elseif (isset($step['intent']) && is_string($step['intent'])) {
+                $kind = 'intent';
+                $target = $step['intent'];
             } else {
-                if (isset($step['capability']) && is_string($step['capability'])) {
-                    $kind = 'capability';
-                    $target = $step['capability'];
-                } elseif (isset($step['composition']) && is_string($step['composition'])) {
-                    $kind = 'composition';
-                    $target = $step['composition'];
-                } elseif (isset($step['intent']) && is_string($step['intent'])) {
-                    $kind = 'intent';
-                    $target = $step['intent'];
-                } else {
-                    throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-step');
-                }
+                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-step');
             }
             if ($kind === 'capability') {
                 if ($routeNodes >= $limits->maxExpandedNodesPerRoute || $totalNodes >= $limits->maxTotalExpandedNodes) {
@@ -385,10 +373,8 @@ final readonly class BoundRoute
                     );
                 }
                 $childId = $bindings[$pKey];
-            } elseif ($kind === 'composition' && is_string($target)) {
-                $childId = $target;
             } else {
-                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-step-kind');
+                $childId = $target;
             }
             self::enforceLimitsWalk($flows, $childId, $childAt, $childDepth, $bindings, $limits, $routeNodes, $totalNodes, $stack, $maxDepthReached, $maxStepsReached);
         }
@@ -403,7 +389,7 @@ final readonly class BoundRoute
      * @param array<string, string> $bindings
      * @param array<string, true> $usedBindings
      * @param list<array{0: string, 1: string, 2: list<string>, 3: list<string>}> $nodes
-     * @param array<string, true> $reachedSubs
+     * @param array<string, array{0: string, 1: array<string, string>}> $reachedSubs
      * @param list<string> $at
      * @param array<string, string> $inOrigins
      * @param array<string, string> $paramOrigins
@@ -441,7 +427,7 @@ final readonly class BoundRoute
         if (!is_array($flowSteps)) {
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'steps-not-list');
         }
-        if ($flowSteps === [] && !$contract->allowZeroStepExport) {
+        if ($flowSteps === []) {
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'steps-not-nonempty-list');
         }
 
@@ -521,7 +507,18 @@ final readonly class BoundRoute
                 $childContract = $contracts[$childContractId];
             }
 
-            $reachedSubs[$childFlowId] = true;
+            $slicedBindings = [];
+            if ($bindings !== []) {
+                $childPrefix = implode("\0", $pos) . "\0";
+                $prefixLen = strlen($childPrefix);
+                foreach ($bindings as $bKey => $bComp) {
+                    if (str_starts_with($bKey, $childPrefix)) {
+                        $slicedBindings[substr($bKey, $prefixLen)] = $bComp;
+                    }
+                }
+            }
+            $subKey = $childFlowId . "\0" . self::encodeTargetsKey($slicedBindings);
+            $reachedSubs[$subKey] = [$childFlowId, $slicedBindings];
             $boundIn = self::resolveRawPortBindings($step['inputs'], array_keys($childContract->inputs), $inOrigins, $paramOrigins, $earlier);
             $boundParams = self::resolveRawPortBindings($step['parameters'], array_keys($childContract->parameters), $inOrigins, $paramOrigins, $earlier);
 

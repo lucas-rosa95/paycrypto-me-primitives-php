@@ -35,7 +35,7 @@ final class BitcoinPackOps
     ): PublicAddressResult {
         return ($val instanceof PublicAddressResult && $port !== '')
             ? $val
-            : throw new CoreException(CoreFailureReason::PROVIDER_FAILURE);
+            : throw new CoreException(CoreFailureReason::INTERNAL_FAILURE);
     }
 
     /**

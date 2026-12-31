@@ -164,6 +164,9 @@ final readonly class DerivePublicAddress implements \Serializable
         return $result;
     }
 
+    /**
+     * @throws PrimitivesException
+     */
     public function inspect(): AssemblyInspectionView
     {
         try {
@@ -180,7 +183,7 @@ final readonly class DerivePublicAddress implements \Serializable
     /**
      * Applies stages 1, 3, and 4b identically to derive().
      *
-     * @throws PrimitivesException MALFORMED_INPUT | UNSUPPORTED_INTENT | INVALID_DEFINITION
+     * @throws PrimitivesException MALFORMED_INPUT | UNSUPPORTED_INTENT | INVALID_DEFINITION | INTERNAL_FAILURE
      * @throws \TypeError if $network is not a NetworkDefinition
      */
     public function inspectRoute(NetworkDefinition $network, mixed $policy): RouteInspectionView
@@ -217,9 +220,8 @@ final readonly class DerivePublicAddress implements \Serializable
     {
         return match ($e->reason) {
             CoreFailureReason::MALFORMED_INPUT => new PrimitivesException(FailureReason::MALFORMED_INPUT),
-            CoreFailureReason::UNSUPPORTED_INTENT => $e->detailCode === 'unsupported-version'
-                ? new PrimitivesException(FailureReason::UNSUPPORTED_VERSION)
-                : new PrimitivesException(FailureReason::UNSUPPORTED_INTENT),
+            CoreFailureReason::UNSUPPORTED_INTENT => new PrimitivesException(FailureReason::UNSUPPORTED_INTENT),
+            CoreFailureReason::UNSUPPORTED_VERSION => new PrimitivesException(FailureReason::UNSUPPORTED_VERSION),
             CoreFailureReason::INCOMPATIBLE_INTENT => new PrimitivesException(FailureReason::INCOMPATIBLE_INTENT),
             CoreFailureReason::BOUNDS_EXCEEDED => new PrimitivesException(FailureReason::PATH_BOUNDS),
             CoreFailureReason::DERIVATION_REJECTED => new PrimitivesException(FailureReason::INVALID_CHILD),

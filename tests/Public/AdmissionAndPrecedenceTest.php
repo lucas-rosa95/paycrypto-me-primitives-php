@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace PayCryptoMe\Primitives\Tests;
+namespace PayCryptoMe\Primitives\Tests\Public;
 
 use PayCryptoMe\Primitives\Bitcoin\Address\AddressPolicy;
 use PayCryptoMe\Primitives\Bitcoin\Address\DerivePublicAddress;
@@ -318,6 +318,105 @@ final class AdmissionAndPrecedenceTest extends TestCase
             $this->assertDeriveFails(
                 FailureReason::MALFORMED_INPUT,
                 static fn() => $service->derive($badXpub, [0], $mainnet, AddressPolicy::P2PKH),
+            );
+        }
+    }
+
+    /**
+     * @return array<string, array{prefix: non-empty-string, versionHex: string, networkId: string}>
+     */
+    public static function privateExtendedKeysProvider(): array
+    {
+        return [
+            'mainnet xprv' => ['prefix' => 'xprv', 'versionHex' => '0488ade4', 'networkId' => 'mainnet'],
+            'mainnet yprv' => ['prefix' => 'yprv', 'versionHex' => '049d7878', 'networkId' => 'mainnet'],
+            'mainnet zprv' => ['prefix' => 'zprv', 'versionHex' => '04b2430c', 'networkId' => 'mainnet'],
+            'testnet tprv' => ['prefix' => 'tprv', 'versionHex' => '04358394', 'networkId' => 'testnet'],
+            'testnet uprv' => ['prefix' => 'uprv', 'versionHex' => '044a4e28', 'networkId' => 'testnet'],
+            'testnet vprv' => ['prefix' => 'vprv', 'versionHex' => '045f18bc', 'networkId' => 'testnet'],
+        ];
+    }
+
+    /**
+     * @param non-empty-string $prefix
+     */
+    #[DataProvider('privateExtendedKeysProvider')]
+    public function testRejectsPrivateExtendedKeysWithUnsupportedVersion(
+        string $prefix,
+        string $versionHex,
+        string $networkId,
+    ): void {
+        $service = DerivePublicAddress::default();
+        $network = NetworkDefinitions::shipped()->get($networkId);
+
+        $privatePayloadKey = $this->encodeRawExtendedKey(
+            versionHex: $versionHex,
+            depth: 0,
+            parentFp: "\x00\x00\x00\x00",
+            childNumber: 0,
+            chainCode: str_repeat("\x11", 32),
+            rawPubKeyBytes: "\x00" . str_repeat("\x22", 32),
+        );
+        self::assertStringStartsWith($prefix, $privatePayloadKey);
+
+        $this->assertDeriveFails(
+            FailureReason::UNSUPPORTED_VERSION,
+            static fn() => $service->derive($privatePayloadKey, [0], $network, AddressPolicy::P2PKH),
+        );
+
+        // Even if the 33-byte key material is a valid compressed point, Stage 6 rejects private versions first.
+        $privateVersionWithPubKey = $this->encodeRawExtendedKey(
+            versionHex: $versionHex,
+            depth: 0,
+            parentFp: "\x00\x00\x00\x00",
+            childNumber: 0,
+            chainCode: str_repeat("\x11", 32),
+            rawPubKeyBytes: $this->hexBin(self::COMPRESSED_G_HEX),
+        );
+        self::assertStringStartsWith($prefix, $privateVersionWithPubKey);
+
+        $this->assertDeriveFails(
+            FailureReason::UNSUPPORTED_VERSION,
+            static fn() => $service->derive($privateVersionWithPubKey, [0], $network, AddressPolicy::P2PKH),
+        );
+    }
+
+    public function testRejectsCorruptedBase58CheckChecksumsDirectlyThroughDerive(): void
+    {
+        $service = DerivePublicAddress::default();
+        $networks = NetworkDefinitions::shipped();
+        $mainnet = $networks->get('mainnet');
+        $testnet = $networks->get('testnet');
+
+        $flipBase58At = static fn(string $text, int $pos): string => substr($text, 0, $pos)
+            . ($text[$pos] === '1' ? '2' : '1')
+            . substr($text, $pos + 1);
+
+        $corruptedMainnetLast = $flipBase58At(self::SLIP0132_XPUB, strlen(self::SLIP0132_XPUB) - 1);
+        $corruptedMainnetMid = $flipBase58At(self::SLIP0132_XPUB, 40);
+        $corruptedTestnetLast = $flipBase58At(self::TESTNET_TPUB, strlen(self::TESTNET_TPUB) - 1);
+        $corruptedTestnetMid = $flipBase58At(self::TESTNET_TPUB, 40);
+
+        foreach ([$corruptedMainnetLast, $corruptedMainnetMid] as $badMainnet) {
+            $this->assertDeriveFails(
+                FailureReason::MALFORMED_INPUT,
+                static fn() => $service->derive($badMainnet, [0, 0], $mainnet, AddressPolicy::P2PKH),
+            );
+        }
+
+        foreach ([$corruptedTestnetLast, $corruptedTestnetMid] as $badTestnet) {
+            $this->assertDeriveFails(
+                FailureReason::MALFORMED_INPUT,
+                static fn() => $service->derive($badTestnet, [0, 0], $testnet, AddressPolicy::P2PKH),
+            );
+        }
+
+        // Forbidden non-Base58 alphabet characters ('0', 'O', 'I', 'l') also reject with MALFORMED_INPUT.
+        foreach (['0', 'O', 'I', 'l'] as $forbiddenChar) {
+            $invalidAlphabet = substr(self::SLIP0132_XPUB, 0, 10) . $forbiddenChar . substr(self::SLIP0132_XPUB, 11);
+            $this->assertDeriveFails(
+                FailureReason::MALFORMED_INPUT,
+                static fn() => $service->derive($invalidAlphabet, [0], $mainnet, AddressPolicy::P2PKH),
             );
         }
     }

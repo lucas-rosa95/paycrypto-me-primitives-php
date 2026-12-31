@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace PayCryptoMe\Primitives\Tests;
+namespace PayCryptoMe\Primitives\Tests\Internal;
 
 use PayCryptoMe\Primitives\Bitcoin\Address\AddressPolicy;
 use PayCryptoMe\Primitives\Bitcoin\Address\DerivePublicAddress;
@@ -15,6 +15,9 @@ use PayCryptoMe\Primitives\Internal\Adapter\Runtime\PhpRuntimeRipemd160;
 use PayCryptoMe\Primitives\Internal\Adapter\Runtime\PhpRuntimeSha256;
 use PayCryptoMe\Primitives\Internal\Adapter\Simplito\SimplitoSecp256k1Adapter;
 use PayCryptoMe\Primitives\Internal\Adapter\Tuupola\TuupolaBase58CheckAdapter;
+use PayCryptoMe\Primitives\Internal\Core\CoreException;
+use PayCryptoMe\Primitives\Internal\Core\CoreFailureReason;
+use PayCryptoMe\Primitives\Internal\Shared\CoreProviderBridge;
 use PayCryptoMe\Primitives\Provider\BitcoinProviders;
 use PayCryptoMe\Primitives\Provider\PointAdditionOutcome;
 use PayCryptoMe\Primitives\Tests\Support\GmpBase58CheckAdapter;
@@ -65,6 +68,24 @@ final class AdaptersAndBoundaryResilienceTest extends TestCase
             '87aa7cdea5ef619d4ff0b4241a1d6cb02379f4e2ce4ec2787ad0b30545e17cdedaa833b7d6b8a702038b274eaea3f4e4be9d914eeb61f1702e696c203a126854',
             bin2hex($hmac->mac(str_repeat("\x0b", 20), 'Hi There')),
         );
+        // RFC 4231 Test Case 2, Test Case 6 (131-byte key), Test Case 7 (131-byte key + 152-byte data).
+        self::assertSame(
+            '164b7a7bfcf819e2e395fbe73b56e0a387bd64222e831fd610270cd7ea2505549758bf75c05a994a6d034f65f8f0e6fdcaeab1a34d4a6b4b636e070a38bce737',
+            bin2hex($hmac->mac('Jefe', 'what do ya want for nothing?')),
+        );
+        self::assertSame(
+            '80b24263c7c1a3ebb71493c1dd7be8b49b46d1f41b4aeec1121b013783f8f3526b56d037e05f2598bd0fd2215d6a1e5295e64f73f63f0aec8b915a985d786598',
+            bin2hex($hmac->mac(str_repeat("\xaa", 131), 'Test Using Larger Than Block-Size Key - Hash Key First')),
+        );
+        self::assertSame(
+            'e37b6a775dc87dbaa4dfa9f96e5e3ffddebd71f8867289865df5a32d20cdc944b6022cac3c4982b10d5eeb55c3e4de15134676fb6de0446065c97440fa8c6a58',
+            bin2hex($hmac->mac(
+                str_repeat("\xaa", 131),
+                'This is a test using a larger than block-size key and a larger than block-size data. The key needs to be hashed before being used by the HMAC algorithm.',
+            )),
+        );
+        // Argument-order asymmetry: mac($a, $b) !== mac($b, $a).
+        self::assertNotSame($hmac->mac('alpha-key', 'beta-data'), $hmac->mac('beta-data', 'alpha-key'));
 
         // Empty/binary/long key handling.
         self::assertSame(64, strlen($hmac->mac('', "\x00\xff")));
@@ -259,6 +280,136 @@ final class AdaptersAndBoundaryResilienceTest extends TestCase
                 self::assertNull($e->setupDiagnostic, $label);
             }
         }
+    }
+
+    public function testProviderBoundaryInternalStageRemapsMalformedInputAndPreservesEnvironmentFailure(): void
+    {
+        $mainnet = NetworkDefinitions::shipped()->get('mainnet');
+
+        $throwMalformed = static function (): never {
+            throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
+        };
+        foreach ($this->internalStageProviderSets($throwMalformed) as $label => $providers) {
+            $service = DerivePublicAddress::withProviders($providers);
+            $this->assertFailure(
+                FailureReason::PROVIDER_FAILURE,
+                static fn() => $service->derive(self::SLIP0132_XPUB, [0], $mainnet, AddressPolicy::P2PKH),
+                "INTERNAL_STAGE malformed remap: {$label}",
+            );
+        }
+
+        $throwEnvironment = static function (): never {
+            throw new PrimitivesException(FailureReason::ENVIRONMENT_FAILURE);
+        };
+        foreach ($this->internalStageProviderSets($throwEnvironment) as $label => $providers) {
+            $service = DerivePublicAddress::withProviders($providers);
+            $this->assertFailure(
+                FailureReason::ENVIRONMENT_FAILURE,
+                static fn() => $service->derive(self::SLIP0132_XPUB, [0], $mainnet, AddressPolicy::P2PKH),
+                "INTERNAL_STAGE environment preservation: {$label}",
+            );
+        }
+    }
+
+    public function testWrongLengthAndMutatedProviderReturnsFailWithProviderFailure(): void
+    {
+        $mainnet = NetworkDefinitions::shipped()->get('mainnet');
+
+        $providerSets = [
+            '31B sha256' => BitcoinProviders::default()->withSha256(
+                new SpySha256(static fn(): string => str_repeat("\x11", 31)),
+            ),
+            '19B ripemd160' => BitcoinProviders::default()->withRipemd160(
+                new SpyRipemd160(static fn(): string => str_repeat("\x22", 19)),
+            ),
+            '63B hmacSha512' => BitcoinProviders::default()->withHmacSha512(
+                new SpyHmacSha512(static fn(): string => str_repeat("\x33", 63)),
+            ),
+            'empty base58 decode' => BitcoinProviders::default()->withBase58Check(
+                new SpyBase58Check(decodeHandler: static fn(): string => ''),
+            ),
+            'malformed base58 encode' => BitcoinProviders::default()->withBase58Check(
+                new SpyBase58Check(
+                    inner: new GmpBase58CheckAdapter(),
+                    encodeHandler: static fn(): string => 'bad-0OIl-address',
+                ),
+            ),
+            'mutated secp256k1 admit key' => BitcoinProviders::default()->withSecp256k1(
+                new SpySecp256k1(
+                    inner: new SimplitoSecp256k1Adapter(),
+                    admitHandler: static function (mixed $key): string {
+                        if (!is_string($key) || strlen($key) !== 33) {
+                            throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
+                        }
+
+                        return ($key[0] === "\x02" ? "\x03" : "\x02") . substr($key, 1);
+                    },
+                ),
+            ),
+        ];
+
+        foreach ($providerSets as $label => $providers) {
+            $service = DerivePublicAddress::withProviders($providers);
+            $this->assertFailure(
+                FailureReason::PROVIDER_FAILURE,
+                static fn() => $service->derive(self::SLIP0132_XPUB, [0], $mainnet, AddressPolicy::P2PKH),
+                $label,
+            );
+        }
+    }
+
+    public function testCoreProviderBridgePreservesUnsupportedVersionRoundTrip(): void
+    {
+        $expectedMapping = [
+            [FailureReason::MALFORMED_INPUT, CoreFailureReason::MALFORMED_INPUT],
+            [FailureReason::UNSUPPORTED_INTENT, CoreFailureReason::UNSUPPORTED_INTENT],
+            [FailureReason::UNSUPPORTED_VERSION, CoreFailureReason::UNSUPPORTED_VERSION],
+            [FailureReason::INCOMPATIBLE_INTENT, CoreFailureReason::INCOMPATIBLE_INTENT],
+            [FailureReason::PATH_BOUNDS, CoreFailureReason::BOUNDS_EXCEEDED],
+            [FailureReason::INVALID_CHILD, CoreFailureReason::DERIVATION_REJECTED],
+            [FailureReason::INVALID_DEFINITION, CoreFailureReason::INVALID_DEFINITION],
+            [FailureReason::ENVIRONMENT_FAILURE, CoreFailureReason::ENVIRONMENT_FAILURE],
+            [FailureReason::PROVIDER_FAILURE, CoreFailureReason::PROVIDER_FAILURE],
+            [FailureReason::INTERNAL_FAILURE, CoreFailureReason::INTERNAL_FAILURE],
+        ];
+
+        $caughtCount = 0;
+        foreach ($expectedMapping as [$publicReason, $coreReason]) {
+            try {
+                CoreProviderBridge::invoke(static function () use ($publicReason): never {
+                    throw new PrimitivesException($publicReason);
+                });
+            } catch (CoreException $e) {
+                ++$caughtCount;
+                self::assertSame($coreReason, $e->reason, $publicReason->value);
+            }
+        }
+        self::assertSame(count($expectedMapping), $caughtCount);
+    }
+
+    /**
+     * @param \Closure(): never $thrower
+     * @return array<string, BitcoinProviders>
+     */
+    private function internalStageProviderSets(\Closure $thrower): array
+    {
+        return [
+            'sha256' => BitcoinProviders::default()->withSha256(new SpySha256($thrower)),
+            'ripemd160' => BitcoinProviders::default()->withRipemd160(new SpyRipemd160($thrower)),
+            'hmacSha512' => BitcoinProviders::default()->withHmacSha512(new SpyHmacSha512($thrower)),
+            'base58 encode' => BitcoinProviders::default()->withBase58Check(
+                new SpyBase58Check(
+                    inner: new GmpBase58CheckAdapter(),
+                    encodeHandler: $thrower,
+                ),
+            ),
+            'secp256k1 addScalar' => BitcoinProviders::default()->withSecp256k1(
+                new SpySecp256k1(
+                    inner: new SimplitoSecp256k1Adapter(),
+                    addScalarHandler: $thrower,
+                ),
+            ),
+        ];
     }
 
     private function hexBin(string $hex): string

@@ -155,7 +155,7 @@ final class Bip32PackOps
             }
         }
         if (!$versionRecognized) {
-            throw new CoreException(CoreFailureReason::UNSUPPORTED_INTENT, 'unsupported-version');
+            throw new CoreException(CoreFailureReason::UNSUPPORTED_VERSION);
         }
 
         // Stage 7: Secp256k1 point admission BEFORE network/policy compatibility.

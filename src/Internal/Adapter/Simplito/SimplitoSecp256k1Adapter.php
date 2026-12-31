@@ -33,7 +33,12 @@ final class SimplitoSecp256k1Adapter implements Secp256k1PointOperations
 
     public static function assertAvailable(): void
     {
-        if (!extension_loaded('gmp') || !class_exists(\Elliptic\EC::class) || !class_exists(\BN\BN::class)) {
+        if (
+            !extension_loaded('gmp')
+            || !class_exists(\GMP::class, false)
+            || !class_exists(\Elliptic\EC::class)
+            || !class_exists(\BN\BN::class)
+        ) {
             throw new PrimitivesException(FailureReason::ENVIRONMENT_FAILURE);
         }
     }
@@ -121,8 +126,12 @@ final class SimplitoSecp256k1Adapter implements Secp256k1PointOperations
             throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
         }
 
+        $ec = $this->ec();
+
         try {
-            $key = $this->ec()->keyFromPublic($hex, 'hex');
+            $key = $ec->keyFromPublic($hex, 'hex');
+        } catch (PrimitivesException $e) {
+            throw $e;
         } catch (\Exception $error) {
             if ($error::class === \Exception::class && $error->getMessage() === 'Invalid point') {
                 throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
@@ -183,7 +192,12 @@ final class SimplitoSecp256k1Adapter implements Secp256k1PointOperations
     private function ec(): \Elliptic\EC
     {
         if ($this->ec === null) {
-            if (!extension_loaded('gmp') || !class_exists(\Elliptic\EC::class) || !class_exists(\BN\BN::class)) {
+            if (
+                !extension_loaded('gmp')
+                || !class_exists(\GMP::class, false)
+                || !class_exists(\Elliptic\EC::class)
+                || !class_exists(\BN\BN::class)
+            ) {
                 throw new PrimitivesException(FailureReason::ENVIRONMENT_FAILURE);
             }
             try {

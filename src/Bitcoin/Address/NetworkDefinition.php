@@ -16,7 +16,7 @@ final readonly class NetworkDefinition implements \Serializable
     private array $publicVersionsHex;
     /** @var array<string, string> policy => 4-byte raw version */
     private array $policyToVersionBytes;
-    /** @var array<string, string> 4-byte raw version => policy */
+    /** @var array<string, string> "\x00"-prefixed 4-byte raw version => policy */
     private array $versionBytesToPolicy;
 
     /**
@@ -197,15 +197,16 @@ final readonly class NetworkDefinition implements \Serializable
                     SetupDiagnostic::create(code: 'invalid-public-version-entry', field: 'entries', entryIndex: $pvOrdinal),
                 );
             }
-            // Keying on 4 raw binary bytes avoids PHP numeric-string array-key coercion on all-decimal hex (e.g. '12345678').
-            if (isset($policyToBytes[$policy]) || isset($bytesToPolicy[$verBytes])) {
+            // Prefixing with "\x00" prevents PHP numeric-string array-key coercion even for ASCII-digit 4-byte binaries like '31323334' ("1234").
+            $verKey = "\x00" . $verBytes;
+            if (isset($policyToBytes[$policy]) || isset($bytesToPolicy[$verKey])) {
                 throw new PrimitivesException(
                     FailureReason::INVALID_DEFINITION,
                     SetupDiagnostic::create(code: 'duplicate-public-version-mapping', field: 'entries', entryIndex: $pvOrdinal),
                 );
             }
             $policyToBytes[$policy] = $verBytes;
-            $bytesToPolicy[$verBytes] = $policy;
+            $bytesToPolicy[$verKey] = $policy;
             $versionPairs[] = [$verHex, $policy];
         }
 
@@ -270,7 +271,7 @@ final readonly class NetworkDefinition implements \Serializable
             throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
         }
 
-        return $this->versionBytesToPolicy[$versionBytes] ?? null;
+        return $this->versionBytesToPolicy["\x00" . $versionBytes] ?? null;
     }
 
     /**

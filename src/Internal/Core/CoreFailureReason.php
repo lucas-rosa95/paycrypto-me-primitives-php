@@ -11,6 +11,7 @@ enum CoreFailureReason: string
 {
     case MALFORMED_INPUT = 'malformed_input';
     case UNSUPPORTED_INTENT = 'unsupported_intent';
+    case UNSUPPORTED_VERSION = 'unsupported_version';
     case INCOMPATIBLE_INTENT = 'incompatible_intent';
     case INVALID_DEFINITION = 'invalid_definition';
     case DERIVATION_REJECTED = 'derivation_rejected';

@@ -3,12 +3,9 @@
 declare(strict_types=1);
 
 use ShipMonk\ComposerDependencyAnalyser\Config\Configuration;
-use ShipMonk\ComposerDependencyAnalyser\Config\ErrorType;
 
+// SimplitoSecp256k1Adapter references \GMP::class directly so ext-gmp is detected in src/.
 return (new Configuration())
     ->disableComposerAutoloadPathScan()
     ->addPathToScan(__DIR__ . '/src', isDev: false)
-    ->addPathToScan(__DIR__ . '/tests', isDev: true)
-    // Issue #50: simplito/elliptic-php requires GMP via simplito/bn-php; src/ has no direct gmp_* call,
-    // while tests/Support/GmpBase58CheckAdapter uses gmp_* directly.
-    ->ignoreErrorsOnExtension('ext-gmp', [ErrorType::PROD_DEPENDENCY_ONLY_IN_DEV]);
+    ->addPathToScan(__DIR__ . '/tests', isDev: true);

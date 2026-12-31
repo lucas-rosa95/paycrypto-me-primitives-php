@@ -2,14 +2,13 @@
 
 declare(strict_types=1);
 
-namespace PayCryptoMe\Primitives\Tests;
+namespace PayCryptoMe\Primitives\Tests\Public;
 
 use PayCryptoMe\Primitives\Bitcoin\Address\AddressPolicy;
 use PayCryptoMe\Primitives\Bitcoin\Address\DerivePublicAddress;
 use PayCryptoMe\Primitives\Bitcoin\Address\NetworkDefinitions;
 use PayCryptoMe\Primitives\Failure\FailureReason;
 use PayCryptoMe\Primitives\Failure\PrimitivesException;
-use PayCryptoMe\Primitives\Internal\Adapter\Simplito\SimplitoSecp256k1Adapter;
 use PayCryptoMe\Primitives\Provider\BitcoinProviders;
 use PayCryptoMe\Primitives\Provider\PointAdditionOutcome;
 use PayCryptoMe\Primitives\Tests\Support\GmpBase58CheckAdapter;
@@ -173,8 +172,9 @@ final class PublicAddressDerivationTest extends TestCase
 
     public function testRealAdapterSwapWithGmpBase58AndSpiedSimplitoSingleCallPerStep(): void
     {
-        $eccSpy = new SpySecp256k1(inner: new SimplitoSecp256k1Adapter());
-        $providers = BitcoinProviders::default()
+        $defaults = BitcoinProviders::default();
+        $eccSpy = new SpySecp256k1(inner: $defaults->secp256k1());
+        $providers = $defaults
             ->withBase58Check(new GmpBase58CheckAdapter())
             ->withSecp256k1($eccSpy);
         $service = DerivePublicAddress::withProviders($providers);
@@ -200,13 +200,13 @@ final class PublicAddressDerivationTest extends TestCase
 
         // Prove zero silent fallback when Simplito path faults.
         $failingEcc = new SpySecp256k1(
-            inner: new SimplitoSecp256k1Adapter(),
+            inner: $defaults->secp256k1(),
             addScalarHandler: static function (): PointAdditionOutcome {
                 throw new \RuntimeException('simulated ecc failure');
             },
         );
         $failingService = DerivePublicAddress::withProviders(
-            BitcoinProviders::default()->withSecp256k1($failingEcc),
+            $defaults->withSecp256k1($failingEcc),
         );
 
         try {
@@ -223,7 +223,8 @@ final class PublicAddressDerivationTest extends TestCase
     {
         $zeroTweak = str_repeat("\x00", 32);
         $updatedChainCode = str_repeat("\xab", 32);
-        $realHmac = new \PayCryptoMe\Primitives\Internal\Adapter\Runtime\PhpRuntimeHmacSha512();
+        $defaults = BitcoinProviders::default();
+        $realHmac = $defaults->hmacSha512();
 
         $hmacSpy = new SpyHmacSha512(
             static function (mixed $key, mixed $data, int $callIndex) use ($zeroTweak, $updatedChainCode, $realHmac): string {
@@ -236,7 +237,7 @@ final class PublicAddressDerivationTest extends TestCase
         );
 
         $service = DerivePublicAddress::withProviders(
-            BitcoinProviders::default()->withHmacSha512($hmacSpy),
+            $defaults->withHmacSha512($hmacSpy),
         );
         $mainnet = NetworkDefinitions::shipped()->get('mainnet');
 
@@ -286,7 +287,8 @@ final class PublicAddressDerivationTest extends TestCase
     {
         $nBytes = hex2bin(self::SECP256K1_N_HEX);
         self::assertIsString($nBytes);
-        $realHmac = new \PayCryptoMe\Primitives\Internal\Adapter\Runtime\PhpRuntimeHmacSha512();
+        $defaults = BitcoinProviders::default();
+        $realHmac = $defaults->hmacSha512();
 
         $hmacSpy = new SpyHmacSha512(
             static function (mixed $key, mixed $data, int $callIndex) use ($failAtStep, $nBytes, $realHmac): string {
@@ -297,10 +299,10 @@ final class PublicAddressDerivationTest extends TestCase
                 return $realHmac->mac($key, $data);
             },
         );
-        $eccSpy = new SpySecp256k1(inner: new SimplitoSecp256k1Adapter());
+        $eccSpy = new SpySecp256k1(inner: $defaults->secp256k1());
 
         $service = DerivePublicAddress::withProviders(
-            BitcoinProviders::default()
+            $defaults
                 ->withHmacSha512($hmacSpy)
                 ->withSecp256k1($eccSpy),
         );
@@ -319,7 +321,8 @@ final class PublicAddressDerivationTest extends TestCase
     #[DataProvider('stepPositionsProvider')]
     public function testConfirmedInfinityThrowsInvalidChildWithoutAdvancing(int $failAtStep): void
     {
-        $realEcc = new SimplitoSecp256k1Adapter();
+        $defaults = BitcoinProviders::default();
+        $realEcc = $defaults->secp256k1();
         $eccSpy = new SpySecp256k1(
             inner: $realEcc,
             addScalarHandler: static function (mixed $pub, mixed $tweak, int $callIndex) use ($failAtStep, $realEcc): PointAdditionOutcome {
@@ -333,7 +336,7 @@ final class PublicAddressDerivationTest extends TestCase
         $hmacSpy = new SpyHmacSha512();
 
         $service = DerivePublicAddress::withProviders(
-            BitcoinProviders::default()
+            $defaults
                 ->withHmacSha512($hmacSpy)
                 ->withSecp256k1($eccSpy),
         );

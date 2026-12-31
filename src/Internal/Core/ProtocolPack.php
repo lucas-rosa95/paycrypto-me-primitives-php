@@ -33,7 +33,7 @@ final readonly class ProtocolPack
      * @param array<mixed> $networks
      * @param array<mixed> $capabilities
      * @param array<mixed> $contracts
-     * @param array<string, array<string, string>> $projections
+     * @param array<mixed> $projections
      * @param array<mixed> $flows
      * @param array<mixed> $routeSpecs
      * @param array<string, class-string> $requiredProviderContracts
@@ -105,7 +105,22 @@ final readonly class ProtocolPack
             $cleanRoutes[] = $spec;
         }
 
-        $this->projections = CoreDetacher::detachIfAliased($projections);
+        $cleanProjections = [];
+        foreach ($projections as $sourceType => $fieldMap) {
+            $validSourceType = CoreIdentifiers::validateIdentifier($sourceType, 'invalid-projection-type');
+            if (!is_array($fieldMap)) {
+                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-projection-map');
+            }
+            $cleanFields = [];
+            foreach ($fieldMap as $fieldName => $targetType) {
+                $validFieldName = CoreIdentifiers::validateIdentifier($fieldName, 'invalid-projection-field');
+                $validTargetType = CoreIdentifiers::validateIdentifier($targetType, 'invalid-projection-target');
+                $cleanFields[$validFieldName] = $validTargetType;
+            }
+            $cleanProjections[$validSourceType] = $cleanFields;
+        }
+
+        $this->projections = $cleanProjections;
         $this->flows = CoreDetacher::detachIfAliased($flows);
         $this->routeSpecs = $cleanRoutes;
         $this->requiredProviderContracts = CoreDetacher::detachIfAliased($requiredProviderContracts);

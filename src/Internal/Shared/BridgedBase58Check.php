@@ -4,19 +4,19 @@ declare(strict_types=1);
 
 namespace PayCryptoMe\Primitives\Internal\Shared;
 
-use PayCryptoMe\Primitives\Internal\Core\CoreGuards;
+use PayCryptoMe\Primitives\Internal\Core\LabeledProvider;
 use PayCryptoMe\Primitives\Provider\Base58Check;
 
 /**
  * @internal
  */
-final readonly class BridgedBase58Check implements Base58Check
+final readonly class BridgedBase58Check implements Base58Check, LabeledProvider
 {
-    public string $label;
+    public function __construct(private Base58Check $inner) {}
 
-    public function __construct(private Base58Check $inner)
+    public function providerLabel(): string
     {
-        $this->label = CoreGuards::providerLabel($inner);
+        return $this->inner::class;
     }
 
     public function decode(

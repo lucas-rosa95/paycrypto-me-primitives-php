@@ -4,19 +4,19 @@ declare(strict_types=1);
 
 namespace PayCryptoMe\Primitives\Internal\Shared;
 
-use PayCryptoMe\Primitives\Internal\Core\CoreGuards;
+use PayCryptoMe\Primitives\Internal\Core\LabeledProvider;
 use PayCryptoMe\Primitives\Provider\Sha256;
 
 /**
  * @internal
  */
-final readonly class BridgedSha256 implements Sha256
+final readonly class BridgedSha256 implements Sha256, LabeledProvider
 {
-    public string $label;
+    public function __construct(private Sha256 $inner) {}
 
-    public function __construct(private Sha256 $inner)
+    public function providerLabel(): string
     {
-        $this->label = CoreGuards::providerLabel($inner);
+        return $this->inner::class;
     }
 
     public function hash(

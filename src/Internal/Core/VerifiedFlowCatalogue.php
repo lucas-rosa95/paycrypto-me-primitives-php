@@ -9,6 +9,24 @@ namespace PayCryptoMe\Primitives\Internal\Core;
  */
 final readonly class VerifiedFlowCatalogue
 {
+    /** @var array<string, true> */
+    private const array ALLOWED_FLOW_KEYS = [
+        'id' => true,
+        'contract' => true,
+        'steps' => true,
+        'outputs' => true,
+    ];
+
+    /** @var array<string, true> */
+    private const array ALLOWED_STEP_KEYS = [
+        'id' => true,
+        'inputs' => true,
+        'parameters' => true,
+        'capability' => true,
+        'composition' => true,
+        'intent' => true,
+    ];
+
     /**
      * @param array<string, ProtocolNetworkDefinition> $networksById
      * @param array<string, array<string, mixed>> $indexedFlows
@@ -142,6 +160,19 @@ final readonly class VerifiedFlowCatalogue
                 ),
             );
         }
+        foreach (array_keys($rawFlow) as $flowKey) {
+            if (!is_string($flowKey) || !isset(self::ALLOWED_FLOW_KEYS[$flowKey])) {
+                throw new CoreException(
+                    CoreFailureReason::INVALID_DEFINITION,
+                    'unknown-flow-field',
+                    SetupDiagnostic::create(
+                        code: 'unknown-flow-field',
+                        compositionId: $flowId,
+                        entryIndex: $entryOrdinal,
+                    ),
+                );
+            }
+        }
         $contractId = CoreIdentifiers::validateIdentifier($rawFlow['contract'] ?? null, 'invalid-contract-id');
         if (!isset($contracts[$contractId])) {
             throw new CoreException(
@@ -174,6 +205,21 @@ final readonly class VerifiedFlowCatalogue
                     'step-not-array',
                     SetupDiagnostic::create(code: 'step-not-array', compositionId: $flowId, field: 'steps', entryIndex: $entryOrdinal, stepOrdinal: $stepOrdinal),
                 );
+            }
+            foreach (array_keys($rawStep) as $stepKey) {
+                if (!is_string($stepKey) || !isset(self::ALLOWED_STEP_KEYS[$stepKey])) {
+                    throw new CoreException(
+                        CoreFailureReason::INVALID_DEFINITION,
+                        'unknown-step-field',
+                        SetupDiagnostic::create(
+                            code: 'unknown-step-field',
+                            compositionId: $flowId,
+                            field: 'steps',
+                            entryIndex: $entryOrdinal,
+                            stepOrdinal: $stepOrdinal,
+                        ),
+                    );
+                }
             }
             if (!array_key_exists('inputs', $rawStep) || !is_array($rawStep['inputs'])
                 || !array_key_exists('parameters', $rawStep) || !is_array($rawStep['parameters'])

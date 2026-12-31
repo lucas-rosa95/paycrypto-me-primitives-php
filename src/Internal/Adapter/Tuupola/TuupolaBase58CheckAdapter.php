@@ -18,16 +18,23 @@ use PayCryptoMe\Primitives\Provider\Base58Check;
  *
  * @internal
  */
-final readonly class TuupolaBase58CheckAdapter implements Base58Check
+final class TuupolaBase58CheckAdapter implements Base58Check
 {
+    private ?\Tuupola\Base58 $rawBase58 = null;
+
     public function __construct(
-        private ?\Closure $checkedDecodeOverride = null,
-        private ?\Closure $encodeOverride = null,
+        private readonly ?\Closure $checkedDecodeOverride = null,
+        private readonly ?\Closure $encodeOverride = null,
     ) {}
 
     public static function assertAvailable(): void
     {
-        if (!class_exists(\Tuupola\Base58::class) || !class_exists(\Tuupola\Base58\PhpEncoder::class)) {
+        if (
+            !extension_loaded('hash')
+            || !in_array('sha256', hash_algos(), true)
+            || !class_exists(\Tuupola\Base58::class)
+            || !class_exists(\Tuupola\Base58\PhpEncoder::class)
+        ) {
             throw new PrimitivesException(FailureReason::ENVIRONMENT_FAILURE);
         }
     }
@@ -39,15 +46,11 @@ final readonly class TuupolaBase58CheckAdapter implements Base58Check
         if (!is_string($text) || $text === '' || strlen($text) > 160) {
             throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
         }
-        if (!class_exists(\Tuupola\Base58::class) || !class_exists(\Tuupola\Base58\PhpEncoder::class)) {
-            throw new PrimitivesException(FailureReason::ENVIRONMENT_FAILURE);
-        }
+        self::assertAvailable();
+
+        $rawBase58 = $this->rawBase58();
 
         try {
-            $rawBase58 = new \Tuupola\Base58([
-                'characters' => \Tuupola\Base58::BITCOIN,
-                'encoder' => new \Tuupola\Base58\PhpEncoder(['characters' => \Tuupola\Base58::BITCOIN]),
-            ]);
             $raw = $rawBase58->decode($text);
         } catch (\InvalidArgumentException) {
             throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
@@ -60,12 +63,17 @@ final readonly class TuupolaBase58CheckAdapter implements Base58Check
         }
 
         $first = ord($raw[0]);
-        $checked = new \Tuupola\Base58\PhpEncoder([
-            'characters' => \Tuupola\Base58::BITCOIN,
-            'check' => true,
-            'version' => $first,
-        ]);
         $payload = substr($raw, 0, -4);
+
+        try {
+            $checked = new \Tuupola\Base58\PhpEncoder([
+                'characters' => \Tuupola\Base58::BITCOIN,
+                'check' => true,
+                'version' => $first,
+            ]);
+        } catch (\Throwable) {
+            throw new PrimitivesException(FailureReason::PROVIDER_FAILURE);
+        }
 
         try {
             $body = $this->checkedDecodeOverride !== null
@@ -99,9 +107,7 @@ final readonly class TuupolaBase58CheckAdapter implements Base58Check
         if (!is_string($payload) || $payload === '' || strlen($payload) > 78) {
             throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
         }
-        if (!class_exists(\Tuupola\Base58::class) || !class_exists(\Tuupola\Base58\PhpEncoder::class)) {
-            throw new PrimitivesException(FailureReason::ENVIRONMENT_FAILURE);
-        }
+        self::assertAvailable();
 
         try {
             $checked = new \Tuupola\Base58\PhpEncoder([
@@ -128,5 +134,21 @@ final readonly class TuupolaBase58CheckAdapter implements Base58Check
         }
 
         return $text;
+    }
+
+    private function rawBase58(): \Tuupola\Base58
+    {
+        if ($this->rawBase58 === null) {
+            try {
+                $this->rawBase58 = new \Tuupola\Base58([
+                    'characters' => \Tuupola\Base58::BITCOIN,
+                    'encoder' => new \Tuupola\Base58\PhpEncoder(['characters' => \Tuupola\Base58::BITCOIN]),
+                ]);
+            } catch (\Throwable) {
+                throw new PrimitivesException(FailureReason::PROVIDER_FAILURE);
+            }
+        }
+
+        return $this->rawBase58;
     }
 }

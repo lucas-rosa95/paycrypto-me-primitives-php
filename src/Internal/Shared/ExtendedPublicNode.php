@@ -43,7 +43,7 @@ final readonly class ExtendedPublicNode implements FieldProjectable
             || strlen($publicKey) !== 33
             || ($publicKey[0] !== "\x02" && $publicKey[0] !== "\x03")
         ) {
-            throw new CoreException(CoreFailureReason::MALFORMED_INPUT, 'invalid-extended-public-node');
+            throw new CoreException(CoreFailureReason::INTERNAL_FAILURE, 'invalid-extended-public-node');
         }
         $this->version = $version;
         $this->depth = $depth;
