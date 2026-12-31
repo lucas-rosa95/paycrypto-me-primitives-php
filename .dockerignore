@@ -1,5 +1,12 @@
 .git
 .github
 vendor
+archives
+skills/system
+.env
+composer.lock
 .phpunit.cache
+.phpunit.result.cache
 .phpstan.cache
+.deptrac.cache
+.php-cs-fixer.cache

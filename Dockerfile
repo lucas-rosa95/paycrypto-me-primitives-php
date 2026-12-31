@@ -11,7 +11,8 @@ FROM ${PHP_IMAGE}
 COPY --from=composer /usr/bin/composer /usr/local/bin/composer
 
 RUN apt-get update \
-    && apt-get install --yes --no-install-recommends git unzip \
+    && apt-get install --yes --no-install-recommends git libgmp-dev unzip \
+    && docker-php-ext-install gmp \
     && rm -rf /var/lib/apt/lists/*
 
 # Match the usual host developer UID to keep bind-mounted vendor/ writable.

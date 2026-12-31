@@ -16,28 +16,40 @@ jobs:
           persist-credentials: false
       - name: Test mirror policy without network or credentials
         run: python3 scripts/test-mirror-gitlab.py
+  release-hygiene:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Check release documentation and archive
+        run: bash scripts/check-release.sh
   runtimes:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - id: matrix
         run: echo "matrix=$(bash scripts/php-images.sh --matrix)" >> "$GITHUB_OUTPUT"
   quality:
     needs: runtimes
     name: PHP ${{ matrix.php }} quality checks
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.runtimes.outputs.matrix) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Build development image
         run: docker compose build --build-arg 'PHP_IMAGE=${{ matrix.image }}' app
       - name: Install Composer dependencies
         run: docker compose run --rm --user "$(id -u):$(id -g)" -e COMPOSER_HOME=/tmp/composer app composer install --no-interaction --prefer-dist
       - name: Run quality suite
         run: docker compose run --rm --user "$(id -u):$(id -g)" -e COMPOSER_HOME=/tmp/composer app composer ci
-      - name: Check release documentation and archive
-        run: bash scripts/check-release.sh
+      - name: Verify --no-dev dist archive consumer smoke
+        run: docker compose run --rm --user "$(id -u):$(id -g)" -e COMPOSER_HOME=/tmp/composer app bash scripts/check-consumer-dist.sh
