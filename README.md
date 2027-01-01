@@ -10,6 +10,48 @@ Rather than hiding protocol behavior behind a large coin-specific abstraction, P
 
 ---
 
+## Quickstart
+
+**Requirements:** 64-bit PHP `^8.3` with `ext-gmp`, `ext-hash`, and `ext-ctype`.
+
+```bash
+composer require paycrypto-me/primitives
+```
+
+Derive a deterministic Bitcoin public address and handle domain failures explicitly:
+
+```php
+use PayCryptoMe\Primitives\Bitcoin\Address\{AddressPolicy, BitcoinNetwork, DerivePublicAddress};
+use PayCryptoMe\Primitives\Failure\{FailureReason, PrimitivesException};
+
+$xpub = 'xpub6BosfCnifzxcFwrSzQiqu2DBVTshkCXacvNsWGYJVVhhawA7d4R5WSWGFNbi8Aw6ZRc1brxMyWMzG3DSSSSoekkudhUd9yLb6qx39T9nMdj';
+
+try {
+    $result = DerivePublicAddress::default()->derive($xpub, [0, 0], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH);
+    echo $result->address; // e.g. 1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA
+} catch (PrimitivesException $e) {
+    $action = match ($e->reason) {
+        FailureReason::MALFORMED_INPUT, FailureReason::UNSUPPORTED_VERSION, FailureReason::INCOMPATIBLE_INTENT => 'reject_key',
+        FailureReason::PATH_BOUNDS, FailureReason::INVALID_CHILD => 'reject_path',
+        default => 'system_or_policy_error',
+    };
+}
+```
+
+Swap any delegated provider explicitly without altering protocol composition:
+
+```php
+use PayCryptoMe\Primitives\Bitcoin\Address\DerivePublicAddress;
+use PayCryptoMe\Primitives\Provider\{Base58Check, BitcoinProviders};
+
+/** @var Base58Check $custom Your Base58Check implementation. */
+$service = DerivePublicAddress::withProviders(BitcoinProviders::default()->withBase58Check($custom));
+```
+
+Run the standalone repository example with `php examples/derive-p2pkh.php`.
+
+---
+
 ## Why this project exists
 
 Cryptocurrency payment infrastructure often forces an uncomfortable trade-off: depend on a monolithic library far broader than needed, duplicate protocol layers per coin, or trust opaque wallet logic. Primitives takes a different path:
@@ -186,7 +228,7 @@ Primitives serves four audiences without becoming an exhaustive coin catalog: pa
 
 ## Project status
 
-The architecture is being established deliberately before production release. **PIP-0003 M05 is complete**: the **Concrete Public PHP API** is frozen in [docs/pips/PIP-0003/M05/PUBLIC-API-FREEZE.md](docs/pips/PIP-0003/M05/PUBLIC-API-FREEZE.md) ([Issue #87](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/87) closed; [PR #88](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/88) merged at [`2eaf2ca`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/2eaf2caa020b03062c50571ddb9be95713c65c19)), following C1–C6 ([PR #67](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/67) / [PR #72](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/72) / [PR #75](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/75)), approved [PIP00061](docs/pips/PIP00061/PIP00061.md) ([PR #63](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/63)), Optimized Candidate A + Issue #48 invariants ([PR #83](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/83) at [`e5b2838`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/e5b283819746048eca28dc7607b8e4ec7c73da69)), and provider + rolling PHP selection ([PR #85](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/85) at [`68de53c`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/68de53c1804329440c22d5d8478897fc83bacf66)). **M06 is in review** ([Issue #90](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/90) / [PR #91](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/91): `p2pkh` on `mainnet`/`testnet` in `src/`, 7 mechanical quality gates, `Q01–Q12` qualification suite, and `examples/derive-p2pkh.php`; see the [Execution Plan](./docs/pips/PIP-0003/EXECUTION-PLAN.md)).
+The architecture is being established deliberately before production release. **PIP-0003 M06 is complete & merged** ([Issue #90](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/90) closed; [PR #91](https://github.com/paycrypto-me/paycrypto-me-primitives-php/pull/91) merged at [`8d4d74d`](https://github.com/paycrypto-me/paycrypto-me-primitives-php/commit/8d4d74df79e6d8643a7421e18e0d4b7f927e04ce): `p2pkh` on `mainnet`/`testnet` in `src/`, mechanical quality gates, `Q01–Q12` qualification suite, and `examples/derive-p2pkh.php`). **Wave 2 (Public API DX hardening)** is active under [Issue #94](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/94); see the [Execution Plan](./docs/pips/PIP-0003/EXECUTION-PLAN.md#current-state) for the sole living milestone status and roadmap.
 
 - **Authoritative internals:** [canonical architecture v1.8](./docs/canonicals/primitives/paycrypto-primitives-canonical-architecture-reference-v1.8.md).
 - **PIP locations:** active PIPs live under `docs/pips/`; closed PIP workspaces are archived locally under the ignored project-root `archives/pips/` (with Git history as durable shared recovery) per [PIP Specification v1.0](./docs/specifications/paycrypto-pip-specification-v1.0.md#91-archival-eligibility-and-timing).
@@ -208,7 +250,7 @@ docker compose run --rm app composer ci
 CI (local and GitHub Actions) tests real PHP `8.3`, `8.4`, and `8.5` runtimes across all 7 mechanical gates: Composer metadata/platform checks, PHP lint, PHP-CS-Fixer (`@PER-CS2.0`), PHPStan (`max` + `strict-rules`), Deptrac, ShipMonk dependency analysis, architecture invariants (`scripts/check-architecture-invariants.php`), and PHPUnit (`10.5` strict). Run the standalone local example with `php examples/derive-p2pkh.php`.
 
 - **Releases:** follow [docs/GUIDE-RELEASE.md](docs/GUIDE-RELEASE.md). Preview after committing on `main` with `bash scripts/release.sh -v 0.1.0 --git --dry-run`.
-- **Provisional naming:** Composer package `paycrypto-me/primitives` and PSR-4 namespace `PayCryptoMe\Primitives\` are frozen in the [Concrete Public PHP API Freeze](docs/pips/PIP-0003/M05/PUBLIC-API-FREEZE.md), while package-name registration remains provisional until Packagist registration is confirmed.
+- **Provisional naming:** Composer package `paycrypto-me/primitives` and PSR-4 namespace `PayCryptoMe\Primitives\` are established in `composer.json` (originating from the historical [M05 Public API Freeze](docs/pips/PIP-0003/M05/PUBLIC-API-FREEZE.md) checkpoint and governed live by `public-api-manifest.json` under [Issue #94](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/94)), while package-name registration remains provisional until Packagist registration is confirmed.
 
 ---
 
