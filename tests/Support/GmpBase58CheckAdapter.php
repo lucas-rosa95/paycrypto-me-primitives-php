@@ -14,11 +14,10 @@ final readonly class GmpBase58CheckAdapter implements Base58Check
 
     public function decode(
         #[\SensitiveParameter]
-        mixed $text,
+        string $text,
     ): string {
         if (
-            !is_string($text)
-            || $text === ''
+            $text === ''
             || strlen($text) > 160
             || preg_match('/\A[1-9A-HJ-NP-Za-km-z]+\z/', $text) !== 1
         ) {
@@ -62,9 +61,9 @@ final readonly class GmpBase58CheckAdapter implements Base58Check
 
     public function encode(
         #[\SensitiveParameter]
-        mixed $payload,
+        string $payload,
     ): string {
-        if (!is_string($payload) || $payload === '' || strlen($payload) > 78) {
+        if ($payload === '' || strlen($payload) > 78) {
             throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
         }
 

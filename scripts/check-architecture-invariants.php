@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use PayCryptoMe\Primitives\Bitcoin\Address\AddressPolicy;
+use PayCryptoMe\Primitives\Bitcoin\Address\BitcoinNetwork;
 use PayCryptoMe\Primitives\Bitcoin\Address\DerivePublicAddress;
 use PayCryptoMe\Primitives\Bitcoin\Address\NetworkDefinition;
 use PayCryptoMe\Primitives\Bitcoin\Address\NetworkDefinitions;
@@ -11,6 +12,7 @@ use PayCryptoMe\Primitives\Failure\FailureReason;
 use PayCryptoMe\Primitives\Failure\PrimitivesException;
 use PayCryptoMe\Primitives\Failure\SetupDiagnostic;
 use PayCryptoMe\Primitives\Inspection\AssemblyInspectionView;
+use PayCryptoMe\Primitives\Inspection\PortOrigin;
 use PayCryptoMe\Primitives\Inspection\RouteInspectionView;
 use PayCryptoMe\Primitives\Inspection\StepInspectionView;
 use PayCryptoMe\Primitives\Internal\Core\CoreException;
@@ -542,21 +544,7 @@ foreach ($declaredSymbols as $fqcn => $relPath) {
 $sensitiveRequirements = [
     [DerivePublicAddress::class, 'derive', ['extendedPublicKey', 'relativePath']],
     [PublicAddressResult::class, '__construct', ['relativePath']],
-    [
-        SetupDiagnostic::class,
-        'create',
-        [
-            'code',
-            'compositionId',
-            'field',
-            'entryIndex',
-            'duplicateEntryIndex',
-            'stepOrdinal',
-            'occurrencePath',
-            'bindingSetId',
-            'rootCompositionId',
-        ],
-    ],
+    [SetupDiagnostic::class, 'create', ['code', 'field', 'entryIndex', 'duplicateEntryIndex']],
     [Sha256::class, 'hash', ['bytes']],
     [Ripemd160::class, 'hash', ['bytes']],
     [HmacSha512::class, 'mac', ['key', 'data']],
@@ -597,24 +585,26 @@ foreach ($sensitiveRequirements as [$className, $methodName, $paramNames]) {
     }
 }
 
-// Check 7: Behavioral 3.3A serialization block across all 11 instantiable public classes.
+// Check 7: Behavioral non-serialization contract across all concrete non-enum public classes.
 set_error_handler(static function (int $severity, string $message, string $file, int $line): never {
     throw new \ErrorException($message, 0, $severity, $file, $line);
 });
 
+$serializationTargetCount = 0;
 try {
     $networks = NetworkDefinitions::shipped();
-    $mainnet = $networks->get('mainnet');
+    $mainnet = $networks->get(BitcoinNetwork::MAINNET);
     $providers = BitcoinProviders::default();
     $derive = DerivePublicAddress::default();
     $assemblyView = $derive->inspect();
     $routeView = $derive->inspectRoute($mainnet, AddressPolicy::P2PKH);
     $stepView = $routeView->steps[0];
 
-    /** @var array<class-string, object> $instances */
-    $instances = [
+    /** @var array<class-string, object> $serializationTargets */
+    $serializationTargets = [
         SetupDiagnostic::class => SetupDiagnostic::create(),
         PrimitivesException::class => new PrimitivesException(FailureReason::MALFORMED_INPUT),
+        PortOrigin::class => PortOrigin::input('request'),
         StepInspectionView::class => $stepView,
         RouteInspectionView::class => $routeView,
         AssemblyInspectionView::class => $assemblyView,
@@ -631,20 +621,46 @@ try {
         DerivePublicAddress::class => $derive,
     ];
 
-    foreach ($instances as $cls => $obj) {
-        if (!$obj instanceof \Serializable) {
-            $errors[] = "Check 7: {$cls} must implement \\Serializable.";
+    /** @var list<class-string> $discoveredTargets */
+    $discoveredTargets = [];
+    foreach ($publicSymbols as $fqcn => $relPath) {
+        if (!class_exists($fqcn)) {
             continue;
+        }
+        $discoveredRc = new \ReflectionClass($fqcn);
+        if ($discoveredRc->isEnum() || $discoveredRc->isInterface() || $discoveredRc->isAbstract()) {
+            continue;
+        }
+        $discoveredTargets[] = $fqcn;
+        if (!isset($serializationTargets[$fqcn])) {
+            $errors[] = "Check 7: Discovered concrete public class {$fqcn} ({$relPath}) lacks a serialization target instance.";
+        }
+    }
+    foreach ($serializationTargets as $fqcn => $_obj) {
+        if (!isset($publicSymbols[$fqcn])) {
+            $errors[] = "Check 7: Serialization target {$fqcn} is not a discovered concrete public class in a public API directory.";
+        }
+    }
+
+    foreach ($discoveredTargets as $cls) {
+        if (!isset($serializationTargets[$cls])) {
+            continue;
+        }
+        $obj = $serializationTargets[$cls];
+        ++$serializationTargetCount;
+
+        if ($obj instanceof \Serializable) {
+            $errors[] = "Check 7: {$cls} must not implement \\Serializable.";
+        }
+        if (method_exists($obj, 'serialize') || method_exists($obj, 'unserialize')) {
+            $errors[] = "Check 7: {$cls} must not expose serialize() or unserialize().";
         }
 
         $operations = [
             'serialize()' => static fn() => serialize($obj),
             '__serialize()' => static fn() => $obj->__serialize(),
             '__unserialize([])' => static fn() => $obj->__unserialize([]),
-            '->serialize()' => static fn() => $obj->serialize(),
-            '->unserialize()' => static fn() => $obj->unserialize('x'),
             'unserialize(O:)' => static fn() => unserialize('O:' . strlen($cls) . ':"' . $cls . '":0:{}'),
-            'unserialize(C:)' => static fn() => unserialize('C:' . strlen($cls) . ':"' . $cls . '":0:{}'),
         ];
 
         foreach ($operations as $opLabel => $op) {
@@ -675,5 +691,5 @@ if ($errors !== []) {
     exit(1);
 }
 
-fwrite(STDOUT, "[OK] All 7 architecture invariant checks passed (" . count($declaredSymbols) . " symbols, 11 serialization targets).\n");
+fwrite(STDOUT, "[OK] All 7 architecture invariant checks passed (" . count($declaredSymbols) . " symbols, {$serializationTargetCount} serialization targets).\n");
 exit(0);

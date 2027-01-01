@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PayCryptoMe\Primitives\Tests\Public;
 
 use PayCryptoMe\Primitives\Bitcoin\Address\AddressPolicy;
+use PayCryptoMe\Primitives\Bitcoin\Address\BitcoinNetwork;
 use PayCryptoMe\Primitives\Bitcoin\Address\DerivePublicAddress;
 use PayCryptoMe\Primitives\Bitcoin\Address\NetworkDefinitions;
 use PayCryptoMe\Primitives\Failure\FailureReason;
@@ -31,7 +32,7 @@ final class PublicAddressDerivationTest extends TestCase
     private const string SECP256K1_N_HEX = 'fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141';
 
     /**
-     * @return array<string, array{xpub: string, path: non-empty-list<int>, networkId: string, expectedAddress: string}>
+     * @return array<string, array{xpub: string, path: non-empty-list<int>, network: BitcoinNetwork, expectedAddress: string}>
      */
     public static function normativeVectorsProvider(): array
     {
@@ -39,31 +40,31 @@ final class PublicAddressDerivationTest extends TestCase
             'slip0132 mainnet [0, 0]' => [
                 'xpub' => self::SLIP0132_XPUB,
                 'path' => [0, 0],
-                'networkId' => 'mainnet',
+                'network' => BitcoinNetwork::MAINNET,
                 'expectedAddress' => '1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA',
             ],
             'bip32 v1 root [0, 0]' => [
                 'xpub' => self::BIP32_V1_ROOT_XPUB,
                 'path' => [0, 0],
-                'networkId' => 'mainnet',
+                'network' => BitcoinNetwork::MAINNET,
                 'expectedAddress' => '12CL4K2eVqj7hQTix7dM7CVHCkpP17Pry3',
             ],
             'bip32 v1 root [0, 1]' => [
                 'xpub' => self::BIP32_V1_ROOT_XPUB,
                 'path' => [0, 1],
-                'networkId' => 'mainnet',
+                'network' => BitcoinNetwork::MAINNET,
                 'expectedAddress' => '13Q3u97PKtyERBpXg31MLoJbQsECgJiMMw',
             ],
             'bip32 v1 m/0H/1 [0]' => [
                 'xpub' => self::BIP32_V1_M0H1_XPUB,
                 'path' => [0],
-                'networkId' => 'mainnet',
+                'network' => BitcoinNetwork::MAINNET,
                 'expectedAddress' => '1J5rebbkQaunJTUoNVREDbeB49DqMNFFXk',
             ],
             'testnet tpub [0, 0]' => [
                 'xpub' => self::TESTNET_TPUB,
                 'path' => [0, 0],
-                'networkId' => 'testnet',
+                'network' => BitcoinNetwork::TESTNET,
                 'expectedAddress' => 'mgiHMN7dJsANUWwLfgbiw7hc4kR5xMjPhw',
             ],
         ];
@@ -76,34 +77,35 @@ final class PublicAddressDerivationTest extends TestCase
     public function testDerivesNormativeP2pkhVectors(
         string $xpub,
         array $path,
-        string $networkId,
+        BitcoinNetwork $network,
         string $expectedAddress,
     ): void {
         $service = DerivePublicAddress::default();
-        $network = NetworkDefinitions::shipped()->get($networkId);
+        $networkDefinition = NetworkDefinitions::shipped()->get($network);
 
-        $result = $service->derive($xpub, $path, $network, AddressPolicy::P2PKH);
+        foreach ([$network, $networkDefinition] as $networkArg) {
+            $result = $service->derive($xpub, $path, $networkArg, AddressPolicy::P2PKH);
 
-        self::assertSame($expectedAddress, $result->address);
-        self::assertSame($networkId, $result->networkId);
-        self::assertSame(AddressPolicy::P2PKH, $result->policy);
-        self::assertSame($path, $result->relativePath);
+            self::assertSame($expectedAddress, $result->address);
+            self::assertSame($network->value, $result->networkId);
+            self::assertSame(AddressPolicy::P2PKH, $result->policy);
+            self::assertSame($path, $result->relativePath);
+        }
     }
 
     public function testDerivesDeepPathMaxNonHardenedIndexAndRepeatsDeterministically(): void
     {
         $service = DerivePublicAddress::default();
-        $mainnet = NetworkDefinitions::shipped()->get('mainnet');
 
-        $deepFirst = $service->derive(self::SLIP0132_XPUB, [0, 1, 2], $mainnet, AddressPolicy::P2PKH);
-        $deepSecond = $service->derive(self::SLIP0132_XPUB, [0, 1, 2], $mainnet, AddressPolicy::P2PKH);
+        $deepFirst = $service->derive(self::SLIP0132_XPUB, [0, 1, 2], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH);
+        $deepSecond = $service->derive(self::SLIP0132_XPUB, [0, 1, 2], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH);
 
         self::assertSame($deepFirst->address, $deepSecond->address);
         self::assertSame([0, 1, 2], $deepFirst->relativePath);
         self::assertSame(1, preg_match('/\A1[1-9A-HJ-NP-Za-km-z]{25,34}\z/', $deepFirst->address));
 
-        $maxCoordFirst = $service->derive(self::SLIP0132_XPUB, [2147483647], $mainnet, AddressPolicy::P2PKH);
-        $maxCoordSecond = $service->derive(self::SLIP0132_XPUB, [2147483647], $mainnet, AddressPolicy::P2PKH);
+        $maxCoordFirst = $service->derive(self::SLIP0132_XPUB, [2147483647], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH);
+        $maxCoordSecond = $service->derive(self::SLIP0132_XPUB, [2147483647], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH);
 
         self::assertSame($maxCoordFirst->address, $maxCoordSecond->address);
         self::assertSame([2147483647], $maxCoordFirst->relativePath);
@@ -113,45 +115,48 @@ final class PublicAddressDerivationTest extends TestCase
 
     public function testPreservesLeadingZeroBytesInP2pkhAddress(): void
     {
-        $zeroHash160 = new SpyRipemd160(static fn(mixed $bytes): string => str_repeat("\x00", 20));
+        $zeroHash160 = new SpyRipemd160(static fn(): string => str_repeat("\x00", 20));
         $providers = BitcoinProviders::default()->withRipemd160($zeroHash160);
         $service = DerivePublicAddress::withProviders($providers);
-        $mainnet = NetworkDefinitions::shipped()->get('mainnet');
 
-        $result = $service->derive(self::SLIP0132_XPUB, [0], $mainnet, AddressPolicy::P2PKH);
+        $result = $service->derive(self::SLIP0132_XPUB, [0], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH);
 
         self::assertSame('1111111111111111111114oLvT2', $result->address);
     }
 
     /**
-     * @return array<string, array{networkId: string, policy: string}>
+     * @return array<string, array{network: BitcoinNetwork, policy: AddressPolicy}>
      */
     public static function unsupportedM06RoutesProvider(): array
     {
         return [
-            'mainnet p2sh-p2wpkh' => ['networkId' => 'mainnet', 'policy' => AddressPolicy::P2SH_P2WPKH],
-            'mainnet p2wpkh' => ['networkId' => 'mainnet', 'policy' => AddressPolicy::P2WPKH],
-            'testnet p2sh-p2wpkh' => ['networkId' => 'testnet', 'policy' => AddressPolicy::P2SH_P2WPKH],
-            'testnet p2wpkh' => ['networkId' => 'testnet', 'policy' => AddressPolicy::P2WPKH],
+            'mainnet p2sh-p2wpkh' => ['network' => BitcoinNetwork::MAINNET, 'policy' => AddressPolicy::P2SH_P2WPKH],
+            'mainnet p2wpkh' => ['network' => BitcoinNetwork::MAINNET, 'policy' => AddressPolicy::P2WPKH],
+            'testnet p2sh-p2wpkh' => ['network' => BitcoinNetwork::TESTNET, 'policy' => AddressPolicy::P2SH_P2WPKH],
+            'testnet p2wpkh' => ['network' => BitcoinNetwork::TESTNET, 'policy' => AddressPolicy::P2WPKH],
         ];
     }
 
     #[DataProvider('unsupportedM06RoutesProvider')]
-    public function testRejectsAllNonP2pkhM06RoutesBeforeBase58Decode(string $networkId, string $policy): void
-    {
+    public function testRejectsAllNonP2pkhM06RoutesBeforeBase58Decode(
+        BitcoinNetwork $network,
+        AddressPolicy $policy,
+    ): void {
         $base58Spy = new SpyBase58Check();
         $service = DerivePublicAddress::withProviders(
             BitcoinProviders::default()->withBase58Check($base58Spy),
         );
-        $network = NetworkDefinitions::shipped()->get($networkId);
+        $networkDefinition = NetworkDefinitions::shipped()->get($network);
 
-        try {
-            $service->derive('!garbage-non-base58-0OIl!', [0], $network, $policy);
-            self::fail('Expected PrimitivesException for inactive M06 route.');
-        } catch (PrimitivesException $e) {
-            self::assertSame(FailureReason::UNSUPPORTED_INTENT, $e->reason);
-            self::assertSame(0, $base58Spy->decodeCalls);
-            self::assertSame(0, $base58Spy->encodeCalls);
+        foreach ([$network, $networkDefinition] as $networkArg) {
+            try {
+                $service->derive('!garbage-non-base58-0OIl!', [0], $networkArg, $policy);
+                self::fail('Expected PrimitivesException for inactive M06 route.');
+            } catch (PrimitivesException $e) {
+                self::assertSame(FailureReason::UNSUPPORTED_INTENT, $e->reason);
+                self::assertSame(0, $base58Spy->decodeCalls);
+                self::assertSame(0, $base58Spy->encodeCalls);
+            }
         }
     }
 
@@ -178,18 +183,17 @@ final class PublicAddressDerivationTest extends TestCase
             ->withBase58Check(new GmpBase58CheckAdapter())
             ->withSecp256k1($eccSpy);
         $service = DerivePublicAddress::withProviders($providers);
-        $networks = NetworkDefinitions::shipped();
 
         $mainnetResult = $service->derive(
             self::SLIP0132_XPUB,
             [0, 0],
-            $networks->get('mainnet'),
+            BitcoinNetwork::MAINNET,
             AddressPolicy::P2PKH,
         );
         $testnetResult = $service->derive(
             self::TESTNET_TPUB,
             [0, 0],
-            $networks->get('testnet'),
+            BitcoinNetwork::TESTNET,
             AddressPolicy::P2PKH,
         );
 
@@ -210,7 +214,7 @@ final class PublicAddressDerivationTest extends TestCase
         );
 
         try {
-            $failingService->derive(self::SLIP0132_XPUB, [0, 0], $networks->get('mainnet'), AddressPolicy::P2PKH);
+            $failingService->derive(self::SLIP0132_XPUB, [0, 0], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH);
             self::fail('Expected PROVIDER_FAILURE when secp256k1 addScalar faults.');
         } catch (PrimitivesException $e) {
             self::assertSame(FailureReason::PROVIDER_FAILURE, $e->reason);
@@ -227,7 +231,7 @@ final class PublicAddressDerivationTest extends TestCase
         $realHmac = $defaults->hmacSha512();
 
         $hmacSpy = new SpyHmacSha512(
-            static function (mixed $key, mixed $data, int $callIndex) use ($zeroTweak, $updatedChainCode, $realHmac): string {
+            static function (string $key, string $data, int $callIndex) use ($zeroTweak, $updatedChainCode, $realHmac): string {
                 if ($callIndex === 1) {
                     return $zeroTweak . $updatedChainCode;
                 }
@@ -239,7 +243,6 @@ final class PublicAddressDerivationTest extends TestCase
         $service = DerivePublicAddress::withProviders(
             $defaults->withHmacSha512($hmacSpy),
         );
-        $mainnet = NetworkDefinitions::shipped()->get('mainnet');
 
         $xpubWithG = $this->encodeSyntheticExtendedKey(
             versionHex: '0488b21e',
@@ -258,11 +261,11 @@ final class PublicAddressDerivationTest extends TestCase
             compressedPublicKeyHex: self::COMPRESSED_G_HEX,
         );
 
-        $derivedThroughZeroTweak = $service->derive($xpubWithG, [0, 5], $mainnet, AddressPolicy::P2PKH);
+        $derivedThroughZeroTweak = $service->derive($xpubWithG, [0, 5], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH);
         $derivedDirect = DerivePublicAddress::default()->derive(
             $expectedStartAtRetainedPoint,
             [5],
-            $mainnet,
+            BitcoinNetwork::MAINNET,
             AddressPolicy::P2PKH,
         );
 
@@ -291,7 +294,7 @@ final class PublicAddressDerivationTest extends TestCase
         $realHmac = $defaults->hmacSha512();
 
         $hmacSpy = new SpyHmacSha512(
-            static function (mixed $key, mixed $data, int $callIndex) use ($failAtStep, $nBytes, $realHmac): string {
+            static function (string $key, string $data, int $callIndex) use ($failAtStep, $nBytes, $realHmac): string {
                 if ($callIndex === $failAtStep) {
                     return $nBytes . str_repeat("\x55", 32);
                 }
@@ -306,10 +309,9 @@ final class PublicAddressDerivationTest extends TestCase
                 ->withHmacSha512($hmacSpy)
                 ->withSecp256k1($eccSpy),
         );
-        $mainnet = NetworkDefinitions::shipped()->get('mainnet');
 
         try {
-            $service->derive(self::SLIP0132_XPUB, [0, 1, 2], $mainnet, AddressPolicy::P2PKH);
+            $service->derive(self::SLIP0132_XPUB, [0, 1, 2], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH);
             self::fail('Expected PrimitivesException(INVALID_CHILD) when I_L >= n.');
         } catch (PrimitivesException $e) {
             self::assertSame(FailureReason::INVALID_CHILD, $e->reason);
@@ -325,7 +327,7 @@ final class PublicAddressDerivationTest extends TestCase
         $realEcc = $defaults->secp256k1();
         $eccSpy = new SpySecp256k1(
             inner: $realEcc,
-            addScalarHandler: static function (mixed $pub, mixed $tweak, int $callIndex) use ($failAtStep, $realEcc): PointAdditionOutcome {
+            addScalarHandler: static function (string $pub, string $tweak, int $callIndex) use ($failAtStep, $realEcc): PointAdditionOutcome {
                 if ($callIndex === $failAtStep) {
                     return PointAdditionOutcome::infinity();
                 }
@@ -340,10 +342,9 @@ final class PublicAddressDerivationTest extends TestCase
                 ->withHmacSha512($hmacSpy)
                 ->withSecp256k1($eccSpy),
         );
-        $mainnet = NetworkDefinitions::shipped()->get('mainnet');
 
         try {
-            $service->derive(self::SLIP0132_XPUB, [0, 1, 2], $mainnet, AddressPolicy::P2PKH);
+            $service->derive(self::SLIP0132_XPUB, [0, 1, 2], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH);
             self::fail('Expected PrimitivesException(INVALID_CHILD) on point at infinity.');
         } catch (PrimitivesException $e) {
             self::assertSame(FailureReason::INVALID_CHILD, $e->reason);
@@ -363,7 +364,6 @@ final class PublicAddressDerivationTest extends TestCase
         $service = DerivePublicAddress::withProviders(
             BitcoinProviders::default()->withHmacSha512($hmacSpy),
         );
-        $mainnet = NetworkDefinitions::shipped()->get('mainnet');
 
         $xpubWithG = $this->encodeSyntheticExtendedKey(
             versionHex: '0488b21e',
@@ -375,7 +375,7 @@ final class PublicAddressDerivationTest extends TestCase
         );
 
         try {
-            $service->derive($xpubWithG, [0], $mainnet, AddressPolicy::P2PKH);
+            $service->derive($xpubWithG, [0], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH);
             self::fail('Expected INVALID_CHILD for G + (n - 1)*G = infinity.');
         } catch (PrimitivesException $e) {
             self::assertSame(FailureReason::INVALID_CHILD, $e->reason);
@@ -389,7 +389,6 @@ final class PublicAddressDerivationTest extends TestCase
         $service = DerivePublicAddress::withProviders(
             BitcoinProviders::default()->withHmacSha512($hmacSpy),
         );
-        $mainnet = NetworkDefinitions::shipped()->get('mainnet');
 
         $depth254Key = $this->encodeSyntheticExtendedKey(
             versionHex: '0488b21e',
@@ -408,12 +407,12 @@ final class PublicAddressDerivationTest extends TestCase
             compressedPublicKeyHex: self::COMPRESSED_G_HEX,
         );
 
-        $ok = $service->derive($depth254Key, [0], $mainnet, AddressPolicy::P2PKH);
+        $ok = $service->derive($depth254Key, [0], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH);
         self::assertSame(1, preg_match('/\A1[1-9A-HJ-NP-Za-km-z]{25,34}\z/', $ok->address));
         self::assertSame(1, $hmacSpy->calls);
 
         try {
-            $service->derive($depth254Key, [0, 0], $mainnet, AddressPolicy::P2PKH);
+            $service->derive($depth254Key, [0, 0], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH);
             self::fail('Expected PATH_BOUNDS for depth 254 + 2 steps.');
         } catch (PrimitivesException $e) {
             self::assertSame(FailureReason::PATH_BOUNDS, $e->reason);
@@ -421,7 +420,7 @@ final class PublicAddressDerivationTest extends TestCase
         }
 
         try {
-            $service->derive($depth255Key, [0], $mainnet, AddressPolicy::P2PKH);
+            $service->derive($depth255Key, [0], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH);
             self::fail('Expected PATH_BOUNDS for depth 255 + 1 step.');
         } catch (PrimitivesException $e) {
             self::assertSame(FailureReason::PATH_BOUNDS, $e->reason);
@@ -432,7 +431,6 @@ final class PublicAddressDerivationTest extends TestCase
     public function testAcceptsImportedKeyWithHardenedHistoricalChildNumber(): void
     {
         $service = DerivePublicAddress::default();
-        $mainnet = NetworkDefinitions::shipped()->get('mainnet');
 
         $hardenedAncestorKey = $this->encodeSyntheticExtendedKey(
             versionHex: '0488b21e',
@@ -443,7 +441,7 @@ final class PublicAddressDerivationTest extends TestCase
             compressedPublicKeyHex: self::COMPRESSED_G_HEX,
         );
 
-        $result = $service->derive($hardenedAncestorKey, [0], $mainnet, AddressPolicy::P2PKH);
+        $result = $service->derive($hardenedAncestorKey, [0], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH);
 
         self::assertSame('mainnet', $result->networkId);
         self::assertSame(AddressPolicy::P2PKH, $result->policy);

@@ -7,11 +7,10 @@ namespace PayCryptoMe\Primitives\Inspection;
 use PayCryptoMe\Primitives\Failure\FailureReason;
 use PayCryptoMe\Primitives\Failure\PrimitivesException;
 
-final readonly class RouteInspectionView implements \Serializable
+final readonly class RouteInspectionView
 {
     private const string IDENTIFIER_PATTERN = '/\A[A-Za-z\x{00C0}-\x{00D6}\x{00D8}-\x{00F6}\x{00F8}-\x{017F}][A-Za-z0-9_\-\x{00C0}-\x{00D6}\x{00D8}-\x{00F6}\x{00F8}-\x{017F}]*\z/u';
     private const int MAX_IDENTIFIER_BYTES = 64;
-    private const string CONTROL_CHAR_PATTERN = '/[\x00-\x1f\x7f]/';
 
     public string $routeKey;
     public string $networkId;
@@ -21,7 +20,7 @@ final readonly class RouteInspectionView implements \Serializable
     public int $stepCount;
     /** @var list<StepInspectionView> */
     public array $steps;
-    /** @var array<string, array<string, mixed>> */
+    /** @var array<string, PortOrigin> */
     public array $outputs;
 
     /**
@@ -34,7 +33,6 @@ final readonly class RouteInspectionView implements \Serializable
         string $policy,
         string $bodyContract,
         string $rootFlow,
-        int $stepCount,
         array $steps,
         array $outputs,
     ) {
@@ -44,9 +42,8 @@ final readonly class RouteInspectionView implements \Serializable
             || $routeKey !== $networkId . '/' . $policy
             || !self::isValidIdentifier($bodyContract)
             || !self::isValidIdentifier($rootFlow)
-            || $stepCount < 1
+            || $steps === []
             || !array_is_list($steps)
-            || $stepCount !== count($steps)
             || $outputs === []
         ) {
             throw new PrimitivesException(FailureReason::INTERNAL_FAILURE);
@@ -60,94 +57,28 @@ final readonly class RouteInspectionView implements \Serializable
             $cleanSteps[] = $step;
         }
 
+        $cleanOutputs = [];
+        foreach ($outputs as $port => $origin) {
+            if (!is_string($port) || !self::isValidIdentifier($port) || !$origin instanceof PortOrigin) {
+                throw new PrimitivesException(FailureReason::INTERNAL_FAILURE);
+            }
+            $cleanOutputs[$port] = $origin;
+        }
+
         $this->routeKey = $routeKey;
         $this->networkId = $networkId;
         $this->policy = $policy;
         $this->bodyContract = $bodyContract;
         $this->rootFlow = $rootFlow;
-        $this->stepCount = $stepCount;
+        $this->stepCount = count($cleanSteps);
         $this->steps = $cleanSteps;
-        $this->outputs = self::detachOriginMap($outputs);
+        $this->outputs = $cleanOutputs;
     }
 
     private static function isValidIdentifier(string $value): bool
     {
         return strlen($value) <= self::MAX_IDENTIFIER_BYTES
             && preg_match(self::IDENTIFIER_PATTERN, $value) === 1;
-    }
-
-    /**
-     * @param array<mixed> $map
-     * @return array<string, array<string, mixed>>
-     */
-    private static function detachOriginMap(array $map): array
-    {
-        $active = [];
-        $clean = [];
-        foreach ($map as $port => $desc) {
-            if (!is_string($port) || !self::isValidIdentifier($port) || !is_array($desc) || $desc === []) {
-                throw new PrimitivesException(FailureReason::INTERNAL_FAILURE);
-            }
-            $ref = \ReflectionReference::fromArrayElement($map, $port);
-            $rid = null;
-            if ($ref !== null) {
-                $rid = $ref->getId();
-                $active[$rid] = true;
-            }
-            /** @var array<string, mixed> $detachedDesc */
-            $detachedDesc = self::detachScalarTree($desc, $active, 0, true);
-            if ($rid !== null) {
-                unset($active[$rid]);
-            }
-            $clean[$port] = $detachedDesc;
-        }
-
-        return $clean;
-    }
-
-    /**
-     * @param array<string, true> $active
-     */
-    private static function detachScalarTree(
-        mixed $node,
-        array &$active,
-        int $depth,
-        bool $requireStringKeys = false,
-    ): mixed {
-        if ($depth > 32) {
-            throw new PrimitivesException(FailureReason::INTERNAL_FAILURE);
-        }
-        if (is_array($node)) {
-            $copy = [];
-            foreach ($node as $k => $v) {
-                if ($requireStringKeys && !is_string($k)) {
-                    throw new PrimitivesException(FailureReason::INTERNAL_FAILURE);
-                }
-                if (is_string($k) && ($k === '' || preg_match(self::CONTROL_CHAR_PATTERN, $k) === 1)) {
-                    throw new PrimitivesException(FailureReason::INTERNAL_FAILURE);
-                }
-                $ref = \ReflectionReference::fromArrayElement($node, $k);
-                $rid = null;
-                if ($ref !== null) {
-                    $rid = $ref->getId();
-                    if (isset($active[$rid])) {
-                        throw new PrimitivesException(FailureReason::INTERNAL_FAILURE);
-                    }
-                    $active[$rid] = true;
-                }
-                $copy[$k] = self::detachScalarTree($v, $active, $depth + 1);
-                if ($rid !== null) {
-                    unset($active[$rid]);
-                }
-            }
-
-            return $copy;
-        }
-        if (is_string($node) || is_int($node) || is_bool($node) || $node === null) {
-            return $node;
-        }
-
-        throw new PrimitivesException(FailureReason::INTERNAL_FAILURE);
     }
 
     /** @return array<string, mixed> */
@@ -158,16 +89,6 @@ final readonly class RouteInspectionView implements \Serializable
 
     /** @param array<string, mixed> $data */
     public function __unserialize(array $data): void
-    {
-        throw new \BadMethodCallException('RouteInspectionView cannot be unserialized.');
-    }
-
-    public function serialize(): ?string
-    {
-        throw new \BadMethodCallException('RouteInspectionView cannot be serialized.');
-    }
-
-    public function unserialize(string $data): void
     {
         throw new \BadMethodCallException('RouteInspectionView cannot be unserialized.');
     }

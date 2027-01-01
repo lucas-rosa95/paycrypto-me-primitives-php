@@ -15,13 +15,10 @@ final readonly class PhpRuntimeHmacSha512 implements HmacSha512
 {
     public function mac(
         #[\SensitiveParameter]
-        mixed $key,
+        string $key,
         #[\SensitiveParameter]
-        mixed $data,
+        string $data,
     ): string {
-        if (!is_string($key) || !is_string($data)) {
-            throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
-        }
         if (!extension_loaded('hash') || !in_array('sha512', hash_hmac_algos(), true)) {
             throw new PrimitivesException(FailureReason::ENVIRONMENT_FAILURE);
         }

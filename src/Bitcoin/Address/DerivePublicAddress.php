@@ -18,7 +18,7 @@ use PayCryptoMe\Primitives\Internal\Core\ProtocolPack;
 use PayCryptoMe\Primitives\Internal\Shared\CoreProviderBridge;
 use PayCryptoMe\Primitives\Provider\BitcoinProviders;
 
-final readonly class DerivePublicAddress implements \Serializable
+final readonly class DerivePublicAddress
 {
     /**
      * @param array<string, true> $activeRoutes
@@ -84,48 +84,33 @@ final readonly class DerivePublicAddress implements \Serializable
 
     /**
      * Strict M02 O06 validation prelude & execution order (1 -> 4b -> 11).
+     * Wrong PHP parameter types throw native \TypeError.
      *
+     * @param list<int> $relativePath Non-empty list of 1..255 non-hardened child indices (0..2147483647).
      * @throws PrimitivesException
-     * @throws \TypeError if $network is not a NetworkDefinition
      */
     public function derive(
         #[\SensitiveParameter]
-        mixed $extendedPublicKey,
+        string $extendedPublicKey,
         #[\SensitiveParameter]
-        mixed $relativePath,
-        NetworkDefinition $network,
-        mixed $policy,
+        array $relativePath,
+        BitcoinNetwork|NetworkDefinition $network,
+        AddressPolicy $policy,
     ): PublicAddressResult {
-        // Stage 1: Shipped network equivalence (UNSUPPORTED_INTENT / INVALID_DEFINITION).
-        $shippedNetwork = $this->networks->resolveEquivalent($network);
+        // Stage 1: Shipped network resolution / equivalence (UNSUPPORTED_INTENT / INVALID_DEFINITION).
+        $shippedNetwork = $network instanceof BitcoinNetwork
+            ? $this->networks->get($network)
+            : $this->networks->resolveEquivalent($network);
 
-        // Stage 2: $relativePath shape & bounds (MALFORMED_INPUT on wrong type; PATH_BOUNDS on list/255/element bounds).
-        if (!is_array($relativePath)) {
-            throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
-        }
-        if ($relativePath === [] || count($relativePath) > 255 || !array_is_list($relativePath)) {
-            throw new PrimitivesException(FailureReason::PATH_BOUNDS);
-        }
-        $ownedPath = [];
-        foreach ($relativePath as $coord) {
-            if (!is_int($coord) || $coord < 0 || $coord > 2147483647) {
-                throw new PrimitivesException(FailureReason::PATH_BOUNDS);
-            }
-            $ownedPath[] = $coord;
-        }
+        // Stage 2: $relativePath shape & bounds (PATH_BOUNDS on empty/list/255/element bounds).
+        $ownedPath = self::validateRelativePath($relativePath);
 
-        // Stage 3: $policy raw type & global allowlist AddressPolicy::ALL.
-        if (!is_string($policy) || $policy === '') {
-            throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
-        }
-        if (!in_array($policy, AddressPolicy::ALL, true)) {
-            throw new PrimitivesException(FailureReason::UNSUPPORTED_INTENT);
-        }
+        // Stage 3: $policy is natively typed as AddressPolicy enum.
+        $policyValue = $policy->value;
 
         // Stage 4: $extendedPublicKey shape (non-empty printable non-whitespace ASCII \x21-\x7e, 1..160 bytes).
         if (
-            !is_string($extendedPublicKey)
-            || $extendedPublicKey === ''
+            $extendedPublicKey === ''
             || strlen($extendedPublicKey) > 160
             || preg_match('/\A[\x21-\x7e]+\z/', $extendedPublicKey) !== 1
         ) {
@@ -133,7 +118,7 @@ final readonly class DerivePublicAddress implements \Serializable
         }
 
         // Stage 4b: Active route check in release profile BEFORE Base58Check decode.
-        $routeKey = $shippedNetwork->identifier . '/' . $policy;
+        $routeKey = $shippedNetwork->identifier . '/' . $policyValue;
         if (!isset($this->activeRoutes[$routeKey])) {
             throw new PrimitivesException(FailureReason::UNSUPPORTED_INTENT);
         }
@@ -143,7 +128,7 @@ final readonly class DerivePublicAddress implements \Serializable
             $protocolNet = $this->assembly->boundNetwork($shippedNetwork->identifier);
             $result = $this->assembly->execute(
                 $protocolNet,
-                $policy,
+                $policyValue,
                 [
                     'extendedPublicKey' => $extendedPublicKey,
                     'relativePath' => $ownedPath,
@@ -182,25 +167,19 @@ final readonly class DerivePublicAddress implements \Serializable
 
     /**
      * Applies stages 1, 3, and 4b identically to derive().
+     * Wrong PHP parameter types throw native \TypeError.
      *
-     * @throws PrimitivesException MALFORMED_INPUT | UNSUPPORTED_INTENT | INVALID_DEFINITION | INTERNAL_FAILURE
-     * @throws \TypeError if $network is not a NetworkDefinition
+     * @throws PrimitivesException UNSUPPORTED_INTENT | INVALID_DEFINITION | INTERNAL_FAILURE
      */
-    public function inspectRoute(NetworkDefinition $network, mixed $policy): RouteInspectionView
+    public function inspectRoute(BitcoinNetwork|NetworkDefinition $network, AddressPolicy $policy): RouteInspectionView
     {
-        // Stage 1: Shipped network equivalence.
-        $shippedNetwork = $this->networks->resolveEquivalent($network);
-
-        // Stage 3: $policy raw type & global allowlist AddressPolicy::ALL.
-        if (!is_string($policy) || $policy === '') {
-            throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
-        }
-        if (!in_array($policy, AddressPolicy::ALL, true)) {
-            throw new PrimitivesException(FailureReason::UNSUPPORTED_INTENT);
-        }
+        // Stage 1: Shipped network resolution / equivalence.
+        $shippedNetwork = $network instanceof BitcoinNetwork
+            ? $this->networks->get($network)
+            : $this->networks->resolveEquivalent($network);
 
         // Stage 4b: Active route check in release profile.
-        $routeKey = $shippedNetwork->identifier . '/' . $policy;
+        $routeKey = $shippedNetwork->identifier . '/' . $policy->value;
         if (!isset($this->activeRoutes[$routeKey])) {
             throw new PrimitivesException(FailureReason::UNSUPPORTED_INTENT);
         }
@@ -214,6 +193,28 @@ final readonly class DerivePublicAddress implements \Serializable
         } catch (\Throwable) {
             throw new PrimitivesException(FailureReason::INTERNAL_FAILURE);
         }
+    }
+
+    /**
+     * @param array<mixed> $relativePath
+     * @return non-empty-list<int>
+     */
+    private static function validateRelativePath(
+        #[\SensitiveParameter]
+        array $relativePath,
+    ): array {
+        if ($relativePath === [] || count($relativePath) > 255 || !array_is_list($relativePath)) {
+            throw new PrimitivesException(FailureReason::PATH_BOUNDS);
+        }
+        $ownedPath = [];
+        foreach ($relativePath as $coord) {
+            if (!is_int($coord) || $coord < 0 || $coord > 2147483647) {
+                throw new PrimitivesException(FailureReason::PATH_BOUNDS);
+            }
+            $ownedPath[] = $coord;
+        }
+
+        return $ownedPath;
     }
 
     private static function translateCoreException(CoreException $e): PrimitivesException
@@ -244,14 +245,9 @@ final readonly class DerivePublicAddress implements \Serializable
 
         return SetupDiagnostic::create(
             code: $d->code,
-            compositionId: $d->compositionId,
             field: $d->field,
             entryIndex: $d->entryIndex,
             duplicateEntryIndex: $d->duplicateEntryIndex,
-            stepOrdinal: $d->stepOrdinal,
-            occurrencePath: $d->occurrencePath,
-            bindingSetId: $d->bindingSetId,
-            rootCompositionId: $d->rootCompositionId,
         );
     }
 
@@ -263,16 +259,6 @@ final readonly class DerivePublicAddress implements \Serializable
 
     /** @param array<string, mixed> $data */
     public function __unserialize(array $data): void
-    {
-        throw new \BadMethodCallException('DerivePublicAddress cannot be unserialized.');
-    }
-
-    public function serialize(): ?string
-    {
-        throw new \BadMethodCallException('DerivePublicAddress cannot be serialized.');
-    }
-
-    public function unserialize(string $data): void
     {
         throw new \BadMethodCallException('DerivePublicAddress cannot be unserialized.');
     }

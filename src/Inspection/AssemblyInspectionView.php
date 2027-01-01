@@ -7,7 +7,7 @@ namespace PayCryptoMe\Primitives\Inspection;
 use PayCryptoMe\Primitives\Failure\FailureReason;
 use PayCryptoMe\Primitives\Failure\PrimitivesException;
 
-final readonly class AssemblyInspectionView implements \Serializable
+final readonly class AssemblyInspectionView
 {
     private const string IDENTIFIER_PATTERN = '/\A[A-Za-z\x{00C0}-\x{00D6}\x{00D8}-\x{00F6}\x{00F8}-\x{017F}][A-Za-z0-9_\-\x{00C0}-\x{00D6}\x{00D8}-\x{00F6}\x{00F8}-\x{017F}]*\z/u';
     private const int MAX_IDENTIFIER_BYTES = 64;
@@ -15,7 +15,7 @@ final readonly class AssemblyInspectionView implements \Serializable
 
     public string $protocolId;
     public string $revisionId;
-    public string $maxSecurityTier;
+    public SecurityTier $maxSecurityTier;
     public string $catalogueDigest;
     public string $preludeCapability;
     /** @var list<string> */
@@ -33,7 +33,7 @@ final readonly class AssemblyInspectionView implements \Serializable
     public function __construct(
         string $protocolId,
         string $revisionId,
-        string $maxSecurityTier,
+        SecurityTier $maxSecurityTier,
         string $catalogueDigest,
         string $preludeCapability,
         array $supportedRoutes,
@@ -43,7 +43,6 @@ final readonly class AssemblyInspectionView implements \Serializable
         if (
             !self::isValidIdentifier($protocolId)
             || !self::isValidIdentifier($revisionId)
-            || $maxSecurityTier !== 'PUBLIC_ONLY'
             || preg_match('/\A[0-9a-f]{64}\z/', $catalogueDigest) !== 1
             || !self::isValidIdentifier($preludeCapability)
             || $supportedRoutes === []
@@ -83,7 +82,7 @@ final readonly class AssemblyInspectionView implements \Serializable
 
         $this->protocolId = $protocolId;
         $this->revisionId = $revisionId;
-        $this->maxSecurityTier = 'PUBLIC_ONLY';
+        $this->maxSecurityTier = $maxSecurityTier;
         $this->catalogueDigest = $catalogueDigest;
         $this->preludeCapability = $preludeCapability;
         $this->supportedRoutes = $cleanSupported;
@@ -105,16 +104,6 @@ final readonly class AssemblyInspectionView implements \Serializable
 
     /** @param array<string, mixed> $data */
     public function __unserialize(array $data): void
-    {
-        throw new \BadMethodCallException('AssemblyInspectionView cannot be unserialized.');
-    }
-
-    public function serialize(): ?string
-    {
-        throw new \BadMethodCallException('AssemblyInspectionView cannot be serialized.');
-    }
-
-    public function unserialize(string $data): void
     {
         throw new \BadMethodCallException('AssemblyInspectionView cannot be unserialized.');
     }

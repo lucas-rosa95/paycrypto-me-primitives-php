@@ -8,7 +8,7 @@ use PayCryptoMe\Primitives\Failure\FailureReason;
 use PayCryptoMe\Primitives\Failure\PrimitivesException;
 use PayCryptoMe\Primitives\Failure\SetupDiagnostic;
 
-final readonly class NetworkDefinitions implements \Serializable
+final readonly class NetworkDefinitions
 {
     /** @var array<string, NetworkDefinition> */
     private array $byId;
@@ -22,56 +22,50 @@ final readonly class NetworkDefinitions implements \Serializable
     /** Returns the closed shipped Bitcoin catalog ('mainnet', 'testnet'). No per-network methods (M02 O05). */
     public static function shipped(): self
     {
-        $mainnet = NetworkDefinition::fromEntries([
-            ['identifier', 'mainnet'],
-            ['p2pkhVersion', '00'],
-            ['p2shVersion', '05'],
-            ['segwitHrp', 'bc'],
-            ['publicVersions', [
-                ['0488b21e', AddressPolicy::P2PKH],
-                ['049d7cb2', AddressPolicy::P2SH_P2WPKH],
-                ['04b24746', AddressPolicy::P2WPKH],
-            ]],
-        ]);
-        $testnet = NetworkDefinition::fromEntries([
-            ['identifier', 'testnet'],
-            ['p2pkhVersion', '6f'],
-            ['p2shVersion', 'c4'],
-            ['segwitHrp', 'tb'],
-            ['publicVersions', [
-                ['043587cf', AddressPolicy::P2PKH],
-                ['044a5262', AddressPolicy::P2SH_P2WPKH],
-                ['045f1cf6', AddressPolicy::P2WPKH],
-            ]],
-        ]);
+        $mainnet = NetworkDefinition::define(
+            identifier: BitcoinNetwork::MAINNET->value,
+            p2pkhVersionHex: '00',
+            p2shVersionHex: '05',
+            segwitHrp: 'bc',
+            p2pkhPublicVersionHex: '0488b21e',
+            p2shP2wpkhPublicVersionHex: '049d7cb2',
+            p2wpkhPublicVersionHex: '04b24746',
+        );
+        $testnet = NetworkDefinition::define(
+            identifier: BitcoinNetwork::TESTNET->value,
+            p2pkhVersionHex: '6f',
+            p2shVersionHex: 'c4',
+            segwitHrp: 'tb',
+            p2pkhPublicVersionHex: '043587cf',
+            p2shP2wpkhPublicVersionHex: '044a5262',
+            p2wpkhPublicVersionHex: '045f1cf6',
+        );
 
         return new self([
-            'mainnet' => $mainnet,
-            'testnet' => $testnet,
+            BitcoinNetwork::MAINNET->value => $mainnet,
+            BitcoinNetwork::TESTNET->value => $testnet,
         ]);
     }
 
     /**
-     * @throws PrimitivesException MALFORMED_INPUT (non-string or empty) | UNSUPPORTED_INTENT (unknown identifier).
+     * @throws PrimitivesException MALFORMED_INPUT (empty string) | UNSUPPORTED_INTENT (unknown identifier).
      */
-    public function get(mixed $identifier): NetworkDefinition
+    public function get(BitcoinNetwork|string $identifier): NetworkDefinition
     {
-        if (!is_string($identifier) || $identifier === '') {
+        $id = $identifier instanceof BitcoinNetwork ? $identifier->value : $identifier;
+        if ($id === '') {
             throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
         }
 
-        return $this->byId[$identifier]
+        return $this->byId[$id]
             ?? throw new PrimitivesException(FailureReason::UNSUPPORTED_INTENT);
     }
 
     /**
-     * @throws PrimitivesException MALFORMED_INPUT (not NetworkDefinition) | UNSUPPORTED_INTENT (unknown id) | INVALID_DEFINITION (conflicting parameters).
+     * @throws PrimitivesException UNSUPPORTED_INTENT (unknown id) | INVALID_DEFINITION (conflicting parameters).
      */
-    public function resolveEquivalent(mixed $network): NetworkDefinition
+    public function resolveEquivalent(NetworkDefinition $network): NetworkDefinition
     {
-        if (!$network instanceof NetworkDefinition) {
-            throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
-        }
         $shipped = $this->byId[$network->identifier]
             ?? throw new PrimitivesException(FailureReason::UNSUPPORTED_INTENT);
         if ($shipped !== $network && !$shipped->semanticallyEquals($network)) {
@@ -98,16 +92,6 @@ final readonly class NetworkDefinitions implements \Serializable
 
     /** @param array<string, mixed> $data */
     public function __unserialize(array $data): void
-    {
-        throw new \BadMethodCallException('NetworkDefinitions cannot be unserialized.');
-    }
-
-    public function serialize(): ?string
-    {
-        throw new \BadMethodCallException('NetworkDefinitions cannot be serialized.');
-    }
-
-    public function unserialize(string $data): void
     {
         throw new \BadMethodCallException('NetworkDefinitions cannot be unserialized.');
     }

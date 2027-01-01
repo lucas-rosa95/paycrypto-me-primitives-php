@@ -43,7 +43,7 @@ final class BitcoinPackBuilder
         $routes = [
             new RouteSpec(
                 networkId: 'mainnet',
-                policy: AddressPolicy::P2PKH,
+                policy: AddressPolicy::P2PKH->value,
                 rootFlow: 'public-address',
                 expectedBodyContract: 'public-address',
                 targets: [['at' => ['encode'], 'composition' => 'p2pkh-address']],
@@ -52,7 +52,7 @@ final class BitcoinPackBuilder
             ),
             new RouteSpec(
                 networkId: 'testnet',
-                policy: AddressPolicy::P2PKH,
+                policy: AddressPolicy::P2PKH->value,
                 rootFlow: 'public-address',
                 expectedBodyContract: 'public-address',
                 targets: [['at' => ['encode'], 'composition' => 'p2pkh-address']],
@@ -92,9 +92,9 @@ final class BitcoinPackBuilder
         $routes = [];
         foreach (['mainnet', 'testnet'] as $netId) {
             foreach ([
-                AddressPolicy::P2PKH => 'p2pkh-address',
-                AddressPolicy::P2SH_P2WPKH => 'nested-witness-address',
-                AddressPolicy::P2WPKH => 'native-witness-address',
+                AddressPolicy::P2PKH->value => 'p2pkh-address',
+                AddressPolicy::P2SH_P2WPKH->value => 'nested-witness-address',
+                AddressPolicy::P2WPKH->value => 'native-witness-address',
             ] as $policy => $terminal) {
                 $routes[] = new RouteSpec(
                     networkId: $netId,
@@ -133,9 +133,9 @@ final class BitcoinPackBuilder
                 'segwitHrp' => [SharedPackValidators::class, 'hrpString'],
             ],
             allowedPolicies: [
-                AddressPolicy::P2PKH => true,
-                AddressPolicy::P2SH_P2WPKH => true,
-                AddressPolicy::P2WPKH => true,
+                AddressPolicy::P2PKH->value => true,
+                AddressPolicy::P2SH_P2WPKH->value => true,
+                AddressPolicy::P2WPKH->value => true,
             ],
             projectedParameterTypes: [
                 'p2pkhVersion' => 'p2pkh-version',
@@ -155,9 +155,9 @@ final class BitcoinPackBuilder
                 'mainnet',
                 ['p2pkhVersion' => '00', 'p2shVersion' => '05', 'segwitHrp' => 'bc'],
                 [
-                    AddressPolicy::P2PKH => ['publicVersion' => '0488b21e'],
-                    AddressPolicy::P2SH_P2WPKH => ['publicVersion' => '049d7cb2'],
-                    AddressPolicy::P2WPKH => ['publicVersion' => '04b24746'],
+                    AddressPolicy::P2PKH->value => ['publicVersion' => '0488b21e'],
+                    AddressPolicy::P2SH_P2WPKH->value => ['publicVersion' => '049d7cb2'],
+                    AddressPolicy::P2WPKH->value => ['publicVersion' => '04b24746'],
                 ],
             ),
             ProtocolNetworkDefinition::fromSchema(
@@ -165,9 +165,9 @@ final class BitcoinPackBuilder
                 'testnet',
                 ['p2pkhVersion' => '6f', 'p2shVersion' => 'c4', 'segwitHrp' => 'tb'],
                 [
-                    AddressPolicy::P2PKH => ['publicVersion' => '043587cf'],
-                    AddressPolicy::P2SH_P2WPKH => ['publicVersion' => '044a5262'],
-                    AddressPolicy::P2WPKH => ['publicVersion' => '045f1cf6'],
+                    AddressPolicy::P2PKH->value => ['publicVersion' => '043587cf'],
+                    AddressPolicy::P2SH_P2WPKH->value => ['publicVersion' => '044a5262'],
+                    AddressPolicy::P2WPKH->value => ['publicVersion' => '045f1cf6'],
                 ],
             ),
         ];

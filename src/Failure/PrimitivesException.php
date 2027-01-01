@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace PayCryptoMe\Primitives\Failure;
 
-final class PrimitivesException extends \RuntimeException implements \Serializable
+final class PrimitivesException extends \RuntimeException
 {
     public readonly FailureReason $reason;
     public readonly ?SetupDiagnostic $setupDiagnostic;
@@ -26,16 +26,6 @@ final class PrimitivesException extends \RuntimeException implements \Serializab
 
     /** @param array<string, mixed> $data */
     public function __unserialize(array $data): void
-    {
-        throw new \BadMethodCallException('PrimitivesException cannot be unserialized.');
-    }
-
-    public function serialize(): ?string
-    {
-        throw new \BadMethodCallException('PrimitivesException cannot be serialized.');
-    }
-
-    public function unserialize(string $data): void
     {
         throw new \BadMethodCallException('PrimitivesException cannot be unserialized.');
     }

@@ -20,9 +20,9 @@ final readonly class BridgedSegwitV0Encoder implements SegwitV0KeyHashEncoder, L
     }
 
     public function encode(
-        mixed $hrp,
+        string $hrp,
         #[\SensitiveParameter]
-        mixed $program,
+        string $program,
     ): string {
         $inner = $this->inner;
 

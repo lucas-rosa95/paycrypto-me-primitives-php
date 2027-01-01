@@ -104,7 +104,7 @@ final class ConsumerBase58CheckSpy implements Base58Check
 
     public function decode(
         #[\SensitiveParameter]
-        mixed $text,
+        string $text,
     ): string {
         $this->decodeCalls++;
 
@@ -113,7 +113,7 @@ final class ConsumerBase58CheckSpy implements Base58Check
 
     public function encode(
         #[\SensitiveParameter]
-        mixed $payload,
+        string $payload,
     ): string {
         $this->encodeCalls++;
 
@@ -128,10 +128,13 @@ cat > "$consumer_dir/smoke.php" <<'PHP'
 declare(strict_types=1);
 
 use PayCryptoMe\Primitives\Bitcoin\Address\AddressPolicy;
+use PayCryptoMe\Primitives\Bitcoin\Address\BitcoinNetwork;
 use PayCryptoMe\Primitives\Bitcoin\Address\DerivePublicAddress;
 use PayCryptoMe\Primitives\Bitcoin\Address\NetworkDefinitions;
 use PayCryptoMe\Primitives\Failure\FailureReason;
 use PayCryptoMe\Primitives\Failure\PrimitivesException;
+use PayCryptoMe\Primitives\Inspection\PortOrigin;
+use PayCryptoMe\Primitives\Inspection\SecurityTier;
 use PayCryptoMe\Primitives\Provider\BitcoinProviders;
 
 if ($argc < 3) {
@@ -174,13 +177,13 @@ if ($resolvedFacade === false || !str_starts_with($resolvedFacade, $expectedSrcD
 // 2. Verify DerivePublicAddress::default()->derive() on mainnet and testnet.
 $service = DerivePublicAddress::default();
 $networks = NetworkDefinitions::shipped();
-$mainnet = $networks->get('mainnet');
-$testnet = $networks->get('testnet');
+$mainnet = $networks->get(BitcoinNetwork::MAINNET);
+$testnet = $networks->get(BitcoinNetwork::TESTNET);
 
 $mainnetXpub = 'xpub6BosfCnifzxcFwrSzQiqu2DBVTshkCXacvNsWGYJVVhhawA7d4R5WSWGFNbi8Aw6ZRc1brxMyWMzG3DSSSSoekkudhUd9yLb6qx39T9nMdj';
 $testnetTpub = 'tpubDDfL2NTwFPJYae4hLev6qSEJNWB7of1mJreoK32H1t96fLTbDXho74vzuSG56div6cLQHkNjiDpmz5AX1xYsRQeAmLHTjGkS16psNfh4WCC';
 
-$mainnetResult = $service->derive($mainnetXpub, [0, 0], $mainnet, AddressPolicy::P2PKH);
+$mainnetResult = $service->derive($mainnetXpub, [0, 0], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH);
 if (
     $mainnetResult->address !== '1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA'
     || $mainnetResult->networkId !== 'mainnet'
@@ -214,8 +217,11 @@ if (!$rejected) {
     $fail('Expected PrimitivesException for p2wpkh route.');
 }
 
-// 4. Verify BitcoinProviders::default()->withBase58Check(...) swap.
+// 4. Verify BitcoinProviders::default()->withBase58Check(...) swap and optional encoder clearing.
 $defaultProviders = BitcoinProviders::default();
+if ($defaultProviders->withSegwitV0KeyHashEncoder(null)->segwitV0KeyHashEncoder() !== null) {
+    $fail('withSegwitV0KeyHashEncoder(null) did not clear the SegWit v0 encoder.');
+}
 $spy = new ConsumerBase58CheckSpy($defaultProviders->base58Check());
 $swapped = DerivePublicAddress::withProviders($defaultProviders->withBase58Check($spy));
 $swappedResult = $swapped->derive($mainnetXpub, [0, 0], $mainnet, AddressPolicy::P2PKH);
@@ -235,7 +241,7 @@ $assembly = $service->inspect();
 if (
     $assembly->protocolId !== 'bitcoin'
     || $assembly->revisionId !== 'bitcoin-m06-p2pkh-v1'
-    || $assembly->maxSecurityTier !== 'PUBLIC_ONLY'
+    || $assembly->maxSecurityTier !== SecurityTier::PUBLIC_ONLY
     || $assembly->supportedRoutes !== ['mainnet/p2pkh', 'testnet/p2pkh']
 ) {
     $fail('AssemblyInspectionView metadata mismatch.');
@@ -248,6 +254,14 @@ if (
     || $route->stepCount !== count($route->steps)
 ) {
     $fail('RouteInspectionView metadata mismatch.');
+}
+if ($route->outputs === []) {
+    $fail('RouteInspectionView outputs missing.');
+}
+foreach ($route->outputs as $port => $origin) {
+    if (!$origin instanceof PortOrigin) {
+        $fail("RouteInspectionView output '{$port}' is not a PortOrigin.");
+    }
 }
 
 $seenObjects = [];

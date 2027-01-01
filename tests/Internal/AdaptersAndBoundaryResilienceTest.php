@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace PayCryptoMe\Primitives\Tests\Internal;
 
 use PayCryptoMe\Primitives\Bitcoin\Address\AddressPolicy;
+use PayCryptoMe\Primitives\Bitcoin\Address\BitcoinNetwork;
 use PayCryptoMe\Primitives\Bitcoin\Address\DerivePublicAddress;
+use PayCryptoMe\Primitives\Bitcoin\Address\NetworkDefinition;
 use PayCryptoMe\Primitives\Bitcoin\Address\NetworkDefinitions;
 use PayCryptoMe\Primitives\Failure\FailureReason;
 use PayCryptoMe\Primitives\Failure\PrimitivesException;
@@ -40,7 +42,7 @@ final class AdaptersAndBoundaryResilienceTest extends TestCase
     private const string BIP32_V5_PREFIX_01 = 'xpub661MyMwAqRbcEYS8w7XLSVeEsBXy79zSzH1J8vCdxAZningWLdN3zgtU6N8ZMMXctdiCjxTNq964yKkwrkBJJwpzZS4HS2fxvyYUA4q2Xe4';
     private const string BIP32_V5_OFF_CURVE_02 = 'xpub661MyMwAqRbcEYS8w7XLSVeEsBXy79zSzH1J8vCdxAZningWLdN3zgtU6Q5JXayek4PRsn35jii4veMimro1xefsM58PgBMrvdYre8QyULY';
 
-    public function testPhpRuntimeHashAdaptersMatchKnownAnswersAndRejectNonStrings(): void
+    public function testPhpRuntimeHashAdaptersMatchKnownAnswers(): void
     {
         $sha256 = new PhpRuntimeSha256();
         $ripemd160 = new PhpRuntimeRipemd160();
@@ -90,13 +92,8 @@ final class AdaptersAndBoundaryResilienceTest extends TestCase
         // Empty/binary/long key handling.
         self::assertSame(64, strlen($hmac->mac('', "\x00\xff")));
         self::assertSame(64, strlen($hmac->mac(str_repeat("\xaa", 140), "\x00\x01\x02")));
-
-        foreach ([123, null, [], true, new \stdClass()] as $bad) {
-            $this->assertFailure(FailureReason::MALFORMED_INPUT, static fn() => $sha256->hash($bad));
-            $this->assertFailure(FailureReason::MALFORMED_INPUT, static fn() => $ripemd160->hash($bad));
-            $this->assertFailure(FailureReason::MALFORMED_INPUT, static fn() => $hmac->mac($bad, 'data'));
-            $this->assertFailure(FailureReason::MALFORMED_INPUT, static fn() => $hmac->mac('key', $bad));
-        }
+        self::assertSame(hash('sha256', '123', true), $sha256->hash('123'));
+        self::assertSame(hash('ripemd160', '123', true), $ripemd160->hash('123'));
     }
 
     public function testSimplitoSecp256k1AdapterAdmitAddScalarInfinityAndOverrides(): void
@@ -113,7 +110,7 @@ final class AdaptersAndBoundaryResilienceTest extends TestCase
             $this->assertFailure(FailureReason::MALFORMED_INPUT, static fn() => $adapter->admit($rawPoint));
         }
 
-        // x=0, x=p, x>p, wrong lengths/prefixes, non-string.
+        // x=0, x=p, x>p, wrong lengths/prefixes.
         $p = $this->hexBin(self::FIELD_PRIME_HEX);
         foreach ([
             "\x02" . str_repeat("\x00", 32),
@@ -122,7 +119,6 @@ final class AdaptersAndBoundaryResilienceTest extends TestCase
             substr($g, 0, 32),
             $g . "\x00",
             "\x04" . substr($g, 1),
-            123,
         ] as $invalidPoint) {
             $this->assertFailure(FailureReason::MALFORMED_INPUT, static fn() => $adapter->admit($invalidPoint));
         }
@@ -160,7 +156,6 @@ final class AdaptersAndBoundaryResilienceTest extends TestCase
         $this->assertFailure(FailureReason::MALFORMED_INPUT, static fn() => $adapter->addScalar($g, $n));
         $this->assertFailure(FailureReason::MALFORMED_INPUT, static fn() => $adapter->addScalar($g, str_repeat("\x00", 31)));
         $this->assertFailure(FailureReason::MALFORMED_INPUT, static fn() => $adapter->addScalar($g, str_repeat("\x00", 33)));
-        $this->assertFailure(FailureReason::MALFORMED_INPUT, static fn() => $adapter->addScalar($g, 123));
 
         // PointAdditionOutcome::finite rejects bad payloads with PROVIDER_FAILURE.
         $this->assertFailure(FailureReason::PROVIDER_FAILURE, static fn() => PointAdditionOutcome::finite("\x04" . substr($g, 1)));
@@ -183,13 +178,11 @@ final class AdaptersAndBoundaryResilienceTest extends TestCase
         $this->assertFailure(FailureReason::MALFORMED_INPUT, static fn() => $adapter->decode('111111'));
         $this->assertFailure(FailureReason::MALFORMED_INPUT, static fn() => $adapter->decode('11111'));
 
-        // Bounds & type checks.
+        // Bounds checks.
         $this->assertFailure(FailureReason::MALFORMED_INPUT, static fn() => $adapter->decode(''));
         $this->assertFailure(FailureReason::MALFORMED_INPUT, static fn() => $adapter->decode(str_repeat('1', 161)));
-        $this->assertFailure(FailureReason::MALFORMED_INPUT, static fn() => $adapter->decode(123));
         $this->assertFailure(FailureReason::MALFORMED_INPUT, static fn() => $adapter->encode(''));
         $this->assertFailure(FailureReason::MALFORMED_INPUT, static fn() => $adapter->encode(str_repeat("\x01", 79)));
-        $this->assertFailure(FailureReason::MALFORMED_INPUT, static fn() => $adapter->encode(123));
 
         // M04 differential re-encode rule: RuntimeException on valid checksum -> PROVIDER_FAILURE.
         $runtimeFaultOnValid = new TuupolaBase58CheckAdapter(
@@ -247,7 +240,15 @@ final class AdaptersAndBoundaryResilienceTest extends TestCase
 
     public function testVendorExceptionContainmentAcrossAllSwappedProviders(): void
     {
-        $mainnet = NetworkDefinitions::shipped()->get('mainnet');
+        $mainnet = NetworkDefinition::define(
+            identifier: 'mainnet',
+            p2pkhVersionHex: '00',
+            p2shVersionHex: '05',
+            segwitHrp: 'bc',
+            p2pkhPublicVersionHex: '0488b21e',
+            p2shP2wpkhPublicVersionHex: '049d7cb2',
+            p2wpkhPublicVersionHex: '04b24746',
+        );
         $vendorThrow = static function (): never {
             throw new \RuntimeException('secret vendor detail');
         };
@@ -284,7 +285,7 @@ final class AdaptersAndBoundaryResilienceTest extends TestCase
 
     public function testProviderBoundaryInternalStageRemapsMalformedInputAndPreservesEnvironmentFailure(): void
     {
-        $mainnet = NetworkDefinitions::shipped()->get('mainnet');
+        $mainnet = NetworkDefinitions::shipped()->get(BitcoinNetwork::MAINNET);
 
         $throwMalformed = static function (): never {
             throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
@@ -313,7 +314,7 @@ final class AdaptersAndBoundaryResilienceTest extends TestCase
 
     public function testWrongLengthAndMutatedProviderReturnsFailWithProviderFailure(): void
     {
-        $mainnet = NetworkDefinitions::shipped()->get('mainnet');
+        $mainnet = NetworkDefinitions::shipped()->get(BitcoinNetwork::MAINNET);
 
         $providerSets = [
             '31B sha256' => BitcoinProviders::default()->withSha256(
@@ -337,8 +338,8 @@ final class AdaptersAndBoundaryResilienceTest extends TestCase
             'mutated secp256k1 admit key' => BitcoinProviders::default()->withSecp256k1(
                 new SpySecp256k1(
                     inner: new SimplitoSecp256k1Adapter(),
-                    admitHandler: static function (mixed $key): string {
-                        if (!is_string($key) || strlen($key) !== 33) {
+                    admitHandler: static function (string $key): string {
+                        if (strlen($key) !== 33) {
                             throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
                         }
 

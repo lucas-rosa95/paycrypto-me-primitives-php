@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PayCryptoMe\Primitives\Provider;
 
+use PayCryptoMe\Primitives\Failure\PrimitivesException;
 use PayCryptoMe\Primitives\Internal\Adapter\Runtime\PhpRuntimeEnvironmentCheck;
 use PayCryptoMe\Primitives\Internal\Adapter\Runtime\PhpRuntimeHmacSha512;
 use PayCryptoMe\Primitives\Internal\Adapter\Runtime\PhpRuntimeRipemd160;
@@ -11,7 +12,7 @@ use PayCryptoMe\Primitives\Internal\Adapter\Runtime\PhpRuntimeSha256;
 use PayCryptoMe\Primitives\Internal\Adapter\Simplito\SimplitoSecp256k1Adapter;
 use PayCryptoMe\Primitives\Internal\Adapter\Tuupola\TuupolaBase58CheckAdapter;
 
-final readonly class BitcoinProviders implements \Serializable
+final readonly class BitcoinProviders
 {
     private function __construct(
         private Sha256 $sha256,
@@ -22,6 +23,11 @@ final readonly class BitcoinProviders implements \Serializable
         private ?SegwitV0KeyHashEncoder $segwitV0KeyHashEncoder,
     ) {}
 
+    /**
+     * Builds the default M06 provider bundle backed by the PHP runtime hash extension, secp256k1, and Base58Check adapters.
+     *
+     * @throws PrimitivesException ENVIRONMENT_FAILURE when required runtime extensions, hash algorithms, or vendor libraries are unavailable.
+     */
     public static function default(): self
     {
         PhpRuntimeEnvironmentCheck::verifyDefaultM06();
@@ -108,7 +114,7 @@ final readonly class BitcoinProviders implements \Serializable
         );
     }
 
-    public function withSegwitV0KeyHashEncoder(SegwitV0KeyHashEncoder $provider): self
+    public function withSegwitV0KeyHashEncoder(?SegwitV0KeyHashEncoder $provider): self
     {
         return new self(
             $this->sha256,
@@ -158,16 +164,6 @@ final readonly class BitcoinProviders implements \Serializable
 
     /** @param array<string, mixed> $data */
     public function __unserialize(array $data): void
-    {
-        throw new \BadMethodCallException('BitcoinProviders cannot be unserialized.');
-    }
-
-    public function serialize(): ?string
-    {
-        throw new \BadMethodCallException('BitcoinProviders cannot be serialized.');
-    }
-
-    public function unserialize(string $data): void
     {
         throw new \BadMethodCallException('BitcoinProviders cannot be unserialized.');
     }

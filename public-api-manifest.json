@@ -1,0 +1,1907 @@
+{
+    "symbols": [
+        {
+            "fqcn": "PayCryptoMe\\Primitives\\Bitcoin\\Address\\AddressPolicy",
+            "kind": "enum",
+            "final": true,
+            "readonly": false,
+            "parent": null,
+            "interfaces": [
+                "BackedEnum",
+                "UnitEnum"
+            ],
+            "backingType": "string",
+            "cases": {
+                "P2PKH": "p2pkh",
+                "P2SH_P2WPKH": "p2sh-p2wpkh",
+                "P2WPKH": "p2wpkh"
+            },
+            "constants": {},
+            "properties": {},
+            "methods": {}
+        },
+        {
+            "fqcn": "PayCryptoMe\\Primitives\\Bitcoin\\Address\\BitcoinNetwork",
+            "kind": "enum",
+            "final": true,
+            "readonly": false,
+            "parent": null,
+            "interfaces": [
+                "BackedEnum",
+                "UnitEnum"
+            ],
+            "backingType": "string",
+            "cases": {
+                "MAINNET": "mainnet",
+                "TESTNET": "testnet"
+            },
+            "constants": {},
+            "properties": {},
+            "methods": {}
+        },
+        {
+            "fqcn": "PayCryptoMe\\Primitives\\Bitcoin\\Address\\DerivePublicAddress",
+            "kind": "class",
+            "final": true,
+            "readonly": true,
+            "parent": null,
+            "interfaces": [],
+            "backingType": null,
+            "cases": {},
+            "constants": {},
+            "properties": {},
+            "methods": {
+                "__serialize": {
+                    "static": false,
+                    "return": "array",
+                    "params": []
+                },
+                "__unserialize": {
+                    "static": false,
+                    "return": "void",
+                    "params": [
+                        {
+                            "name": "data",
+                            "type": "array",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "default": {
+                    "static": true,
+                    "return": "DerivePublicAddress",
+                    "params": []
+                },
+                "derive": {
+                    "static": false,
+                    "return": "PublicAddressResult",
+                    "params": [
+                        {
+                            "name": "extendedPublicKey",
+                            "type": "string",
+                            "sensitive": true,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "relativePath",
+                            "type": "array",
+                            "sensitive": true,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "network",
+                            "type": "BitcoinNetwork|NetworkDefinition",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "policy",
+                            "type": "AddressPolicy",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "inspect": {
+                    "static": false,
+                    "return": "AssemblyInspectionView",
+                    "params": []
+                },
+                "inspectRoute": {
+                    "static": false,
+                    "return": "RouteInspectionView",
+                    "params": [
+                        {
+                            "name": "network",
+                            "type": "BitcoinNetwork|NetworkDefinition",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "policy",
+                            "type": "AddressPolicy",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "withProviders": {
+                    "static": true,
+                    "return": "DerivePublicAddress",
+                    "params": [
+                        {
+                            "name": "providers",
+                            "type": "BitcoinProviders",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "fqcn": "PayCryptoMe\\Primitives\\Bitcoin\\Address\\NetworkDefinition",
+            "kind": "class",
+            "final": true,
+            "readonly": true,
+            "parent": null,
+            "interfaces": [],
+            "backingType": null,
+            "cases": {},
+            "constants": {},
+            "properties": {
+                "identifier": {
+                    "type": "string",
+                    "readonly": true,
+                    "static": false
+                },
+                "p2pkhVersionHex": {
+                    "type": "string",
+                    "readonly": true,
+                    "static": false
+                },
+                "p2shVersionHex": {
+                    "type": "string",
+                    "readonly": true,
+                    "static": false
+                },
+                "segwitHrp": {
+                    "type": "string",
+                    "readonly": true,
+                    "static": false
+                }
+            },
+            "methods": {
+                "__serialize": {
+                    "static": false,
+                    "return": "array",
+                    "params": []
+                },
+                "__unserialize": {
+                    "static": false,
+                    "return": "void",
+                    "params": [
+                        {
+                            "name": "data",
+                            "type": "array",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "define": {
+                    "static": true,
+                    "return": "NetworkDefinition",
+                    "params": [
+                        {
+                            "name": "identifier",
+                            "type": "string",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "p2pkhVersionHex",
+                            "type": "string",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "p2shVersionHex",
+                            "type": "string",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "segwitHrp",
+                            "type": "string",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "p2pkhPublicVersionHex",
+                            "type": "string",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "p2shP2wpkhPublicVersionHex",
+                            "type": "string",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "p2wpkhPublicVersionHex",
+                            "type": "string",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "p2pkhVersionBytes": {
+                    "static": false,
+                    "return": "string",
+                    "params": []
+                },
+                "p2shVersionBytes": {
+                    "static": false,
+                    "return": "string",
+                    "params": []
+                },
+                "policyForPublicVersionBytes": {
+                    "static": false,
+                    "return": "?AddressPolicy",
+                    "params": [
+                        {
+                            "name": "versionBytes",
+                            "type": "string",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "publicVersionBytesForPolicy": {
+                    "static": false,
+                    "return": "string",
+                    "params": [
+                        {
+                            "name": "policy",
+                            "type": "AddressPolicy",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "publicVersionsHex": {
+                    "static": false,
+                    "return": "array",
+                    "params": []
+                },
+                "semanticallyEquals": {
+                    "static": false,
+                    "return": "bool",
+                    "params": [
+                        {
+                            "name": "other",
+                            "type": "NetworkDefinition",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "fqcn": "PayCryptoMe\\Primitives\\Bitcoin\\Address\\NetworkDefinitions",
+            "kind": "class",
+            "final": true,
+            "readonly": true,
+            "parent": null,
+            "interfaces": [],
+            "backingType": null,
+            "cases": {},
+            "constants": {},
+            "properties": {},
+            "methods": {
+                "__serialize": {
+                    "static": false,
+                    "return": "array",
+                    "params": []
+                },
+                "__unserialize": {
+                    "static": false,
+                    "return": "void",
+                    "params": [
+                        {
+                            "name": "data",
+                            "type": "array",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "get": {
+                    "static": false,
+                    "return": "NetworkDefinition",
+                    "params": [
+                        {
+                            "name": "identifier",
+                            "type": "BitcoinNetwork|string",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "identifiers": {
+                    "static": false,
+                    "return": "array",
+                    "params": []
+                },
+                "resolveEquivalent": {
+                    "static": false,
+                    "return": "NetworkDefinition",
+                    "params": [
+                        {
+                            "name": "network",
+                            "type": "NetworkDefinition",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "shipped": {
+                    "static": true,
+                    "return": "NetworkDefinitions",
+                    "params": []
+                }
+            }
+        },
+        {
+            "fqcn": "PayCryptoMe\\Primitives\\Bitcoin\\Address\\PublicAddressResult",
+            "kind": "class",
+            "final": true,
+            "readonly": true,
+            "parent": null,
+            "interfaces": [],
+            "backingType": null,
+            "cases": {},
+            "constants": {},
+            "properties": {
+                "address": {
+                    "type": "string",
+                    "readonly": true,
+                    "static": false
+                },
+                "networkId": {
+                    "type": "string",
+                    "readonly": true,
+                    "static": false
+                },
+                "policy": {
+                    "type": "AddressPolicy",
+                    "readonly": true,
+                    "static": false
+                },
+                "relativePath": {
+                    "type": "array",
+                    "readonly": true,
+                    "static": false
+                }
+            },
+            "methods": {
+                "__construct": {
+                    "static": false,
+                    "return": "",
+                    "params": [
+                        {
+                            "name": "address",
+                            "type": "string",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "networkId",
+                            "type": "string",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "policy",
+                            "type": "AddressPolicy",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "relativePath",
+                            "type": "array",
+                            "sensitive": true,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "__serialize": {
+                    "static": false,
+                    "return": "array",
+                    "params": []
+                },
+                "__unserialize": {
+                    "static": false,
+                    "return": "void",
+                    "params": [
+                        {
+                            "name": "data",
+                            "type": "array",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "fqcn": "PayCryptoMe\\Primitives\\Failure\\FailureReason",
+            "kind": "enum",
+            "final": true,
+            "readonly": false,
+            "parent": null,
+            "interfaces": [
+                "BackedEnum",
+                "UnitEnum"
+            ],
+            "backingType": "string",
+            "cases": {
+                "ENVIRONMENT_FAILURE": "environment_failure",
+                "INCOMPATIBLE_INTENT": "incompatible_intent",
+                "INTERNAL_FAILURE": "internal_failure",
+                "INVALID_CHILD": "invalid_child",
+                "INVALID_DEFINITION": "invalid_definition",
+                "MALFORMED_INPUT": "malformed_input",
+                "PATH_BOUNDS": "path_bounds",
+                "PROVIDER_FAILURE": "provider_failure",
+                "UNSUPPORTED_INTENT": "unsupported_intent",
+                "UNSUPPORTED_VERSION": "unsupported_version"
+            },
+            "constants": {},
+            "properties": {},
+            "methods": {}
+        },
+        {
+            "fqcn": "PayCryptoMe\\Primitives\\Failure\\PrimitivesException",
+            "kind": "class",
+            "final": true,
+            "readonly": false,
+            "parent": "RuntimeException",
+            "interfaces": [
+                "Stringable",
+                "Throwable"
+            ],
+            "backingType": null,
+            "cases": {},
+            "constants": {},
+            "properties": {
+                "reason": {
+                    "type": "FailureReason",
+                    "readonly": true,
+                    "static": false
+                },
+                "setupDiagnostic": {
+                    "type": "?SetupDiagnostic",
+                    "readonly": true,
+                    "static": false
+                }
+            },
+            "methods": {
+                "__construct": {
+                    "static": false,
+                    "return": "",
+                    "params": [
+                        {
+                            "name": "reason",
+                            "type": "FailureReason",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "setupDiagnostic",
+                            "type": "?SetupDiagnostic",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": true,
+                            "default": null
+                        }
+                    ]
+                },
+                "__serialize": {
+                    "static": false,
+                    "return": "array",
+                    "params": []
+                },
+                "__unserialize": {
+                    "static": false,
+                    "return": "void",
+                    "params": [
+                        {
+                            "name": "data",
+                            "type": "array",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "fqcn": "PayCryptoMe\\Primitives\\Failure\\SetupDiagnostic",
+            "kind": "class",
+            "final": true,
+            "readonly": true,
+            "parent": null,
+            "interfaces": [],
+            "backingType": null,
+            "cases": {},
+            "constants": {
+                "MAX_ID_BYTES": {
+                    "type": "int",
+                    "value": 64
+                },
+                "MAX_ORDINAL": {
+                    "type": "int",
+                    "value": 65535
+                }
+            },
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "readonly": true,
+                    "static": false
+                },
+                "duplicateEntryIndex": {
+                    "type": "?int",
+                    "readonly": true,
+                    "static": false
+                },
+                "entryIndex": {
+                    "type": "?int",
+                    "readonly": true,
+                    "static": false
+                },
+                "field": {
+                    "type": "?string",
+                    "readonly": true,
+                    "static": false
+                }
+            },
+            "methods": {
+                "__serialize": {
+                    "static": false,
+                    "return": "array",
+                    "params": []
+                },
+                "__unserialize": {
+                    "static": false,
+                    "return": "void",
+                    "params": [
+                        {
+                            "name": "data",
+                            "type": "array",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "create": {
+                    "static": true,
+                    "return": "SetupDiagnostic",
+                    "params": [
+                        {
+                            "name": "code",
+                            "type": "string",
+                            "sensitive": true,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": true,
+                            "default": "invalid-definition"
+                        },
+                        {
+                            "name": "field",
+                            "type": "?string",
+                            "sensitive": true,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": true,
+                            "default": null
+                        },
+                        {
+                            "name": "entryIndex",
+                            "type": "?int",
+                            "sensitive": true,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": true,
+                            "default": null
+                        },
+                        {
+                            "name": "duplicateEntryIndex",
+                            "type": "?int",
+                            "sensitive": true,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": true,
+                            "default": null
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "fqcn": "PayCryptoMe\\Primitives\\Inspection\\AssemblyInspectionView",
+            "kind": "class",
+            "final": true,
+            "readonly": true,
+            "parent": null,
+            "interfaces": [],
+            "backingType": null,
+            "cases": {},
+            "constants": {},
+            "properties": {
+                "catalogueDigest": {
+                    "type": "string",
+                    "readonly": true,
+                    "static": false
+                },
+                "maxSecurityTier": {
+                    "type": "SecurityTier",
+                    "readonly": true,
+                    "static": false
+                },
+                "preludeCapability": {
+                    "type": "string",
+                    "readonly": true,
+                    "static": false
+                },
+                "protocolId": {
+                    "type": "string",
+                    "readonly": true,
+                    "static": false
+                },
+                "providerBindings": {
+                    "type": "array",
+                    "readonly": true,
+                    "static": false
+                },
+                "revisionId": {
+                    "type": "string",
+                    "readonly": true,
+                    "static": false
+                },
+                "routes": {
+                    "type": "array",
+                    "readonly": true,
+                    "static": false
+                },
+                "supportedRoutes": {
+                    "type": "array",
+                    "readonly": true,
+                    "static": false
+                }
+            },
+            "methods": {
+                "__construct": {
+                    "static": false,
+                    "return": "",
+                    "params": [
+                        {
+                            "name": "protocolId",
+                            "type": "string",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "revisionId",
+                            "type": "string",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "maxSecurityTier",
+                            "type": "SecurityTier",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "catalogueDigest",
+                            "type": "string",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "preludeCapability",
+                            "type": "string",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "supportedRoutes",
+                            "type": "array",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "providerBindings",
+                            "type": "array",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "routes",
+                            "type": "array",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "__serialize": {
+                    "static": false,
+                    "return": "array",
+                    "params": []
+                },
+                "__unserialize": {
+                    "static": false,
+                    "return": "void",
+                    "params": [
+                        {
+                            "name": "data",
+                            "type": "array",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "fqcn": "PayCryptoMe\\Primitives\\Inspection\\PortOrigin",
+            "kind": "class",
+            "final": true,
+            "readonly": true,
+            "parent": null,
+            "interfaces": [],
+            "backingType": null,
+            "cases": {},
+            "constants": {},
+            "properties": {
+                "field": {
+                    "type": "?string",
+                    "readonly": true,
+                    "static": false
+                },
+                "kind": {
+                    "type": "PortOriginKind",
+                    "readonly": true,
+                    "static": false
+                },
+                "occurrencePath": {
+                    "type": "?array",
+                    "readonly": true,
+                    "static": false
+                },
+                "port": {
+                    "type": "?string",
+                    "readonly": true,
+                    "static": false
+                },
+                "source": {
+                    "type": "?PortOrigin",
+                    "readonly": true,
+                    "static": false
+                }
+            },
+            "methods": {
+                "__serialize": {
+                    "static": false,
+                    "return": "array",
+                    "params": []
+                },
+                "__unserialize": {
+                    "static": false,
+                    "return": "void",
+                    "params": [
+                        {
+                            "name": "data",
+                            "type": "array",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "fieldProjection": {
+                    "static": true,
+                    "return": "PortOrigin",
+                    "params": [
+                        {
+                            "name": "source",
+                            "type": "PortOrigin",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "field",
+                            "type": "string",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "input": {
+                    "static": true,
+                    "return": "PortOrigin",
+                    "params": [
+                        {
+                            "name": "port",
+                            "type": "string",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "parameter": {
+                    "static": true,
+                    "return": "PortOrigin",
+                    "params": [
+                        {
+                            "name": "port",
+                            "type": "string",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "stepOutput": {
+                    "static": true,
+                    "return": "PortOrigin",
+                    "params": [
+                        {
+                            "name": "occurrencePath",
+                            "type": "array",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "port",
+                            "type": "string",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "fqcn": "PayCryptoMe\\Primitives\\Inspection\\PortOriginKind",
+            "kind": "enum",
+            "final": true,
+            "readonly": false,
+            "parent": null,
+            "interfaces": [
+                "BackedEnum",
+                "UnitEnum"
+            ],
+            "backingType": "string",
+            "cases": {
+                "FIELD_PROJECTION": "field",
+                "INPUT": "input",
+                "PARAMETER": "parameter",
+                "STEP_OUTPUT": "output"
+            },
+            "constants": {},
+            "properties": {},
+            "methods": {}
+        },
+        {
+            "fqcn": "PayCryptoMe\\Primitives\\Inspection\\RouteInspectionView",
+            "kind": "class",
+            "final": true,
+            "readonly": true,
+            "parent": null,
+            "interfaces": [],
+            "backingType": null,
+            "cases": {},
+            "constants": {},
+            "properties": {
+                "bodyContract": {
+                    "type": "string",
+                    "readonly": true,
+                    "static": false
+                },
+                "networkId": {
+                    "type": "string",
+                    "readonly": true,
+                    "static": false
+                },
+                "outputs": {
+                    "type": "array",
+                    "readonly": true,
+                    "static": false
+                },
+                "policy": {
+                    "type": "string",
+                    "readonly": true,
+                    "static": false
+                },
+                "rootFlow": {
+                    "type": "string",
+                    "readonly": true,
+                    "static": false
+                },
+                "routeKey": {
+                    "type": "string",
+                    "readonly": true,
+                    "static": false
+                },
+                "stepCount": {
+                    "type": "int",
+                    "readonly": true,
+                    "static": false
+                },
+                "steps": {
+                    "type": "array",
+                    "readonly": true,
+                    "static": false
+                }
+            },
+            "methods": {
+                "__construct": {
+                    "static": false,
+                    "return": "",
+                    "params": [
+                        {
+                            "name": "routeKey",
+                            "type": "string",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "networkId",
+                            "type": "string",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "policy",
+                            "type": "string",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "bodyContract",
+                            "type": "string",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "rootFlow",
+                            "type": "string",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "steps",
+                            "type": "array",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "outputs",
+                            "type": "array",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "__serialize": {
+                    "static": false,
+                    "return": "array",
+                    "params": []
+                },
+                "__unserialize": {
+                    "static": false,
+                    "return": "void",
+                    "params": [
+                        {
+                            "name": "data",
+                            "type": "array",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "fqcn": "PayCryptoMe\\Primitives\\Inspection\\SecurityTier",
+            "kind": "enum",
+            "final": true,
+            "readonly": false,
+            "parent": null,
+            "interfaces": [
+                "BackedEnum",
+                "UnitEnum"
+            ],
+            "backingType": "string",
+            "cases": {
+                "PUBLIC_ONLY": "PUBLIC_ONLY"
+            },
+            "constants": {},
+            "properties": {},
+            "methods": {}
+        },
+        {
+            "fqcn": "PayCryptoMe\\Primitives\\Inspection\\StepInspectionView",
+            "kind": "class",
+            "final": true,
+            "readonly": true,
+            "parent": null,
+            "interfaces": [],
+            "backingType": null,
+            "cases": {},
+            "constants": {},
+            "properties": {
+                "capability": {
+                    "type": "string",
+                    "readonly": true,
+                    "static": false
+                },
+                "index": {
+                    "type": "int",
+                    "readonly": true,
+                    "static": false
+                },
+                "inputs": {
+                    "type": "array",
+                    "readonly": true,
+                    "static": false
+                },
+                "occurrencePath": {
+                    "type": "array",
+                    "readonly": true,
+                    "static": false
+                },
+                "outputs": {
+                    "type": "array",
+                    "readonly": true,
+                    "static": false
+                },
+                "ownership": {
+                    "type": "StepOwnership",
+                    "readonly": true,
+                    "static": false
+                },
+                "parameters": {
+                    "type": "array",
+                    "readonly": true,
+                    "static": false
+                },
+                "providerContracts": {
+                    "type": "array",
+                    "readonly": true,
+                    "static": false
+                },
+                "providerLabels": {
+                    "type": "array",
+                    "readonly": true,
+                    "static": false
+                },
+                "securityTier": {
+                    "type": "SecurityTier",
+                    "readonly": true,
+                    "static": false
+                }
+            },
+            "methods": {
+                "__construct": {
+                    "static": false,
+                    "return": "",
+                    "params": [
+                        {
+                            "name": "index",
+                            "type": "int",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "occurrencePath",
+                            "type": "array",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "capability",
+                            "type": "string",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "ownership",
+                            "type": "StepOwnership",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "securityTier",
+                            "type": "SecurityTier",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "providerContracts",
+                            "type": "array",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "providerLabels",
+                            "type": "array",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "inputs",
+                            "type": "array",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "parameters",
+                            "type": "array",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "outputs",
+                            "type": "array",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "__serialize": {
+                    "static": false,
+                    "return": "array",
+                    "params": []
+                },
+                "__unserialize": {
+                    "static": false,
+                    "return": "void",
+                    "params": [
+                        {
+                            "name": "data",
+                            "type": "array",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "fqcn": "PayCryptoMe\\Primitives\\Inspection\\StepOwnership",
+            "kind": "enum",
+            "final": true,
+            "readonly": false,
+            "parent": null,
+            "interfaces": [
+                "BackedEnum",
+                "UnitEnum"
+            ],
+            "backingType": "string",
+            "cases": {
+                "DELEGATED": "delegated",
+                "OWNED": "owned"
+            },
+            "constants": {},
+            "properties": {},
+            "methods": {}
+        },
+        {
+            "fqcn": "PayCryptoMe\\Primitives\\Provider\\Base58Check",
+            "kind": "interface",
+            "final": false,
+            "readonly": false,
+            "parent": null,
+            "interfaces": [],
+            "backingType": null,
+            "cases": {},
+            "constants": {},
+            "properties": {},
+            "methods": {
+                "decode": {
+                    "static": false,
+                    "return": "string",
+                    "params": [
+                        {
+                            "name": "text",
+                            "type": "string",
+                            "sensitive": true,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "encode": {
+                    "static": false,
+                    "return": "string",
+                    "params": [
+                        {
+                            "name": "payload",
+                            "type": "string",
+                            "sensitive": true,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "fqcn": "PayCryptoMe\\Primitives\\Provider\\BitcoinProviders",
+            "kind": "class",
+            "final": true,
+            "readonly": true,
+            "parent": null,
+            "interfaces": [],
+            "backingType": null,
+            "cases": {},
+            "constants": {},
+            "properties": {},
+            "methods": {
+                "__serialize": {
+                    "static": false,
+                    "return": "array",
+                    "params": []
+                },
+                "__unserialize": {
+                    "static": false,
+                    "return": "void",
+                    "params": [
+                        {
+                            "name": "data",
+                            "type": "array",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "base58Check": {
+                    "static": false,
+                    "return": "Base58Check",
+                    "params": []
+                },
+                "default": {
+                    "static": true,
+                    "return": "BitcoinProviders",
+                    "params": []
+                },
+                "explicit": {
+                    "static": true,
+                    "return": "BitcoinProviders",
+                    "params": [
+                        {
+                            "name": "sha256",
+                            "type": "Sha256",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "ripemd160",
+                            "type": "Ripemd160",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "hmacSha512",
+                            "type": "HmacSha512",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "secp256k1",
+                            "type": "Secp256k1PointOperations",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "base58Check",
+                            "type": "Base58Check",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "hmacSha512": {
+                    "static": false,
+                    "return": "HmacSha512",
+                    "params": []
+                },
+                "ripemd160": {
+                    "static": false,
+                    "return": "Ripemd160",
+                    "params": []
+                },
+                "secp256k1": {
+                    "static": false,
+                    "return": "Secp256k1PointOperations",
+                    "params": []
+                },
+                "segwitV0KeyHashEncoder": {
+                    "static": false,
+                    "return": "?SegwitV0KeyHashEncoder",
+                    "params": []
+                },
+                "sha256": {
+                    "static": false,
+                    "return": "Sha256",
+                    "params": []
+                },
+                "withBase58Check": {
+                    "static": false,
+                    "return": "BitcoinProviders",
+                    "params": [
+                        {
+                            "name": "provider",
+                            "type": "Base58Check",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "withHmacSha512": {
+                    "static": false,
+                    "return": "BitcoinProviders",
+                    "params": [
+                        {
+                            "name": "provider",
+                            "type": "HmacSha512",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "withRipemd160": {
+                    "static": false,
+                    "return": "BitcoinProviders",
+                    "params": [
+                        {
+                            "name": "provider",
+                            "type": "Ripemd160",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "withSecp256k1": {
+                    "static": false,
+                    "return": "BitcoinProviders",
+                    "params": [
+                        {
+                            "name": "provider",
+                            "type": "Secp256k1PointOperations",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "withSegwitV0KeyHashEncoder": {
+                    "static": false,
+                    "return": "BitcoinProviders",
+                    "params": [
+                        {
+                            "name": "provider",
+                            "type": "?SegwitV0KeyHashEncoder",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "withSha256": {
+                    "static": false,
+                    "return": "BitcoinProviders",
+                    "params": [
+                        {
+                            "name": "provider",
+                            "type": "Sha256",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "fqcn": "PayCryptoMe\\Primitives\\Provider\\HmacSha512",
+            "kind": "interface",
+            "final": false,
+            "readonly": false,
+            "parent": null,
+            "interfaces": [],
+            "backingType": null,
+            "cases": {},
+            "constants": {},
+            "properties": {},
+            "methods": {
+                "mac": {
+                    "static": false,
+                    "return": "string",
+                    "params": [
+                        {
+                            "name": "key",
+                            "type": "string",
+                            "sensitive": true,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "data",
+                            "type": "string",
+                            "sensitive": true,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "fqcn": "PayCryptoMe\\Primitives\\Provider\\PointAdditionOutcome",
+            "kind": "class",
+            "final": true,
+            "readonly": true,
+            "parent": null,
+            "interfaces": [],
+            "backingType": null,
+            "cases": {},
+            "constants": {},
+            "properties": {},
+            "methods": {
+                "__serialize": {
+                    "static": false,
+                    "return": "array",
+                    "params": []
+                },
+                "__unserialize": {
+                    "static": false,
+                    "return": "void",
+                    "params": [
+                        {
+                            "name": "data",
+                            "type": "array",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "compressedPublicKey": {
+                    "static": false,
+                    "return": "string",
+                    "params": []
+                },
+                "finite": {
+                    "static": true,
+                    "return": "PointAdditionOutcome",
+                    "params": [
+                        {
+                            "name": "compressedPublicKey",
+                            "type": "string",
+                            "sensitive": true,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "infinity": {
+                    "static": true,
+                    "return": "PointAdditionOutcome",
+                    "params": []
+                },
+                "isInfinity": {
+                    "static": false,
+                    "return": "bool",
+                    "params": []
+                }
+            }
+        },
+        {
+            "fqcn": "PayCryptoMe\\Primitives\\Provider\\Ripemd160",
+            "kind": "interface",
+            "final": false,
+            "readonly": false,
+            "parent": null,
+            "interfaces": [],
+            "backingType": null,
+            "cases": {},
+            "constants": {},
+            "properties": {},
+            "methods": {
+                "hash": {
+                    "static": false,
+                    "return": "string",
+                    "params": [
+                        {
+                            "name": "bytes",
+                            "type": "string",
+                            "sensitive": true,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "fqcn": "PayCryptoMe\\Primitives\\Provider\\Secp256k1PointOperations",
+            "kind": "interface",
+            "final": false,
+            "readonly": false,
+            "parent": null,
+            "interfaces": [],
+            "backingType": null,
+            "cases": {},
+            "constants": {},
+            "properties": {},
+            "methods": {
+                "addScalar": {
+                    "static": false,
+                    "return": "PointAdditionOutcome",
+                    "params": [
+                        {
+                            "name": "compressedPublicKey",
+                            "type": "string",
+                            "sensitive": true,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "tweak",
+                            "type": "string",
+                            "sensitive": true,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                },
+                "admit": {
+                    "static": false,
+                    "return": "string",
+                    "params": [
+                        {
+                            "name": "compressedPublicKey",
+                            "type": "string",
+                            "sensitive": true,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "fqcn": "PayCryptoMe\\Primitives\\Provider\\SegwitV0KeyHashEncoder",
+            "kind": "interface",
+            "final": false,
+            "readonly": false,
+            "parent": null,
+            "interfaces": [],
+            "backingType": null,
+            "cases": {},
+            "constants": {},
+            "properties": {},
+            "methods": {
+                "encode": {
+                    "static": false,
+                    "return": "string",
+                    "params": [
+                        {
+                            "name": "hrp",
+                            "type": "string",
+                            "sensitive": false,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        },
+                        {
+                            "name": "program",
+                            "type": "string",
+                            "sensitive": true,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "fqcn": "PayCryptoMe\\Primitives\\Provider\\Sha256",
+            "kind": "interface",
+            "final": false,
+            "readonly": false,
+            "parent": null,
+            "interfaces": [],
+            "backingType": null,
+            "cases": {},
+            "constants": {},
+            "properties": {},
+            "methods": {
+                "hash": {
+                    "static": false,
+                    "return": "string",
+                    "params": [
+                        {
+                            "name": "bytes",
+                            "type": "string",
+                            "sensitive": true,
+                            "byRef": false,
+                            "variadic": false,
+                            "hasDefault": false,
+                            "default": null
+                        }
+                    ]
+                }
+            }
+        }
+    ]
+}

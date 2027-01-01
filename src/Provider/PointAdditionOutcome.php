@@ -7,7 +7,7 @@ namespace PayCryptoMe\Primitives\Provider;
 use PayCryptoMe\Primitives\Failure\FailureReason;
 use PayCryptoMe\Primitives\Failure\PrimitivesException;
 
-final readonly class PointAdditionOutcome implements \Serializable
+final readonly class PointAdditionOutcome
 {
     private const string ZERO_32 = "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00";
     private const string FIELD_PRIME_BIN = "\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xfe\xff\xff\xfc\x2f";
@@ -20,11 +20,10 @@ final readonly class PointAdditionOutcome implements \Serializable
 
     public static function finite(
         #[\SensitiveParameter]
-        mixed $compressedPublicKey,
+        string $compressedPublicKey,
     ): self {
         if (
-            !is_string($compressedPublicKey)
-            || strlen($compressedPublicKey) !== 33
+            strlen($compressedPublicKey) !== 33
             || ($compressedPublicKey[0] !== "\x02" && $compressedPublicKey[0] !== "\x03")
         ) {
             throw new PrimitivesException(FailureReason::PROVIDER_FAILURE);
@@ -65,16 +64,6 @@ final readonly class PointAdditionOutcome implements \Serializable
 
     /** @param array<string, mixed> $data */
     public function __unserialize(array $data): void
-    {
-        throw new \BadMethodCallException('PointAdditionOutcome cannot be unserialized.');
-    }
-
-    public function serialize(): ?string
-    {
-        throw new \BadMethodCallException('PointAdditionOutcome cannot be serialized.');
-    }
-
-    public function unserialize(string $data): void
     {
         throw new \BadMethodCallException('PointAdditionOutcome cannot be unserialized.');
     }

@@ -15,11 +15,8 @@ final readonly class PhpRuntimeSha256 implements Sha256
 {
     public function hash(
         #[\SensitiveParameter]
-        mixed $bytes,
+        string $bytes,
     ): string {
-        if (!is_string($bytes)) {
-            throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
-        }
         if (!extension_loaded('hash') || !in_array('sha256', hash_algos(), true)) {
             throw new PrimitivesException(FailureReason::ENVIRONMENT_FAILURE);
         }

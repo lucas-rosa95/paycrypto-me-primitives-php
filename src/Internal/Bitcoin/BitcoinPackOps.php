@@ -54,7 +54,7 @@ final class BitcoinPackOps
         if (
             !$res instanceof PublicAddressResult
             || $res->networkId !== $net->identifier
-            || $res->policy !== $policy
+            || $res->policy->value !== $policy
             || !isset($meta['expectedPath'])
             || $res->relativePath !== $meta['expectedPath']
         ) {
@@ -234,11 +234,15 @@ final class BitcoinPackOps
         if ($req->networkId !== $ctx->network->identifier || $req->policy !== $ctx->policy) {
             throw new CoreException(CoreFailureReason::INTERNAL_FAILURE, 'context-mismatch');
         }
+        $policy = AddressPolicy::tryFrom($req->policy);
+        if ($policy === null) {
+            throw new CoreException(CoreFailureReason::INTERNAL_FAILURE, 'invalid-public-address-policy');
+        }
         try {
             $result = new PublicAddressResult(
                 address: $addr,
                 networkId: $req->networkId,
-                policy: $req->policy,
+                policy: $policy,
                 relativePath: $req->relativePath,
             );
         } catch (PrimitivesException) {
@@ -266,7 +270,7 @@ final class BitcoinPackOps
                 sourceOrigins: CoreGuards::mergeSourceOrigins($inFacts, $paramFacts),
                 networkOrigins: CoreGuards::mergeNetworkOrigins($inFacts, $paramFacts),
                 sensitivity: SecurityTier::PUBLIC_ONLY,
-                terminalPolicy: AddressPolicy::P2PKH,
+                terminalPolicy: AddressPolicy::P2PKH->value,
                 tags: $inFacts['keyHash']->tags,
             ),
         ];
@@ -314,7 +318,7 @@ final class BitcoinPackOps
                 sourceOrigins: CoreGuards::mergeSourceOrigins($inFacts, $paramFacts),
                 networkOrigins: CoreGuards::mergeNetworkOrigins($inFacts, $paramFacts),
                 sensitivity: SecurityTier::PUBLIC_ONLY,
-                terminalPolicy: AddressPolicy::P2SH_P2WPKH,
+                terminalPolicy: AddressPolicy::P2SH_P2WPKH->value,
                 tags: $inFacts['scriptHash']->tags,
             ),
         ];
@@ -362,7 +366,7 @@ final class BitcoinPackOps
                 sourceOrigins: CoreGuards::mergeSourceOrigins($inFacts, $paramFacts),
                 networkOrigins: CoreGuards::mergeNetworkOrigins($inFacts, $paramFacts),
                 sensitivity: SecurityTier::PUBLIC_ONLY,
-                terminalPolicy: AddressPolicy::P2WPKH,
+                terminalPolicy: AddressPolicy::P2WPKH->value,
                 tags: $inFacts['program']->tags,
             ),
         ];

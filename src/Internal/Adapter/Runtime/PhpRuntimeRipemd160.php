@@ -15,11 +15,8 @@ final readonly class PhpRuntimeRipemd160 implements Ripemd160
 {
     public function hash(
         #[\SensitiveParameter]
-        mixed $bytes,
+        string $bytes,
     ): string {
-        if (!is_string($bytes)) {
-            throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
-        }
         if (!extension_loaded('hash') || !in_array('ripemd160', hash_algos(), true)) {
             throw new PrimitivesException(FailureReason::ENVIRONMENT_FAILURE);
         }
