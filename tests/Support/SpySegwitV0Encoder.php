@@ -11,16 +11,16 @@ final class SpySegwitV0Encoder implements SegwitV0KeyHashEncoder
     public int $calls = 0;
 
     /**
-     * @param ?\Closure(mixed, mixed): string $handler
+     * @param ?\Closure(string, string): string $handler
      */
     public function __construct(
         private readonly ?\Closure $handler = null,
     ) {}
 
     public function encode(
-        mixed $hrp,
+        string $hrp,
         #[\SensitiveParameter]
-        mixed $program,
+        string $program,
     ): string {
         ++$this->calls;
 
@@ -28,8 +28,6 @@ final class SpySegwitV0Encoder implements SegwitV0KeyHashEncoder
             return ($this->handler)($hrp, $program);
         }
 
-        $hrpStr = is_string($hrp) ? $hrp : 'bc';
-
-        return $hrpStr . '1q' . str_repeat('q', 38);
+        return $hrp . '1q' . str_repeat('q', 38);
     }
 }

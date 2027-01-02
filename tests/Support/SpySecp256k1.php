@@ -14,15 +14,15 @@ final class SpySecp256k1 implements Secp256k1PointOperations
     public int $admitCalls = 0;
     public int $addScalarCalls = 0;
 
-    /** @var list<mixed> */
+    /** @var list<string> */
     public array $admitInputs = [];
 
-    /** @var list<array{compressedPublicKey: mixed, tweak: mixed}> */
+    /** @var list<array{compressedPublicKey: string, tweak: string}> */
     public array $addScalarInputs = [];
 
     /**
-     * @param ?\Closure(mixed, int): string $admitHandler
-     * @param ?\Closure(mixed, mixed, int): PointAdditionOutcome $addScalarHandler
+     * @param ?\Closure(string, int): string $admitHandler
+     * @param ?\Closure(string, string, int): PointAdditionOutcome $addScalarHandler
      */
     public function __construct(
         private readonly ?Secp256k1PointOperations $inner = null,
@@ -32,7 +32,7 @@ final class SpySecp256k1 implements Secp256k1PointOperations
 
     public function admit(
         #[\SensitiveParameter]
-        mixed $compressedPublicKey,
+        string $compressedPublicKey,
     ): string {
         ++$this->admitCalls;
         $this->admitInputs[] = $compressedPublicKey;
@@ -45,7 +45,7 @@ final class SpySecp256k1 implements Secp256k1PointOperations
             return $this->inner->admit($compressedPublicKey);
         }
 
-        if (!is_string($compressedPublicKey) || strlen($compressedPublicKey) !== 33) {
+        if (strlen($compressedPublicKey) !== 33) {
             throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
         }
 
@@ -54,9 +54,9 @@ final class SpySecp256k1 implements Secp256k1PointOperations
 
     public function addScalar(
         #[\SensitiveParameter]
-        mixed $compressedPublicKey,
+        string $compressedPublicKey,
         #[\SensitiveParameter]
-        mixed $tweak,
+        string $tweak,
     ): PointAdditionOutcome {
         ++$this->addScalarCalls;
         $this->addScalarInputs[] = ['compressedPublicKey' => $compressedPublicKey, 'tweak' => $tweak];
@@ -69,7 +69,7 @@ final class SpySecp256k1 implements Secp256k1PointOperations
             return $this->inner->addScalar($compressedPublicKey, $tweak);
         }
 
-        if (!is_string($compressedPublicKey) || strlen($compressedPublicKey) !== 33) {
+        if (strlen($compressedPublicKey) !== 33) {
             throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
         }
 

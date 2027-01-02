@@ -66,9 +66,15 @@ When failures coincide, the first failed stage controls the public category: val
 
 The accepted exact-path choice and strict initial version-policy allowlist must be verified against consuming use cases and qualified adapters before a public PHP API is frozen. Changing either within the approved public-address capability is an implementation decision; a material departure from the Canonical or approved PIP returns to the Materiality Gate.
 
+### O05 reconciliation — `BitcoinNetwork` typed identifier
+
+Per [Issue #94](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/94) (Wave 2), the zero-behavior, identifier-only `enum BitcoinNetwork: string` exposed on the public facade is a typed identifier convenience backed by the single data-driven `NetworkDefinition` model. It introduces zero per-network behavioral classes, zero per-network parameter constants, and zero network-specific execution paths, preserving O05's data-only invariant.
+
 ### O06 reconciliation — `$network` parameter type check
 
-Per [Issue #87](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/87) and [PUBLIC-API-FREEZE.md](../M05/PUBLIC-API-FREEZE.md), `$network` is natively typed as `NetworkDefinition` on `DerivePublicAddress::derive()` and `DerivePublicAddress::inspectRoute()`. Passing a non-`NetworkDefinition` value throws PHP's native `\TypeError` at stage 1 (with `#[\SensitiveParameter]` still redacting arguments #1 and #2, verified on PHP `8.3–8.5`), while all other request fields (`$extendedPublicKey`, `$relativePath`, `$policy`) remain `mixed` and throw `PrimitivesException`.
+The earlier [Issue #87](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/87) / [PUBLIC-API-FREEZE.md](../M05/PUBLIC-API-FREEZE.md) reconciliation carved out a `$network`-only native `NetworkDefinition` type hint (`\TypeError` on argument #3) while keeping `$extendedPublicKey`, `$relativePath`, and `$policy` as `mixed`.
+
+Per [Issue #94](https://github.com/paycrypto-me/paycrypto-me-primitives-php/issues/94) (Wave 2), that `$network`-only carve-out is superseded by **uniform native PHP 8.3 types across public entry points**: passing a wrong PHP type throws PHP's native `\TypeError` at the call boundary (preserving `#[\SensitiveParameter]` redaction on sensitive arguments on `\TypeError`, verified on PHP `8.3–8.5`), while all protocol, domain, and value failures throw `PrimitivesException` with deterministic `FailureReason` categories in O06 stage order.
 
 ## O07 — Candidate comparison and qualification map
 

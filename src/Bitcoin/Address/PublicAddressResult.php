@@ -7,7 +7,7 @@ namespace PayCryptoMe\Primitives\Bitcoin\Address;
 use PayCryptoMe\Primitives\Failure\FailureReason;
 use PayCryptoMe\Primitives\Failure\PrimitivesException;
 
-final readonly class PublicAddressResult implements \Serializable
+final readonly class PublicAddressResult
 {
     private const string IDENTIFIER_PATTERN = '/\A[A-Za-z\x{00C0}-\x{00D6}\x{00D8}-\x{00F6}\x{00F8}-\x{017F}][A-Za-z0-9_\-\x{00C0}-\x{00D6}\x{00D8}-\x{00F6}\x{00F8}-\x{017F}]*\z/u';
 
@@ -16,12 +16,12 @@ final readonly class PublicAddressResult implements \Serializable
 
     /**
      * @param array<mixed> $relativePath Non-empty list of 1..255 non-hardened child indices (0..2147483647), deep-detached.
-     * @throws PrimitivesException INTERNAL_FAILURE if invariants fail (empty address, unknown policy, invalid networkId, invalid relativePath).
+     * @throws PrimitivesException INTERNAL_FAILURE if invariants fail (empty address, invalid networkId, invalid relativePath).
      */
     public function __construct(
         public string $address,
         public string $networkId,
-        public string $policy,
+        public AddressPolicy $policy,
         #[\SensitiveParameter]
         array $relativePath,
     ) {
@@ -32,7 +32,6 @@ final readonly class PublicAddressResult implements \Serializable
             || $networkId === ''
             || strlen($networkId) > 64
             || preg_match(self::IDENTIFIER_PATTERN, $networkId) !== 1
-            || !in_array($policy, AddressPolicy::ALL, true)
             || $relativePath === []
             || count($relativePath) > 255
             || !array_is_list($relativePath)
@@ -58,16 +57,6 @@ final readonly class PublicAddressResult implements \Serializable
 
     /** @param array<string, mixed> $data */
     public function __unserialize(array $data): void
-    {
-        throw new \BadMethodCallException('PublicAddressResult cannot be unserialized.');
-    }
-
-    public function serialize(): ?string
-    {
-        throw new \BadMethodCallException('PublicAddressResult cannot be serialized.');
-    }
-
-    public function unserialize(string $data): void
     {
         throw new \BadMethodCallException('PublicAddressResult cannot be unserialized.');
     }

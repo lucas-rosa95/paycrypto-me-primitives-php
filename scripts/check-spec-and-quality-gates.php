@@ -3,15 +3,14 @@
 declare(strict_types=1);
 
 /**
- * Spec-to-Code Parity & Clean-Code Quality Gate Suite (Checks 1-5).
- * Usage: php scripts/check-spec-and-quality-gates.php [--root=/path/to/repo]
+ * Public API Manifest Parity & Clean-Code Quality Gate Suite (Checks 1-5).
+ * Usage: php scripts/check-spec-and-quality-gates.php [--root=/path/to/repo] [--write-manifest]
  */
 
 const PUBLIC_API_DIRS = ['src/Failure/', 'src/Inspection/', 'src/Provider/', 'src/Bitcoin/'];
-const SENSITIVE_PARAMS = ['extendedPublicKey', 'relativePath', 'compressedPublicKey', 'publicKey', 'chainCode', 'tweak', 'bytes', 'payload', 'text', 'key', 'program', 'point', 'xpub', 'secret', 'request', 'frame', 'rootInputs', 'rootParams', 'entries'];
+const SENSITIVE_PARAMS = ['extendedPublicKey', 'relativePath', 'compressedPublicKey', 'publicKey', 'chainCode', 'tweak', 'bytes', 'payload', 'text', 'key', 'data', 'program', 'point', 'xpub', 'secret', 'request', 'frame', 'rootInputs', 'rootParams', 'entries'];
 // Non-secret public network parameter definitions (M02 O05), schema, and lineage-only lookups whose parameter names coincide with SENSITIVE_PARAMS.
 const SENSITIVE_ALLOWLIST = [
-    'src/Bitcoin/Address/NetworkDefinition.php::fromEntries' => true,
     'src/Internal/Core/ProtocolAssembly.php::boundNetwork' => true,
     'src/Internal/Core/ProtocolNetworkDefinition.php::field' => true,
     'src/Internal/Core/BoundRoute.php::resolveFact' => true,
@@ -23,9 +22,12 @@ const FORBIDDEN_SUPERGLOBALS = ['$_GET', '$_POST', '$_SERVER', '$_ENV', '$_COOKI
 const FORBIDDEN_SRC_FUNCS = ['getenv', 'time', 'microtime', 'date', 'rand', 'mt_rand', 'random_bytes', 'file_get_contents', 'file_put_contents', 'fopen', 'exec', 'shell_exec', 'system', 'passthru', 'proc_open', 'var_dump', 'print_r', 'dd', 'extract', 'compact'];
 
 $rootDir = dirname(__DIR__);
+$writeManifest = false;
 foreach (array_slice($argv ?? [], 1) as $arg) {
     if (str_starts_with($arg, '--root=') && strlen($arg) > 7) {
         $rootDir = rtrim(substr($arg, 7), '/');
+    } elseif ($arg === '--write-manifest') {
+        $writeManifest = true;
     }
 }
 if (!is_file($rootDir . '/vendor/autoload.php')) {
@@ -33,9 +35,9 @@ if (!is_file($rootDir . '/vendor/autoload.php')) {
     exit(2);
 }
 require_once $rootDir . '/vendor/autoload.php';
-exit(runQualityGates($rootDir));
+exit(runQualityGates($rootDir, $writeManifest));
 
-function runQualityGates(string $rootDir): int
+function runQualityGates(string $rootDir, bool $writeManifest): int
 {
     $collect = static function (string $dir): array {
         $files = [];
@@ -56,8 +58,28 @@ function runQualityGates(string $rootDir): int
     $fail = static function (string $gate, string $loc, string $msg) use (&$fails): void {
         $fails[] = "[{$gate}] {$loc}: {$msg}";
     };
+    if ($writeManifest) {
+        [, $public] = scanFiles($rootDir, $src, $fail);
+        if ($fails !== []) {
+            foreach ($fails as $f) {
+                fwrite(STDERR, $f . "\n");
+            }
+
+            return 1;
+        }
+        $manifest = extractPublicApiManifest($public);
+        $manifestPath = $rootDir . '/public-api-manifest.json';
+        if (file_put_contents($manifestPath, formatPublicApiManifest($manifest)) === false) {
+            fwrite(STDERR, "Failed to write manifest: {$manifestPath}\n");
+
+            return 1;
+        }
+        printf("WROTE MANIFEST: %s (%d symbols)\n", $manifestPath, count($manifest));
+
+        return 0;
+    }
     [$reflections, $public] = scanFiles($rootDir, array_merge($src, $scripts, $examples, $tests), $fail);
-    checkSpecParityAndNaming(parseFrozenSpec($rootDir . '/docs/pips/PIP-0003/M05/PUBLIC-API-FREEZE.md', $fail), $public, $fail);
+    checkManifestParityAndNaming($rootDir . '/public-api-manifest.json', $public, $fail);
     checkReflectionInvariants($reflections, $fail);
     checkToolingScope($rootDir, $examples, $scripts, $fail);
     printf("AUDIT TARGET: %s (src=%d, tests=%d, examples=%d, scripts_php=%d)\nSUMMARY: FAIL=%d\n", $rootDir, count($src), count($tests), count($examples), count($scripts), count($fails));
@@ -113,116 +135,171 @@ function reflType(?ReflectionType $type, string $selfClass = ''): string
 }
 
 /**
- * @param Closure(string, string, string): void $fail
- * @return array<string, array{methods: array<string, array{static: bool, params: list<array{name: string, type: string, sensitive: bool}>, return: string}>, properties: list<string>}>
+ * @param ReflectionClass<object> $rc
+ * @return array{
+ *     fqcn: string,
+ *     kind: string,
+ *     final: bool,
+ *     readonly: bool,
+ *     parent: ?string,
+ *     interfaces: list<string>,
+ *     backingType: ?string,
+ *     cases: array<string, int|string|null>,
+ *     constants: array<string, array{type: string, value: mixed}>,
+ *     properties: array<string, array{type: string, readonly: bool, static: bool}>,
+ *     methods: array<string, array{static: bool, return: string, params: list<array{name: string, type: string, sensitive: bool, byRef: bool, variadic: bool, hasDefault: bool, default: mixed}>}>
+ * }
  */
-function parseFrozenSpec(string $freezeDocPath, Closure $fail): array
+function extractSymbolManifest(ReflectionClass $rc): array
 {
-    $text = is_file($freezeDocPath) ? file_get_contents($freezeDocPath) : false;
-    if ($text === false || preg_match('/## 3\. Literal Frozen Public PHP Signatures([\s\S]*?)## 4\./', $text, $sec) !== 1) {
-        $fail('Check1:SpecParity', 'PUBLIC-API-FREEZE.md', 'Section 3 not found or unreadable.');
+    $fqcn = $rc->getName();
+    $shortName = $rc->getShortName();
+    $isEnum = $rc->isEnum();
+    $kind = $isEnum ? 'enum' : ($rc->isInterface() ? 'interface' : 'class');
+    $parentClass = $rc->getParentClass();
+    $parent = $parentClass !== false ? $parentClass->getName() : null;
+    $interfaces = $rc->getInterfaceNames();
+    sort($interfaces, SORT_STRING);
 
-        return [];
+    $backingType = null;
+    $cases = [];
+    $re = null;
+    if ($isEnum) {
+        $re = new ReflectionEnum($fqcn);
+        if ($re->isBacked()) {
+            $bt = $re->getBackingType();
+            $backingType = $bt instanceof ReflectionNamedType ? $bt->getName() : null;
+        }
+        foreach ($re->getCases() as $case) {
+            $cases[$case->getName()] = $case instanceof ReflectionEnumBackedCase ? $case->getBackingValue() : null;
+        }
+        ksort($cases, SORT_STRING);
     }
-    [$frozen, $rawMethods] = [[], []];
-    if (is_int($nb = preg_match_all('/```php\R([\s\S]*?)```/', $sec[1], $blocks)) && $nb > 0) {
-        foreach ($blocks[1] as $block) {
-            $slices = is_int($nc = preg_match_all('/\b(?:final\s+|readonly\s+)*(?:class|interface|enum)\s+([A-Za-z_][A-Za-z0-9_]*)/', $block, $cls, PREG_OFFSET_CAPTURE)) && $nc > 0
-                ? array_map(static fn(int $i): array => [$cls[1][$i][0], substr($block, $s = $cls[1][$i][1] + strlen($cls[1][$i][0]), ($i + 1 < $nc ? $cls[0][$i + 1][1] : strlen($block)) - $s)], range(0, $nc - 1))
-                : (str_contains($block, 'withSha256') ? [['BitcoinProviders', $block]] : []);
-            foreach ($slices as [$cname, $body]) {
-                if (is_int($nm = preg_match_all('/public\s+(?P<static>static\s+)?function\s+(?P<name>[A-Za-z_][A-Za-z0-9_]*)\s*\((?P<params>[^;{}]*?)\)(?:\s*:\s*(?P<ret>[^{;]+?))?\s*(?:\{|;)/', $body, $ms, PREG_SET_ORDER)) && $nm > 0) {
-                    foreach ($ms as $m) {
-                        $rawMethods[] = [$cname, $m['name'], $m['static'] !== '', $m['params'], $m['ret'] ?? ''];
-                    }
-                }
-                if (is_int($np = preg_match_all('/^\s*public\s+(?:readonly\s+)?[^\s;$]+\s+\$([A-Za-z_][A-Za-z0-9_]*)\s*;/m', $body, $ps)) && $np > 0) {
-                    $frozen[$cname] ??= ['methods' => [], 'properties' => []];
-                    array_push($frozen[$cname]['properties'], ...$ps[1]);
-                }
+
+    $constants = [];
+    foreach ($rc->getReflectionConstants(ReflectionClassConstant::IS_PUBLIC) as $const) {
+        if ($const->getDeclaringClass()->getName() !== $fqcn) {
+            continue;
+        }
+        if ($re !== null && $re->hasCase($const->getName())) {
+            continue;
+        }
+        $constants[$const->getName()] = [
+            'type' => reflType($const->getType(), $shortName),
+            'value' => $const->getValue(),
+        ];
+    }
+    ksort($constants, SORT_STRING);
+
+    $properties = [];
+    if (!$isEnum) {
+        foreach ($rc->getProperties(ReflectionProperty::IS_PUBLIC) as $prop) {
+            if ($prop->getDeclaringClass()->getName() !== $fqcn) {
+                continue;
             }
+            $properties[$prop->getName()] = [
+                'type' => reflType($prop->getType(), $shortName),
+                'readonly' => $prop->isReadOnly(),
+                'static' => $prop->isStatic(),
+            ];
         }
+        ksort($properties, SORT_STRING);
     }
-    if (is_int($nr = preg_match_all('/^\|\s*`([A-Za-z0-9_]+)::([A-Za-z0-9_]+)\(([^|)]*)\):\s*([^`]+)`/m', $sec[1], $rows, PREG_SET_ORDER)) && $nr > 0) {
-        foreach ($rows as $r) {
-            $rawMethods[] = [$r[1], $r[2], false, $r[3], $r[4]];
+
+    $methods = [];
+    foreach ($rc->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
+        if ($method->getDeclaringClass()->getName() !== $fqcn) {
+            continue;
         }
-    }
-    foreach ($rawMethods as [$cname, $mname, $static, $pstr, $ret]) {
-        $frozen[$cname] ??= ['methods' => [], 'properties' => []];
+        $mname = $method->getName();
+        if ($isEnum && in_array($mname, ['cases', 'from', 'tryFrom'], true)) {
+            continue;
+        }
         $params = [];
-        foreach (explode(',', $pstr) as $raw) {
-            $head = trim((string) preg_replace('/#\[[^\]]*\]/', '', explode('=', $raw, 2)[0]));
-            if (preg_match('/^(?:(?P<pub>public)\s+)?(?:readonly\s+)?(?P<type>[^$]*?)\s*\$(?P<name>[A-Za-z_][A-Za-z0-9_]*)$/', $head, $m) === 1) {
-                $params[] = ['name' => $m['name'], 'type' => normType($m['type'], $cname), 'sensitive' => str_contains(strtolower($raw), 'sensitiveparameter')];
-                if ($mname === '__construct' && $m['pub'] !== '') {
-                    $frozen[$cname]['properties'][] = $m['name'];
-                }
-            }
+        foreach ($method->getParameters() as $param) {
+            $hasDefault = $param->isDefaultValueAvailable();
+            $params[] = [
+                'name' => $param->getName(),
+                'type' => reflType($param->getType(), $shortName),
+                'sensitive' => $param->getAttributes(SensitiveParameter::class) !== [],
+                'byRef' => $param->isPassedByReference(),
+                'variadic' => $param->isVariadic(),
+                'hasDefault' => $hasDefault,
+                'default' => $hasDefault ? $param->getDefaultValue() : null,
+            ];
         }
-        $frozen[$cname]['methods'][$mname] = ['static' => $static, 'params' => $params, 'return' => normType($ret, $cname)];
+        $methods[$mname] = [
+            'static' => $method->isStatic(),
+            'return' => reflType($method->getReturnType(), $shortName),
+            'params' => $params,
+        ];
     }
+    ksort($methods, SORT_STRING);
 
-    return $frozen;
+    return [
+        'fqcn' => $fqcn,
+        'kind' => $kind,
+        'final' => $rc->isFinal(),
+        'readonly' => $rc->isReadOnly(),
+        'parent' => $parent,
+        'interfaces' => $interfaces,
+        'backingType' => $backingType,
+        'cases' => $cases,
+        'constants' => $constants,
+        'properties' => $properties,
+        'methods' => $methods,
+    ];
 }
 
 /**
- * @param array<string, array{methods: array<string, array{static: bool, params: list<array{name: string, type: string, sensitive: bool}>, return: string}>, properties: list<string>}> $frozen
+ * @param array<string, array{rel: string, rc: ReflectionClass<object>}> $public
+ * @return list<array<string, mixed>>
+ */
+function extractPublicApiManifest(array $public): array
+{
+    ksort($public, SORT_STRING);
+    $symbols = [];
+    foreach ($public as ['rc' => $rc]) {
+        $symbols[] = extractSymbolManifest($rc);
+    }
+
+    return $symbols;
+}
+
+/**
+ * @param list<array<string, mixed>> $symbols
+ */
+function formatPublicApiManifest(array $symbols): string
+{
+    $encoded = [];
+    foreach ($symbols as $sym) {
+        foreach (['cases', 'constants', 'properties', 'methods'] as $mapKey) {
+            if (isset($sym[$mapKey]) && $sym[$mapKey] === []) {
+                $sym[$mapKey] = new stdClass();
+            }
+        }
+        $encoded[] = $sym;
+    }
+
+    return json_encode(
+        ['symbols' => $encoded],
+        JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR,
+    ) . "\n";
+}
+
+/**
  * @param array<string, array{rel: string, rc: ReflectionClass<object>}> $public
  * @param Closure(string, string, string): void $fail
  */
-function checkSpecParityAndNaming(array $frozen, array $public, Closure $fail): void
+function checkManifestParityAndNaming(string $manifestPath, array $public, Closure $fail): void
 {
     $chk = static function (string $loc, string $what, string $name) use ($fail): void {
         if (strlen($name) < 3) {
             $fail('Check1:PublicNaming', $loc, "Cryptic {$what} '{$name}' (< 3 chars).");
         }
     };
-    foreach ($frozen as $cname => $fsym) {
-        foreach ($fsym['properties'] as $p) {
-            $chk("PUBLIC-API-FREEZE.md ({$cname})", 'frozen property', $p);
-        }
-        if (!isset($public[$cname])) {
-            $fail('Check1:SpecParity', "PUBLIC-API-FREEZE.md -> {$cname}", "Frozen public symbol {$cname} missing in src/.");
-            continue;
-        }
-        ['rc' => $rc, 'rel' => $rel] = $public[$cname];
-        foreach ($fsym['methods'] as $mname => $fspec) {
-            $chk("PUBLIC-API-FREEZE.md ({$cname}::{$mname})", 'frozen method', $mname);
-            foreach ($fspec['params'] as $fp) {
-                $chk("PUBLIC-API-FREEZE.md ({$cname}::{$mname})", 'frozen param', $fp['name']);
-            }
-            if (!$rc->hasMethod($mname) || !($rm = $rc->getMethod($mname))->isPublic()) {
-                $fail('Check1:SpecParity', $rel, "Frozen method {$cname}::{$mname}() missing or non-public in src/.");
-                continue;
-            }
-            $loc = $rel . ':' . (($l = $rm->getStartLine()) !== false ? (string) $l : '1');
-            $ap = $rm->getParameters();
-            if ($fspec['static'] !== $rm->isStatic()) {
-                $fail('Check1:SpecParity', $loc, "{$cname}::{$mname}() static parity mismatch.");
-            }
-            if ($fspec['return'] !== '' && $fspec['return'] !== ($ret = reflType($rm->getReturnType(), $cname))) {
-                $fail('Check1:SpecParity', $loc, "{$cname}::{$mname}() return mismatch (spec='{$fspec['return']}', code='{$ret}').");
-            }
-            if (count($fspec['params']) !== count($ap)) {
-                $fail('Check1:SpecParity', $loc, "{$cname}::{$mname}() param count mismatch.");
-                continue;
-            }
-            foreach ($fspec['params'] as $i => $fp) {
-                if ($fp['name'] !== $ap[$i]->getName()) {
-                    $fail('Check1:SpecParity', $loc, "{$cname}::{$mname}() param name drift: spec '\${$fp['name']}', code '\${$ap[$i]->getName()}'.");
-                }
-                if ($fp['type'] !== ($act = reflType($ap[$i]->getType(), $cname))) {
-                    $fail('Check1:SpecParity', $loc, "{$cname}::{$mname}(\${$ap[$i]->getName()}) type drift (spec='{$fp['type']}', code='{$act}').");
-                }
-                if ($fp['sensitive'] && $ap[$i]->getAttributes(SensitiveParameter::class) === []) {
-                    $fail('Check1:SpecParity', $loc, "{$cname}::{$mname}(\${$ap[$i]->getName()}) missing #[\\SensitiveParameter].");
-                }
-            }
-        }
-    }
-    foreach ($public as $cname => ['rc' => $rc, 'rel' => $rel]) {
-        $chk($rel, 'public symbol', $cname);
+    foreach ($public as ['rc' => $rc, 'rel' => $rel]) {
+        $chk($rel, 'public symbol', $rc->getShortName());
         foreach ($rc->getProperties(ReflectionProperty::IS_PUBLIC) as $rp) {
             if ($rp->getDeclaringClass()->getName() === $rc->getName()) {
                 $chk($rel, 'public property', $rp->getName());
@@ -236,6 +313,306 @@ function checkSpecParityAndNaming(array $frozen, array $public, Closure $fail): 
                     $chk($loc, 'public param', $rp->getName());
                 }
             }
+        }
+    }
+
+    $raw = is_file($manifestPath) ? file_get_contents($manifestPath) : false;
+    if ($raw === false) {
+        $fail('Check1:ApiManifest', 'public-api-manifest.json', 'Manifest file missing or unreadable.');
+
+        return;
+    }
+    try {
+        $decoded = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+    } catch (JsonException $e) {
+        $fail('Check1:ApiManifest', 'public-api-manifest.json', 'Invalid JSON: ' . $e->getMessage());
+
+        return;
+    }
+    if (!is_array($decoded) || !isset($decoded['symbols']) || !is_array($decoded['symbols']) || !array_is_list($decoded['symbols'])) {
+        $fail('Check1:ApiManifest', 'public-api-manifest.json', 'Top-level "symbols" list missing or malformed.');
+
+        return;
+    }
+
+    /** @var array<string, array<string, mixed>> $expectedByFqcn */
+    $expectedByFqcn = [];
+    $prevFqcn = null;
+    foreach ($decoded['symbols'] as $idx => $entry) {
+        if (!is_array($entry) || !isset($entry['fqcn']) || !is_string($entry['fqcn']) || $entry['fqcn'] === '') {
+            $fail('Check1:ApiManifest', "public-api-manifest.json[{$idx}]", 'Symbol entry missing valid string fqcn.');
+            continue;
+        }
+        $fqcn = $entry['fqcn'];
+        if (isset($expectedByFqcn[$fqcn])) {
+            $fail('Check1:ApiManifest', $fqcn, 'Duplicate fqcn entry in public-api-manifest.json.');
+            continue;
+        }
+        if ($prevFqcn !== null && strcmp($prevFqcn, $fqcn) > 0) {
+            $fail('Check1:ApiManifest', $fqcn, "Manifest symbols must be sorted alphabetically by fqcn ('{$fqcn}' after '{$prevFqcn}').");
+        }
+        $prevFqcn = $fqcn;
+        $expectedByFqcn[$fqcn] = $entry;
+    }
+
+    /** @var array<string, array<string, mixed>> $actualByFqcn */
+    $actualByFqcn = [];
+    foreach (extractPublicApiManifest($public) as $act) {
+        $actualByFqcn[(string) $act['fqcn']] = $act;
+    }
+
+    foreach ($expectedByFqcn as $fqcn => $exp) {
+        if (!isset($actualByFqcn[$fqcn])) {
+            $fail('Check1:ApiManifest', $fqcn, 'Symbol declared in public-api-manifest.json is missing from src/.');
+        }
+    }
+    foreach ($actualByFqcn as $fqcn => $act) {
+        if (!isset($expectedByFqcn[$fqcn])) {
+            $fail('Check1:ApiManifest', $fqcn, 'Public symbol in src/ is missing from public-api-manifest.json.');
+            continue;
+        }
+        compareSymbolManifest($fqcn, $expectedByFqcn[$fqcn], $act, $fail);
+    }
+}
+
+/**
+ * @param array<string, mixed> $exp
+ * @param array<string, mixed> $act
+ * @param Closure(string, string, string): void $fail
+ */
+function compareSymbolManifest(string $fqcn, array $exp, array $act, Closure $fail): void
+{
+    $shortName = ($pos = strrpos($fqcn, '\\')) !== false ? substr($fqcn, $pos + 1) : $fqcn;
+
+    foreach (['kind', 'final', 'readonly', 'parent', 'backingType'] as $scalarKey) {
+        if (!array_key_exists($scalarKey, $exp)) {
+            $fail('Check1:ApiManifest', $fqcn, "Manifest missing key '{$scalarKey}'.");
+        } elseif ($exp[$scalarKey] !== $act[$scalarKey]) {
+            $fail(
+                'Check1:ApiManifest',
+                $fqcn,
+                "Field '{$scalarKey}' drift (manifest=" . json_encode($exp[$scalarKey]) . ', src=' . json_encode($act[$scalarKey]) . ').',
+            );
+        }
+    }
+
+    if (!isset($exp['interfaces']) || !is_array($exp['interfaces']) || !array_is_list($exp['interfaces'])) {
+        $fail('Check1:ApiManifest', $fqcn, "Manifest field 'interfaces' must be a list.");
+    } else {
+        $expIfaces = $exp['interfaces'];
+        $sortedExpIfaces = $expIfaces;
+        sort($sortedExpIfaces, SORT_STRING);
+        if ($expIfaces !== $sortedExpIfaces) {
+            $fail('Check1:ApiManifest', $fqcn, "Manifest field 'interfaces' must be sorted alphabetically.");
+        }
+        if ($sortedExpIfaces !== $act['interfaces']) {
+            $fail(
+                'Check1:ApiManifest',
+                $fqcn,
+                'Interfaces drift (manifest=' . json_encode($expIfaces) . ', src=' . json_encode($act['interfaces']) . ').',
+            );
+        }
+    }
+
+    compareManifestCases($fqcn, $exp, $act, $fail);
+    compareManifestConstants($fqcn, $shortName, $exp, $act, $fail);
+    compareManifestProperties($fqcn, $shortName, $exp, $act, $fail);
+    compareManifestMethods($fqcn, $shortName, $exp, $act, $fail);
+}
+
+/**
+ * @param array<string, mixed> $exp
+ * @param array<string, mixed> $act
+ * @param Closure(string, string, string): void $fail
+ */
+function compareManifestCases(string $fqcn, array $exp, array $act, Closure $fail): void
+{
+    if (!isset($exp['cases']) || !is_array($exp['cases'])) {
+        $fail('Check1:ApiManifest', $fqcn, "Manifest missing 'cases' map.");
+
+        return;
+    }
+    /** @var array<string, mixed> $expCases */
+    $expCases = $exp['cases'];
+    /** @var array<string, int|string|null> $actCases */
+    $actCases = $act['cases'];
+    foreach ($expCases as $name => $val) {
+        if (!array_key_exists($name, $actCases)) {
+            $fail('Check1:ApiManifest', "{$fqcn}::{$name}", 'Enum case in manifest is missing from src/.');
+        } elseif ($val !== $actCases[$name]) {
+            $fail('Check1:ApiManifest', "{$fqcn}::{$name}", 'Enum case value drift (manifest=' . json_encode($val) . ', src=' . json_encode($actCases[$name]) . ').');
+        }
+    }
+    foreach ($actCases as $name => $val) {
+        if (!array_key_exists($name, $expCases)) {
+            $fail('Check1:ApiManifest', "{$fqcn}::{$name}", 'Enum case in src/ is missing from public-api-manifest.json.');
+        }
+    }
+}
+
+/**
+ * @param array<string, mixed> $exp
+ * @param array<string, mixed> $act
+ * @param Closure(string, string, string): void $fail
+ */
+function compareManifestConstants(string $fqcn, string $shortName, array $exp, array $act, Closure $fail): void
+{
+    if (!isset($exp['constants']) || !is_array($exp['constants'])) {
+        $fail('Check1:ApiManifest', $fqcn, "Manifest missing 'constants' map.");
+
+        return;
+    }
+    /** @var array<string, mixed> $expConsts */
+    $expConsts = $exp['constants'];
+    /** @var array<string, array{type: string, value: mixed}> $actConsts */
+    $actConsts = $act['constants'];
+    foreach ($expConsts as $name => $ec) {
+        if (!array_key_exists($name, $actConsts)) {
+            $fail('Check1:ApiManifest', "{$fqcn}::{$name}", 'Public constant in manifest is missing from src/.');
+            continue;
+        }
+        if (!is_array($ec) || !isset($ec['type']) || !is_string($ec['type']) || !array_key_exists('value', $ec)) {
+            $fail('Check1:ApiManifest', "{$fqcn}::{$name}", 'Malformed constant entry in public-api-manifest.json.');
+            continue;
+        }
+        $expType = normType($ec['type'], $shortName);
+        if ($expType !== $actConsts[$name]['type']) {
+            $fail('Check1:ApiManifest', "{$fqcn}::{$name}", "Constant type drift (manifest='{$expType}', src='{$actConsts[$name]['type']}').");
+        }
+        if ($ec['value'] !== $actConsts[$name]['value']) {
+            $fail('Check1:ApiManifest', "{$fqcn}::{$name}", 'Constant value drift (manifest=' . json_encode($ec['value']) . ', src=' . json_encode($actConsts[$name]['value']) . ').');
+        }
+    }
+    foreach ($actConsts as $name => $ac) {
+        if (!array_key_exists($name, $expConsts)) {
+            $fail('Check1:ApiManifest', "{$fqcn}::{$name}", 'Public constant in src/ is missing from public-api-manifest.json.');
+        }
+    }
+}
+
+/**
+ * @param array<string, mixed> $exp
+ * @param array<string, mixed> $act
+ * @param Closure(string, string, string): void $fail
+ */
+function compareManifestProperties(string $fqcn, string $shortName, array $exp, array $act, Closure $fail): void
+{
+    if (!isset($exp['properties']) || !is_array($exp['properties'])) {
+        $fail('Check1:ApiManifest', $fqcn, "Manifest missing 'properties' map.");
+
+        return;
+    }
+    /** @var array<string, mixed> $expProps */
+    $expProps = $exp['properties'];
+    /** @var array<string, array{type: string, readonly: bool, static: bool}> $actProps */
+    $actProps = $act['properties'];
+    foreach ($expProps as $name => $ep) {
+        if (!array_key_exists($name, $actProps)) {
+            $fail('Check1:ApiManifest', "{$fqcn}::\${$name}", 'Public property in manifest is missing from src/.');
+            continue;
+        }
+        if (!is_array($ep) || !isset($ep['type'], $ep['readonly'], $ep['static']) || !is_string($ep['type']) || !is_bool($ep['readonly']) || !is_bool($ep['static'])) {
+            $fail('Check1:ApiManifest', "{$fqcn}::\${$name}", 'Malformed property entry in public-api-manifest.json.');
+            continue;
+        }
+        $expType = normType($ep['type'], $shortName);
+        if ($expType !== $actProps[$name]['type']) {
+            $fail('Check1:ApiManifest', "{$fqcn}::\${$name}", "Property type drift (manifest='{$expType}', src='{$actProps[$name]['type']}').");
+        }
+        if ($ep['readonly'] !== $actProps[$name]['readonly']) {
+            $fail('Check1:ApiManifest', "{$fqcn}::\${$name}", 'Property readonly flag drift.');
+        }
+        if ($ep['static'] !== $actProps[$name]['static']) {
+            $fail('Check1:ApiManifest', "{$fqcn}::\${$name}", 'Property static flag drift.');
+        }
+    }
+    foreach ($actProps as $name => $ap) {
+        if (!array_key_exists($name, $expProps)) {
+            $fail('Check1:ApiManifest', "{$fqcn}::\${$name}", 'Public property in src/ is missing from public-api-manifest.json.');
+        }
+    }
+}
+
+/**
+ * @param array<string, mixed> $exp
+ * @param array<string, mixed> $act
+ * @param Closure(string, string, string): void $fail
+ */
+function compareManifestMethods(string $fqcn, string $shortName, array $exp, array $act, Closure $fail): void
+{
+    if (!isset($exp['methods']) || !is_array($exp['methods'])) {
+        $fail('Check1:ApiManifest', $fqcn, "Manifest missing 'methods' map.");
+
+        return;
+    }
+    /** @var array<string, mixed> $expMethods */
+    $expMethods = $exp['methods'];
+    /** @var array<string, array{static: bool, return: string, params: list<array{name: string, type: string, sensitive: bool, byRef: bool, variadic: bool, hasDefault: bool, default: mixed}>}> $actMethods */
+    $actMethods = $act['methods'];
+    foreach ($expMethods as $mname => $em) {
+        if (!array_key_exists($mname, $actMethods)) {
+            $fail('Check1:ApiManifest', "{$fqcn}::{$mname}()", 'Public method in manifest is missing from src/.');
+            continue;
+        }
+        if (!is_array($em) || !isset($em['static'], $em['return'], $em['params']) || !is_bool($em['static']) || !is_string($em['return']) || !is_array($em['params']) || !array_is_list($em['params'])) {
+            $fail('Check1:ApiManifest', "{$fqcn}::{$mname}()", 'Malformed method entry in public-api-manifest.json.');
+            continue;
+        }
+        $am = $actMethods[$mname];
+        if ($em['static'] !== $am['static']) {
+            $fail('Check1:ApiManifest', "{$fqcn}::{$mname}()", 'Method static flag drift.');
+        }
+        $expRet = normType($em['return'], $shortName);
+        if ($expRet !== $am['return']) {
+            $fail('Check1:ApiManifest', "{$fqcn}::{$mname}()", "Return type drift (manifest='{$expRet}', src='{$am['return']}').");
+        }
+        if (count($em['params']) !== count($am['params'])) {
+            $fail('Check1:ApiManifest', "{$fqcn}::{$mname}()", 'Parameter count drift (manifest=' . count($em['params']) . ', src=' . count($am['params']) . ').');
+            continue;
+        }
+        foreach ($em['params'] as $i => $ep) {
+            if (
+                !is_array($ep)
+                || !array_key_exists('default', $ep)
+                || !isset($ep['name'], $ep['type'], $ep['sensitive'], $ep['byRef'], $ep['variadic'], $ep['hasDefault'])
+                || !is_string($ep['name'])
+                || !is_string($ep['type'])
+                || !is_bool($ep['sensitive'])
+                || !is_bool($ep['byRef'])
+                || !is_bool($ep['variadic'])
+                || !is_bool($ep['hasDefault'])
+            ) {
+                $fail('Check1:ApiManifest', "{$fqcn}::{$mname}()", "Malformed parameter #{$i} in public-api-manifest.json.");
+                continue;
+            }
+            $ap = $am['params'][$i];
+            if ($ep['name'] !== $ap['name']) {
+                $fail('Check1:ApiManifest', "{$fqcn}::{$mname}()", "Param #{$i} name drift (manifest='\${$ep['name']}', src='\${$ap['name']}').");
+            }
+            $expParamType = normType($ep['type'], $shortName);
+            if ($expParamType !== $ap['type']) {
+                $fail('Check1:ApiManifest', "{$fqcn}::{$mname}(\${$ap['name']})", "Param type drift (manifest='{$expParamType}', src='{$ap['type']}').");
+            }
+            if ($ep['sensitive'] !== $ap['sensitive']) {
+                $fail('Check1:ApiManifest', "{$fqcn}::{$mname}(\${$ap['name']})", 'Param #[\\SensitiveParameter] drift (manifest=' . json_encode($ep['sensitive']) . ', src=' . json_encode($ap['sensitive']) . ').');
+            }
+            if ($ep['byRef'] !== $ap['byRef']) {
+                $fail('Check1:ApiManifest', "{$fqcn}::{$mname}(\${$ap['name']})", 'Param by-reference drift (manifest=' . json_encode($ep['byRef']) . ', src=' . json_encode($ap['byRef']) . ').');
+            }
+            if ($ep['variadic'] !== $ap['variadic']) {
+                $fail('Check1:ApiManifest', "{$fqcn}::{$mname}(\${$ap['name']})", 'Param variadic drift (manifest=' . json_encode($ep['variadic']) . ', src=' . json_encode($ap['variadic']) . ').');
+            }
+            if ($ep['hasDefault'] !== $ap['hasDefault']) {
+                $fail('Check1:ApiManifest', "{$fqcn}::{$mname}(\${$ap['name']})", 'Param hasDefault drift (manifest=' . json_encode($ep['hasDefault']) . ', src=' . json_encode($ap['hasDefault']) . ').');
+            }
+            if ($ep['default'] !== $ap['default']) {
+                $fail('Check1:ApiManifest', "{$fqcn}::{$mname}(\${$ap['name']})", 'Param default value drift (manifest=' . json_encode($ep['default']) . ', src=' . json_encode($ap['default']) . ').');
+            }
+        }
+    }
+    foreach ($actMethods as $mname => $am) {
+        if (!array_key_exists($mname, $expMethods)) {
+            $fail('Check1:ApiManifest', "{$fqcn}::{$mname}()", 'Public method in src/ is missing from public-api-manifest.json.');
         }
     }
 }
@@ -305,7 +682,7 @@ function scanFiles(string $rootDir, array $files, Closure $fail): array
             $reflections[$rel] = $rc = new ReflectionClass($fqcn);
             foreach (PUBLIC_API_DIRS as $dir) {
                 if (str_starts_with($rel, $dir)) {
-                    $public[$rc->getShortName()] = ['rel' => $rel, 'rc' => $rc];
+                    $public[$rc->getName()] = ['rel' => $rel, 'rc' => $rc];
                     break;
                 }
             }

@@ -22,7 +22,7 @@ final readonly class BridgedSecp256k1 implements Secp256k1PointOperations, Label
 
     public function admit(
         #[\SensitiveParameter]
-        mixed $compressedPublicKey,
+        string $compressedPublicKey,
     ): string {
         $inner = $this->inner;
 
@@ -31,9 +31,9 @@ final readonly class BridgedSecp256k1 implements Secp256k1PointOperations, Label
 
     public function addScalar(
         #[\SensitiveParameter]
-        mixed $compressedPublicKey,
+        string $compressedPublicKey,
         #[\SensitiveParameter]
-        mixed $tweak,
+        string $tweak,
     ): PointAdditionOutcome {
         $inner = $this->inner;
 

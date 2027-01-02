@@ -21,7 +21,7 @@ final readonly class BridgedBase58Check implements Base58Check, LabeledProvider
 
     public function decode(
         #[\SensitiveParameter]
-        mixed $text,
+        string $text,
     ): string {
         $inner = $this->inner;
 
@@ -30,7 +30,7 @@ final readonly class BridgedBase58Check implements Base58Check, LabeledProvider
 
     public function encode(
         #[\SensitiveParameter]
-        mixed $payload,
+        string $payload,
     ): string {
         $inner = $this->inner;
 

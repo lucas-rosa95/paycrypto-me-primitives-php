@@ -32,7 +32,7 @@ $doubles = BitcoinProviders::explicit(
     new class implements Sha256 {
         public function hash(
             #[\SensitiveParameter]
-            mixed $bytes,
+            string $bytes,
         ): string {
             return str_repeat("\x00", 32);
         }
@@ -40,7 +40,7 @@ $doubles = BitcoinProviders::explicit(
     new class implements Ripemd160 {
         public function hash(
             #[\SensitiveParameter]
-            mixed $bytes,
+            string $bytes,
         ): string {
             return str_repeat("\x00", 20);
         }
@@ -48,9 +48,9 @@ $doubles = BitcoinProviders::explicit(
     new class implements HmacSha512 {
         public function mac(
             #[\SensitiveParameter]
-            mixed $key,
+            string $key,
             #[\SensitiveParameter]
-            mixed $data,
+            string $data,
         ): string {
             return str_repeat("\x00", 64);
         }
@@ -58,16 +58,16 @@ $doubles = BitcoinProviders::explicit(
     new class implements Secp256k1PointOperations {
         public function admit(
             #[\SensitiveParameter]
-            mixed $compressedPublicKey,
+            string $compressedPublicKey,
         ): string {
             return "\x02" . str_repeat("\x01", 32);
         }
 
         public function addScalar(
             #[\SensitiveParameter]
-            mixed $compressedPublicKey,
+            string $compressedPublicKey,
             #[\SensitiveParameter]
-            mixed $tweak,
+            string $tweak,
         ): PointAdditionOutcome {
             return PointAdditionOutcome::finite("\x02" . str_repeat("\x01", 32));
         }
@@ -75,14 +75,14 @@ $doubles = BitcoinProviders::explicit(
     new class implements Base58Check {
         public function decode(
             #[\SensitiveParameter]
-            mixed $text,
+            string $text,
         ): string {
             return str_repeat("\x00", 78);
         }
 
         public function encode(
             #[\SensitiveParameter]
-            mixed $payload,
+            string $payload,
         ): string {
             return '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa';
         }

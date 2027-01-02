@@ -45,18 +45,18 @@ final class SimplitoSecp256k1Adapter implements Secp256k1PointOperations
 
     public function admit(
         #[\SensitiveParameter]
-        mixed $compressedPublicKey,
+        string $compressedPublicKey,
     ): string {
         return $this->parseAndValidate($compressedPublicKey)['canonical'];
     }
 
     public function addScalar(
         #[\SensitiveParameter]
-        mixed $compressedPublicKey,
+        string $compressedPublicKey,
         #[\SensitiveParameter]
-        mixed $tweak,
+        string $tweak,
     ): PointAdditionOutcome {
-        if (!is_string($tweak) || strlen($tweak) !== 32 || strcmp($tweak, self::GROUP_ORDER_BIN) >= 0) {
+        if (strlen($tweak) !== 32 || strcmp($tweak, self::GROUP_ORDER_BIN) >= 0) {
             throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
         }
 
@@ -107,9 +107,9 @@ final class SimplitoSecp256k1Adapter implements Secp256k1PointOperations
      */
     private function parseAndValidate(
         #[\SensitiveParameter]
-        mixed $point,
+        string $point,
     ): array {
-        if (!is_string($point) || strlen($point) !== 33) {
+        if (strlen($point) !== 33) {
             throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
         }
         $prefix = $point[0];

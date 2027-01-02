@@ -21,7 +21,7 @@ final readonly class BridgedRipemd160 implements Ripemd160, LabeledProvider
 
     public function hash(
         #[\SensitiveParameter]
-        mixed $bytes,
+        string $bytes,
     ): string {
         $inner = $this->inner;
 

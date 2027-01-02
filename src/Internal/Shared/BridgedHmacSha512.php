@@ -21,9 +21,9 @@ final readonly class BridgedHmacSha512 implements HmacSha512, LabeledProvider
 
     public function mac(
         #[\SensitiveParameter]
-        mixed $key,
+        string $key,
         #[\SensitiveParameter]
-        mixed $data,
+        string $data,
     ): string {
         $inner = $this->inner;
 

@@ -21,7 +21,7 @@ final readonly class BridgedSha256 implements Sha256, LabeledProvider
 
     public function hash(
         #[\SensitiveParameter]
-        mixed $bytes,
+        string $bytes,
     ): string {
         $inner = $this->inner;
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PayCryptoMe\Primitives\Tests\Public;
 
 use PayCryptoMe\Primitives\Bitcoin\Address\AddressPolicy;
+use PayCryptoMe\Primitives\Bitcoin\Address\BitcoinNetwork;
 use PayCryptoMe\Primitives\Bitcoin\Address\DerivePublicAddress;
 use PayCryptoMe\Primitives\Bitcoin\Address\NetworkDefinition;
 use PayCryptoMe\Primitives\Bitcoin\Address\NetworkDefinitions;
@@ -36,35 +37,38 @@ final class AdmissionAndPrecedenceTest extends TestCase
     {
         $service = DerivePublicAddress::default();
         $networks = NetworkDefinitions::shipped();
-        $mainnet = $networks->get('mainnet');
-        $testnet = $networks->get('testnet');
+        $mainnet = $networks->get(BitcoinNetwork::MAINNET);
         $signet = $this->buildSignetProfile();
-        $conflictingMainnet = NetworkDefinition::fromEntries([
-            ['identifier', 'mainnet'],
-            ['p2pkhVersion', '01'],
-            ['p2shVersion', '05'],
-            ['segwitHrp', 'bc'],
-            ['publicVersions', [
-                ['0488b21e', AddressPolicy::P2PKH],
-                ['049d7cb2', AddressPolicy::P2SH_P2WPKH],
-                ['04b24746', AddressPolicy::P2WPKH],
-            ]],
-        ]);
+        $conflictingMainnet = NetworkDefinition::define(
+            identifier: 'mainnet',
+            p2pkhVersionHex: '01',
+            p2shVersionHex: '05',
+            segwitHrp: 'bc',
+            p2pkhPublicVersionHex: '0488b21e',
+            p2shP2wpkhPublicVersionHex: '049d7cb2',
+            p2wpkhPublicVersionHex: '04b24746',
+        );
 
-        // Stage 1 (unknown network) beats Stage 2 (bad path), Stage 3 (bad policy), Stage 4 (empty xpub).
-        $this->assertDeriveFails(FailureReason::UNSUPPORTED_INTENT, static fn() => $service->derive('', [], $signet, ''));
-        // Stage 1 (conflicting network) beats Stage 2/3/4.
-        $this->assertDeriveFails(FailureReason::INVALID_DEFINITION, static fn() => $service->derive('', [], $conflictingMainnet, ''));
+        // Stage 1 (unknown network) beats Stage 2 (bad path), Stage 4 (empty xpub), and Stage 4b (inactive route).
+        $this->assertDeriveFails(
+            FailureReason::UNSUPPORTED_INTENT,
+            static fn() => $service->derive('', [], $signet, AddressPolicy::P2WPKH),
+        );
+        // Stage 1 (conflicting network) beats Stage 2/4/4b.
+        $this->assertDeriveFails(
+            FailureReason::INVALID_DEFINITION,
+            static fn() => $service->derive('', [], $conflictingMainnet, AddressPolicy::P2WPKH),
+        );
 
-        // Stage 2 (path bounds) beats Stage 3 (unsupported policy) and Stage 4 (empty xpub).
-        $this->assertDeriveFails(FailureReason::PATH_BOUNDS, static fn() => $service->derive('', [], $mainnet, 'unknown-policy'));
-        // Stage 2 (non-array path -> MALFORMED_INPUT) beats Stage 3 (unsupported policy).
-        $this->assertDeriveFails(FailureReason::MALFORMED_INPUT, static fn() => $service->derive(self::SLIP0132_XPUB, '0/0', $mainnet, 'unknown-policy'));
-
-        // Stage 3 (unsupported policy) beats Stage 4 (empty xpub).
-        $this->assertDeriveFails(FailureReason::UNSUPPORTED_INTENT, static fn() => $service->derive('', [0], $mainnet, 'unknown-policy'));
-        // Stage 3 (malformed empty policy) beats Stage 4 (empty xpub? Both MALFORMED_INPUT) & Stage 4b.
-        $this->assertDeriveFails(FailureReason::MALFORMED_INPUT, static fn() => $service->derive('valid-shape', [0], $mainnet, ''));
+        // Stage 2 (path bounds) beats Stage 4 (empty xpub) and Stage 4b (inactive route).
+        $this->assertDeriveFails(
+            FailureReason::PATH_BOUNDS,
+            static fn() => $service->derive('', [], BitcoinNetwork::MAINNET, AddressPolicy::P2WPKH),
+        );
+        $this->assertDeriveFails(
+            FailureReason::PATH_BOUNDS,
+            static fn() => $service->derive('', [], $mainnet, AddressPolicy::P2WPKH),
+        );
 
         // Stage 4 (bad xpub shape) beats Stage 4b (inactive route).
         $base58Spy = new SpyBase58Check();
@@ -73,14 +77,18 @@ final class AdmissionAndPrecedenceTest extends TestCase
         );
         $this->assertDeriveFails(
             FailureReason::MALFORMED_INPUT,
-            static fn() => $spiedService->derive("bad key\n", [0], $mainnet, AddressPolicy::P2WPKH),
+            static fn() => $spiedService->derive("bad key\n", [0], BitcoinNetwork::MAINNET, AddressPolicy::P2WPKH),
+        );
+        $this->assertDeriveFails(
+            FailureReason::MALFORMED_INPUT,
+            static fn() => $spiedService->derive('', [0], $mainnet, AddressPolicy::P2WPKH),
         );
         self::assertSame(0, $base58Spy->decodeCalls);
 
         // Stage 4b (inactive route) beats Stage 5 (garbage xpub).
         $this->assertDeriveFails(
             FailureReason::UNSUPPORTED_INTENT,
-            static fn() => $spiedService->derive('garbage-0OIl-invalid-checksum', [0], $testnet, AddressPolicy::P2SH_P2WPKH),
+            static fn() => $spiedService->derive('garbage-0OIl-invalid-checksum', [0], BitcoinNetwork::TESTNET, AddressPolicy::P2SH_P2WPKH),
         );
         self::assertSame(0, $base58Spy->decodeCalls);
 
@@ -101,8 +109,8 @@ final class AdmissionAndPrecedenceTest extends TestCase
             chainCode: str_repeat("\x11", 32),
             rawPubKeyBytes: "\x01" . str_repeat("\x00", 32),
         );
-        $this->assertDeriveFails(FailureReason::UNSUPPORTED_VERSION, static fn() => $service->derive($xprvWithInvalidPoint, [0], $mainnet, AddressPolicy::P2PKH));
-        $this->assertDeriveFails(FailureReason::UNSUPPORTED_VERSION, static fn() => $service->derive($unknownVerWithInvalidPoint, [0], $mainnet, AddressPolicy::P2PKH));
+        $this->assertDeriveFails(FailureReason::UNSUPPORTED_VERSION, static fn() => $service->derive($xprvWithInvalidPoint, [0], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH));
+        $this->assertDeriveFails(FailureReason::UNSUPPORTED_VERSION, static fn() => $service->derive($unknownVerWithInvalidPoint, [0], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH));
 
         // Stage 7 (invalid point) beats Stage 8 (wrong network / incompatible intent).
         $tpubWithInvalidPoint = $this->encodeRawExtendedKey(
@@ -113,7 +121,7 @@ final class AdmissionAndPrecedenceTest extends TestCase
             chainCode: str_repeat("\x11", 32),
             rawPubKeyBytes: "\x04" . str_repeat("\x22", 32),
         );
-        $this->assertDeriveFails(FailureReason::MALFORMED_INPUT, static fn() => $service->derive($tpubWithInvalidPoint, [0], $mainnet, AddressPolicy::P2PKH));
+        $this->assertDeriveFails(FailureReason::MALFORMED_INPUT, static fn() => $service->derive($tpubWithInvalidPoint, [0], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH));
 
         // Stage 8 (wrong network: valid tpub at depth 255 on mainnet) beats Stage 9 (depth overflow).
         $tpubDepth255 = $this->encodeRawExtendedKey(
@@ -124,7 +132,7 @@ final class AdmissionAndPrecedenceTest extends TestCase
             chainCode: str_repeat("\x11", 32),
             rawPubKeyBytes: $this->hexBin(self::COMPRESSED_G_HEX),
         );
-        $this->assertDeriveFails(FailureReason::INCOMPATIBLE_INTENT, static fn() => $service->derive($tpubDepth255, [0], $mainnet, AddressPolicy::P2PKH));
+        $this->assertDeriveFails(FailureReason::INCOMPATIBLE_INTENT, static fn() => $service->derive($tpubDepth255, [0], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH));
     }
 
     /**
@@ -143,18 +151,16 @@ final class AdmissionAndPrecedenceTest extends TestCase
     public function testRejectsBip32Vector5InvalidPublicPoints(string $xpub): void
     {
         $service = DerivePublicAddress::default();
-        $mainnet = NetworkDefinitions::shipped()->get('mainnet');
 
         $this->assertDeriveFails(
             FailureReason::MALFORMED_INPUT,
-            static fn() => $service->derive($xpub, [0], $mainnet, AddressPolicy::P2PKH),
+            static fn() => $service->derive($xpub, [0], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH),
         );
     }
 
     public function testRejectsZeroFieldPrimeAndAboveFieldPrimeCoordinates(): void
     {
         $service = DerivePublicAddress::default();
-        $mainnet = NetworkDefinitions::shipped()->get('mainnet');
         $xZero = str_repeat("\x00", 32);
         $xPrime = $this->hexBin(self::FIELD_PRIME_HEX);
         $xAbovePrime = str_repeat("\xff", 32);
@@ -170,7 +176,7 @@ final class AdmissionAndPrecedenceTest extends TestCase
             );
             $this->assertDeriveFails(
                 FailureReason::MALFORMED_INPUT,
-                static fn() => $service->derive($badKey, [0], $mainnet, AddressPolicy::P2PKH),
+                static fn() => $service->derive($badKey, [0], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH),
             );
         }
     }
@@ -178,7 +184,6 @@ final class AdmissionAndPrecedenceTest extends TestCase
     public function testRejectsRootMetadataViolationsAndInvalidPayloadLengths(): void
     {
         $service = DerivePublicAddress::default();
-        $mainnet = NetworkDefinitions::shipped()->get('mainnet');
         $gBytes = $this->hexBin(self::COMPRESSED_G_HEX);
 
         $badParentFp = $this->encodeRawExtendedKey(
@@ -212,32 +217,31 @@ final class AdmissionAndPrecedenceTest extends TestCase
             BitcoinProviders::default()->withBase58Check($spy79),
         );
 
-        $this->assertDeriveFails(FailureReason::MALFORMED_INPUT, static fn() => $service->derive($badParentFp, [0], $mainnet, AddressPolicy::P2PKH));
-        $this->assertDeriveFails(FailureReason::MALFORMED_INPUT, static fn() => $service->derive($badChildNum, [0], $mainnet, AddressPolicy::P2PKH));
-        $this->assertDeriveFails(FailureReason::MALFORMED_INPUT, static fn() => $service->derive($payload77, [0], $mainnet, AddressPolicy::P2PKH));
-        $this->assertDeriveFails(FailureReason::MALFORMED_INPUT, static fn() => $service->derive($payload79, [0], $mainnet, AddressPolicy::P2PKH));
-        $this->assertDeriveFails(FailureReason::MALFORMED_INPUT, static fn() => $spiedService79->derive(self::SLIP0132_XPUB, [0], $mainnet, AddressPolicy::P2PKH));
+        $this->assertDeriveFails(FailureReason::MALFORMED_INPUT, static fn() => $service->derive($badParentFp, [0], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH));
+        $this->assertDeriveFails(FailureReason::MALFORMED_INPUT, static fn() => $service->derive($badChildNum, [0], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH));
+        $this->assertDeriveFails(FailureReason::MALFORMED_INPUT, static fn() => $service->derive($payload77, [0], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH));
+        $this->assertDeriveFails(FailureReason::MALFORMED_INPUT, static fn() => $service->derive($payload79, [0], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH));
+        $this->assertDeriveFails(FailureReason::MALFORMED_INPUT, static fn() => $spiedService79->derive(self::SLIP0132_XPUB, [0], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH));
     }
 
     /**
-     * @return array<string, array{xpub: string, networkId: string}>
+     * @return array<string, array{xpub: string, network: BitcoinNetwork}>
      */
     public static function crossIntentKeysProvider(): array
     {
         return [
-            'tpub on mainnet' => ['xpub' => self::TESTNET_TPUB, 'networkId' => 'mainnet'],
-            'xpub on testnet' => ['xpub' => self::SLIP0132_XPUB, 'networkId' => 'testnet'],
-            'ypub on mainnet p2pkh' => ['xpub' => self::MAINNET_YPUB, 'networkId' => 'mainnet'],
-            'zpub on mainnet p2pkh' => ['xpub' => self::MAINNET_ZPUB, 'networkId' => 'mainnet'],
-            'upub on testnet p2pkh' => ['xpub' => self::TESTNET_UPUB, 'networkId' => 'testnet'],
+            'tpub on mainnet' => ['xpub' => self::TESTNET_TPUB, 'network' => BitcoinNetwork::MAINNET],
+            'xpub on testnet' => ['xpub' => self::SLIP0132_XPUB, 'network' => BitcoinNetwork::TESTNET],
+            'ypub on mainnet p2pkh' => ['xpub' => self::MAINNET_YPUB, 'network' => BitcoinNetwork::MAINNET],
+            'zpub on mainnet p2pkh' => ['xpub' => self::MAINNET_ZPUB, 'network' => BitcoinNetwork::MAINNET],
+            'upub on testnet p2pkh' => ['xpub' => self::TESTNET_UPUB, 'network' => BitcoinNetwork::TESTNET],
         ];
     }
 
     #[DataProvider('crossIntentKeysProvider')]
-    public function testRejectsCrossIntentExtendedPublicKeys(string $xpub, string $networkId): void
+    public function testRejectsCrossIntentExtendedPublicKeys(string $xpub, BitcoinNetwork $network): void
     {
         $service = DerivePublicAddress::default();
-        $network = NetworkDefinitions::shipped()->get($networkId);
 
         $this->assertDeriveFails(
             FailureReason::INCOMPATIBLE_INTENT,
@@ -245,7 +249,7 @@ final class AdmissionAndPrecedenceTest extends TestCase
         );
 
         // Also test synthetic vpub (045f1cf6) on testnet p2pkh.
-        if ($networkId === 'testnet') {
+        if ($network === BitcoinNetwork::TESTNET) {
             $syntheticVpub = $this->encodeRawExtendedKey(
                 versionHex: '045f1cf6',
                 depth: 0,
@@ -262,46 +266,95 @@ final class AdmissionAndPrecedenceTest extends TestCase
     }
 
     /**
-     * @return array<string, array{path: mixed, expectedReason: FailureReason}>
+     * @return array<string, array{path: array<mixed>}>
      */
     public static function invalidPathsProvider(): array
     {
         return [
-            'empty list' => ['path' => [], 'expectedReason' => FailureReason::PATH_BOUNDS],
-            'sparse list' => ['path' => [1 => 0], 'expectedReason' => FailureReason::PATH_BOUNDS],
-            'assoc array' => ['path' => ['a' => 0], 'expectedReason' => FailureReason::PATH_BOUNDS],
-            'negative coordinate' => ['path' => [-1], 'expectedReason' => FailureReason::PATH_BOUNDS],
-            'hardened coordinate' => ['path' => [2147483648], 'expectedReason' => FailureReason::PATH_BOUNDS],
-            'string coordinate' => ['path' => ['0'], 'expectedReason' => FailureReason::PATH_BOUNDS],
-            'float coordinate' => ['path' => [0.0], 'expectedReason' => FailureReason::PATH_BOUNDS],
-            '256 coordinates' => ['path' => array_fill(0, 256, 0), 'expectedReason' => FailureReason::PATH_BOUNDS],
-            'non-array null' => ['path' => null, 'expectedReason' => FailureReason::MALFORMED_INPUT],
-            'non-array string' => ['path' => '0/0', 'expectedReason' => FailureReason::MALFORMED_INPUT],
-            'non-array int' => ['path' => 0, 'expectedReason' => FailureReason::MALFORMED_INPUT],
+            'empty list' => ['path' => []],
+            'sparse list' => ['path' => [1 => 0]],
+            'assoc array' => ['path' => ['a' => 0]],
+            'negative coordinate' => ['path' => [-1]],
+            'hardened coordinate' => ['path' => [2147483648]],
+            'string coordinate' => ['path' => ['0']],
+            'float coordinate' => ['path' => [0.0]],
+            '256 coordinates' => ['path' => array_fill(0, 256, 0)],
         ];
     }
 
+    /**
+     * @param array<mixed> $path
+     */
     #[DataProvider('invalidPathsProvider')]
-    public function testPathBoundsAndShapeValidation(mixed $path, FailureReason $expectedReason): void
+    public function testPathBoundsAndShapeValidation(array $path): void
     {
         $service = DerivePublicAddress::default();
-        $mainnet = NetworkDefinitions::shipped()->get('mainnet');
+        $invokeUntyped = static fn(\Closure $fn, mixed ...$args): mixed => $fn(...$args);
 
         $this->assertDeriveFails(
-            $expectedReason,
-            static fn() => $service->derive(self::SLIP0132_XPUB, $path, $mainnet, AddressPolicy::P2PKH),
+            FailureReason::PATH_BOUNDS,
+            static fn() => $invokeUntyped(
+                $service->derive(...),
+                self::SLIP0132_XPUB,
+                $path,
+                BitcoinNetwork::MAINNET,
+                AddressPolicy::P2PKH,
+            ),
         );
+    }
+
+    public function testWrongPhpTypesThrowNativeTypeError(): void
+    {
+        $service = DerivePublicAddress::default();
+        $invokeUntyped = static fn(\Closure $fn, mixed ...$args): mixed => $fn(...$args);
+
+        $badDeriveCalls = [
+            'int xpub' => [123, [0], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH],
+            'null xpub' => [null, [0], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH],
+            'null path' => [self::SLIP0132_XPUB, null, BitcoinNetwork::MAINNET, AddressPolicy::P2PKH],
+            'string path' => [self::SLIP0132_XPUB, '0/0', BitcoinNetwork::MAINNET, AddressPolicy::P2PKH],
+            'int path' => [self::SLIP0132_XPUB, 0, BitcoinNetwork::MAINNET, AddressPolicy::P2PKH],
+            'string network' => [self::SLIP0132_XPUB, [0], 'mainnet', AddressPolicy::P2PKH],
+            'string policy' => [self::SLIP0132_XPUB, [0], BitcoinNetwork::MAINNET, 'p2tr'],
+            'empty policy' => [self::SLIP0132_XPUB, [0], BitcoinNetwork::MAINNET, ''],
+            'int policy' => [self::SLIP0132_XPUB, [0], BitcoinNetwork::MAINNET, 123],
+        ];
+
+        foreach ($badDeriveCalls as $label => $args) {
+            try {
+                $invokeUntyped($service->derive(...), ...$args);
+                self::fail("Expected \TypeError for derive(): {$label}");
+            } catch (\TypeError $e) {
+                self::assertNotSame('', $e->getMessage(), $label);
+            }
+        }
+
+        $badInspectRouteCalls = [
+            'string network' => ['mainnet', AddressPolicy::P2PKH],
+            'int network' => [123, AddressPolicy::P2PKH],
+            'string policy' => [BitcoinNetwork::MAINNET, 'p2tr'],
+            'empty policy' => [BitcoinNetwork::MAINNET, ''],
+            'int policy' => [BitcoinNetwork::MAINNET, 123],
+        ];
+
+        foreach ($badInspectRouteCalls as $label => $args) {
+            try {
+                $invokeUntyped($service->inspectRoute(...), ...$args);
+                self::fail("Expected \TypeError for inspectRoute(): {$label}");
+            } catch (\TypeError $e) {
+                self::assertNotSame('', $e->getMessage(), $label);
+            }
+        }
     }
 
     public function testAcceptsExact255ElementPathFromDepthZeroRoot(): void
     {
         $service = DerivePublicAddress::default();
-        $mainnet = NetworkDefinitions::shipped()->get('mainnet');
 
         $result = $service->derive(
             self::BIP32_V1_ROOT_XPUB,
             array_fill(0, 255, 0),
-            $mainnet,
+            BitcoinNetwork::MAINNET,
             AddressPolicy::P2PKH,
         );
 
@@ -312,28 +365,27 @@ final class AdmissionAndPrecedenceTest extends TestCase
     public function testExtendedPublicKeyShapeValidation(): void
     {
         $service = DerivePublicAddress::default();
-        $mainnet = NetworkDefinitions::shipped()->get('mainnet');
 
-        foreach (['', ' ', "xpub\n", "xpub 123", str_repeat('1', 161), 123, null] as $badXpub) {
+        foreach (['', ' ', "xpub\n", 'xpub 123', str_repeat('1', 161)] as $badXpub) {
             $this->assertDeriveFails(
                 FailureReason::MALFORMED_INPUT,
-                static fn() => $service->derive($badXpub, [0], $mainnet, AddressPolicy::P2PKH),
+                static fn() => $service->derive($badXpub, [0], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH),
             );
         }
     }
 
     /**
-     * @return array<string, array{prefix: non-empty-string, versionHex: string, networkId: string}>
+     * @return array<string, array{prefix: non-empty-string, versionHex: string, network: BitcoinNetwork}>
      */
     public static function privateExtendedKeysProvider(): array
     {
         return [
-            'mainnet xprv' => ['prefix' => 'xprv', 'versionHex' => '0488ade4', 'networkId' => 'mainnet'],
-            'mainnet yprv' => ['prefix' => 'yprv', 'versionHex' => '049d7878', 'networkId' => 'mainnet'],
-            'mainnet zprv' => ['prefix' => 'zprv', 'versionHex' => '04b2430c', 'networkId' => 'mainnet'],
-            'testnet tprv' => ['prefix' => 'tprv', 'versionHex' => '04358394', 'networkId' => 'testnet'],
-            'testnet uprv' => ['prefix' => 'uprv', 'versionHex' => '044a4e28', 'networkId' => 'testnet'],
-            'testnet vprv' => ['prefix' => 'vprv', 'versionHex' => '045f18bc', 'networkId' => 'testnet'],
+            'mainnet xprv' => ['prefix' => 'xprv', 'versionHex' => '0488ade4', 'network' => BitcoinNetwork::MAINNET],
+            'mainnet yprv' => ['prefix' => 'yprv', 'versionHex' => '049d7878', 'network' => BitcoinNetwork::MAINNET],
+            'mainnet zprv' => ['prefix' => 'zprv', 'versionHex' => '04b2430c', 'network' => BitcoinNetwork::MAINNET],
+            'testnet tprv' => ['prefix' => 'tprv', 'versionHex' => '04358394', 'network' => BitcoinNetwork::TESTNET],
+            'testnet uprv' => ['prefix' => 'uprv', 'versionHex' => '044a4e28', 'network' => BitcoinNetwork::TESTNET],
+            'testnet vprv' => ['prefix' => 'vprv', 'versionHex' => '045f18bc', 'network' => BitcoinNetwork::TESTNET],
         ];
     }
 
@@ -344,10 +396,9 @@ final class AdmissionAndPrecedenceTest extends TestCase
     public function testRejectsPrivateExtendedKeysWithUnsupportedVersion(
         string $prefix,
         string $versionHex,
-        string $networkId,
+        BitcoinNetwork $network,
     ): void {
         $service = DerivePublicAddress::default();
-        $network = NetworkDefinitions::shipped()->get($networkId);
 
         $privatePayloadKey = $this->encodeRawExtendedKey(
             versionHex: $versionHex,
@@ -384,9 +435,6 @@ final class AdmissionAndPrecedenceTest extends TestCase
     public function testRejectsCorruptedBase58CheckChecksumsDirectlyThroughDerive(): void
     {
         $service = DerivePublicAddress::default();
-        $networks = NetworkDefinitions::shipped();
-        $mainnet = $networks->get('mainnet');
-        $testnet = $networks->get('testnet');
 
         $flipBase58At = static fn(string $text, int $pos): string => substr($text, 0, $pos)
             . ($text[$pos] === '1' ? '2' : '1')
@@ -400,14 +448,14 @@ final class AdmissionAndPrecedenceTest extends TestCase
         foreach ([$corruptedMainnetLast, $corruptedMainnetMid] as $badMainnet) {
             $this->assertDeriveFails(
                 FailureReason::MALFORMED_INPUT,
-                static fn() => $service->derive($badMainnet, [0, 0], $mainnet, AddressPolicy::P2PKH),
+                static fn() => $service->derive($badMainnet, [0, 0], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH),
             );
         }
 
         foreach ([$corruptedTestnetLast, $corruptedTestnetMid] as $badTestnet) {
             $this->assertDeriveFails(
                 FailureReason::MALFORMED_INPUT,
-                static fn() => $service->derive($badTestnet, [0, 0], $testnet, AddressPolicy::P2PKH),
+                static fn() => $service->derive($badTestnet, [0, 0], BitcoinNetwork::TESTNET, AddressPolicy::P2PKH),
             );
         }
 
@@ -416,37 +464,35 @@ final class AdmissionAndPrecedenceTest extends TestCase
             $invalidAlphabet = substr(self::SLIP0132_XPUB, 0, 10) . $forbiddenChar . substr(self::SLIP0132_XPUB, 11);
             $this->assertDeriveFails(
                 FailureReason::MALFORMED_INPUT,
-                static fn() => $service->derive($invalidAlphabet, [0], $mainnet, AddressPolicy::P2PKH),
+                static fn() => $service->derive($invalidAlphabet, [0], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH),
             );
         }
     }
 
-    public function testNetworkDefinitionFromEntriesEquivalenceDetachmentAndRejection(): void
+    public function testNetworkDefinitionDefineEquivalenceDetachmentAndRejection(): void
     {
-        $shippedMainnet = NetworkDefinitions::shipped()->get('mainnet');
-        $reorderedMainnet = NetworkDefinition::fromEntries([
-            ['publicVersions', [
-                ['04b24746', AddressPolicy::P2WPKH],
-                ['049d7cb2', AddressPolicy::P2SH_P2WPKH],
-                ['0488b21e', AddressPolicy::P2PKH],
-            ]],
-            ['segwitHrp', 'bc'],
-            ['p2shVersion', '05'],
-            ['p2pkhVersion', '00'],
-            ['identifier', 'mainnet'],
-        ]);
+        $shippedMainnet = NetworkDefinitions::shipped()->get(BitcoinNetwork::MAINNET);
+        $redefinedMainnet = NetworkDefinition::define(
+            identifier: 'mainnet',
+            p2pkhVersionHex: '00',
+            p2shVersionHex: '05',
+            segwitHrp: 'bc',
+            p2pkhPublicVersionHex: '0488b21e',
+            p2shP2wpkhPublicVersionHex: '049d7cb2',
+            p2wpkhPublicVersionHex: '04b24746',
+        );
 
-        self::assertTrue($shippedMainnet->semanticallyEquals($reorderedMainnet));
-        self::assertSame($shippedMainnet->publicVersionsHex(), $reorderedMainnet->publicVersionsHex());
+        self::assertTrue($shippedMainnet->semanticallyEquals($redefinedMainnet));
+        self::assertSame($shippedMainnet->publicVersionsHex(), $redefinedMainnet->publicVersionsHex());
 
         // Detached mutation safety on publicVersionsHex().
-        $detached = $reorderedMainnet->publicVersionsHex();
+        $detached = $redefinedMainnet->publicVersionsHex();
         $detached[0][0] = 'ffffffff';
-        self::assertSame('0488b21e', $reorderedMainnet->publicVersionsHex()[0][0]);
+        self::assertSame('0488b21e', $redefinedMainnet->publicVersionsHex()[0][0]);
 
         // Equivalent NetworkDefinition derives identical address.
         $service = DerivePublicAddress::default();
-        $res = $service->derive(self::SLIP0132_XPUB, [0, 0], $reorderedMainnet, AddressPolicy::P2PKH);
+        $res = $service->derive(self::SLIP0132_XPUB, [0, 0], $redefinedMainnet, AddressPolicy::P2PKH);
         self::assertSame('1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA', $res->address);
 
         // Signet data-only profile builds cleanly, then DerivePublicAddress rejects with UNSUPPORTED_INTENT.
@@ -457,99 +503,79 @@ final class AdmissionAndPrecedenceTest extends TestCase
             static fn() => $service->derive(self::TESTNET_TPUB, [0, 0], $signet, AddressPolicy::P2PKH),
         );
 
-        // Invalid fromEntries cases yield INVALID_DEFINITION + sanitized SetupDiagnostic.
-        $invalidEntrySets = [
-            'not a list' => ['identifier' => 'mainnet'],
-            'missing field' => [
-                ['identifier', 'regtest'],
-                ['p2pkhVersion', '6f'],
-                ['p2shVersion', 'c4'],
-                ['segwitHrp', 'bcrt'],
+        // Invalid define() cases yield INVALID_DEFINITION + exact sanitized SetupDiagnostic.
+        $invalidDefineCases = [
+            'empty identifier' => [
+                'fn' => static fn() => NetworkDefinition::define('', '6f', 'c4', 'bcrt', '043587cf', '044a5262', '045f1cf6'),
+                'code' => 'invalid-network-identifier',
+                'field' => 'identifier',
             ],
-            'duplicate field' => [
-                ['identifier', 'regtest'],
-                ['identifier', 'regtest'],
-                ['p2pkhVersion', '6f'],
-                ['p2shVersion', 'c4'],
-                ['segwitHrp', 'bcrt'],
-                ['publicVersions', [
-                    ['043587cf', AddressPolicy::P2PKH],
-                    ['044a5262', AddressPolicy::P2SH_P2WPKH],
-                    ['045f1cf6', AddressPolicy::P2WPKH],
-                ]],
+            'leading digit identifier' => [
+                'fn' => static fn() => NetworkDefinition::define('1regtest', '6f', 'c4', 'bcrt', '043587cf', '044a5262', '045f1cf6'),
+                'code' => 'invalid-network-identifier',
+                'field' => 'identifier',
             ],
-            'extra unknown field' => [
-                ['identifier', 'regtest'],
-                ['extra', 'nope'],
-                ['p2pkhVersion', '6f'],
-                ['p2shVersion', 'c4'],
-                ['segwitHrp', 'bcrt'],
-                ['publicVersions', [
-                    ['043587cf', AddressPolicy::P2PKH],
-                    ['044a5262', AddressPolicy::P2SH_P2WPKH],
-                    ['045f1cf6', AddressPolicy::P2WPKH],
-                ]],
+            'uppercase p2pkh hex' => [
+                'fn' => static fn() => NetworkDefinition::define('regtest', '6F', 'c4', 'bcrt', '043587cf', '044a5262', '045f1cf6'),
+                'code' => 'invalid-p2pkh-version',
+                'field' => 'p2pkhVersionHex',
             ],
-            'uppercase hex' => [
-                ['identifier', 'regtest'],
-                ['p2pkhVersion', '6F'],
-                ['p2shVersion', 'c4'],
-                ['segwitHrp', 'bcrt'],
-                ['publicVersions', [
-                    ['043587cf', AddressPolicy::P2PKH],
-                    ['044a5262', AddressPolicy::P2SH_P2WPKH],
-                    ['045f1cf6', AddressPolicy::P2WPKH],
-                ]],
+            'uppercase p2sh hex' => [
+                'fn' => static fn() => NetworkDefinition::define('regtest', '6f', 'C4', 'bcrt', '043587cf', '044a5262', '045f1cf6'),
+                'code' => 'invalid-p2sh-version',
+                'field' => 'p2shVersionHex',
             ],
             'uppercase HRP' => [
-                ['identifier', 'regtest'],
-                ['p2pkhVersion', '6f'],
-                ['p2shVersion', 'c4'],
-                ['segwitHrp', 'BCRT'],
-                ['publicVersions', [
-                    ['043587cf', AddressPolicy::P2PKH],
-                    ['044a5262', AddressPolicy::P2SH_P2WPKH],
-                    ['045f1cf6', AddressPolicy::P2WPKH],
-                ]],
+                'fn' => static fn() => NetworkDefinition::define('regtest', '6f', 'c4', 'BCRT', '043587cf', '044a5262', '045f1cf6'),
+                'code' => 'invalid-segwit-hrp',
+                'field' => 'segwitHrp',
             ],
-            'duplicate policy in publicVersions' => [
-                ['identifier', 'regtest'],
-                ['p2pkhVersion', '6f'],
-                ['p2shVersion', 'c4'],
-                ['segwitHrp', 'bcrt'],
-                ['publicVersions', [
-                    ['043587cf', AddressPolicy::P2PKH],
-                    ['044a5262', AddressPolicy::P2PKH],
-                    ['045f1cf6', AddressPolicy::P2WPKH],
-                ]],
+            'invalid p2pkh public version hex' => [
+                'fn' => static fn() => NetworkDefinition::define('regtest', '6f', 'c4', 'bcrt', '043587CF', '044a5262', '045f1cf6'),
+                'code' => 'invalid-public-version-entry',
+                'field' => 'p2pkhPublicVersionHex',
+            ],
+            'invalid p2sh-p2wpkh public version hex' => [
+                'fn' => static fn() => NetworkDefinition::define('regtest', '6f', 'c4', 'bcrt', '043587cf', '044a526', '045f1cf6'),
+                'code' => 'invalid-public-version-entry',
+                'field' => 'p2shP2wpkhPublicVersionHex',
+            ],
+            'invalid p2wpkh public version hex' => [
+                'fn' => static fn() => NetworkDefinition::define('regtest', '6f', 'c4', 'bcrt', '043587cf', '044a5262', 'zzzzzzzz'),
+                'code' => 'invalid-public-version-entry',
+                'field' => 'p2wpkhPublicVersionHex',
+            ],
+            'duplicate public version hex' => [
+                'fn' => static fn() => NetworkDefinition::define('regtest', '6f', 'c4', 'bcrt', '043587cf', '043587cf', '045f1cf6'),
+                'code' => 'duplicate-public-version-mapping',
+                'field' => 'p2shP2wpkhPublicVersionHex',
             ],
         ];
 
-        foreach ($invalidEntrySets as $label => $entries) {
+        foreach ($invalidDefineCases as $label => $case) {
             try {
-                NetworkDefinition::fromEntries($entries);
+                ($case['fn'])();
                 self::fail("Expected INVALID_DEFINITION for case: {$label}");
             } catch (PrimitivesException $e) {
                 self::assertSame(FailureReason::INVALID_DEFINITION, $e->reason, $label);
                 self::assertNotNull($e->setupDiagnostic, $label);
-                self::assertSame('entries', $e->setupDiagnostic->field, $label);
+                self::assertSame($case['code'], $e->setupDiagnostic->code, $label);
+                self::assertSame($case['field'], $e->setupDiagnostic->field, $label);
             }
         }
     }
 
     private function buildSignetProfile(): NetworkDefinition
     {
-        return NetworkDefinition::fromEntries([
-            ['identifier', 'signet'],
-            ['p2pkhVersion', '6f'],
-            ['p2shVersion', 'c4'],
-            ['segwitHrp', 'tb'],
-            ['publicVersions', [
-                ['043587cf', AddressPolicy::P2PKH],
-                ['044a5262', AddressPolicy::P2SH_P2WPKH],
-                ['045f1cf6', AddressPolicy::P2WPKH],
-            ]],
-        ]);
+        return NetworkDefinition::define(
+            identifier: 'signet',
+            p2pkhVersionHex: '6f',
+            p2shVersionHex: 'c4',
+            segwitHrp: 'tb',
+            p2pkhPublicVersionHex: '043587cf',
+            p2shP2wpkhPublicVersionHex: '044a5262',
+            p2wpkhPublicVersionHex: '045f1cf6',
+        );
     }
 
     private function encodeRawExtendedKey(

@@ -13,15 +13,15 @@ final class SpyBase58Check implements Base58Check
     public int $decodeCalls = 0;
     public int $encodeCalls = 0;
 
-    /** @var list<mixed> */
+    /** @var list<string> */
     public array $decodeInputs = [];
 
-    /** @var list<mixed> */
+    /** @var list<string> */
     public array $encodeInputs = [];
 
     /**
-     * @param ?\Closure(mixed): string $decodeHandler
-     * @param ?\Closure(mixed): string $encodeHandler
+     * @param ?\Closure(string): string $decodeHandler
+     * @param ?\Closure(string): string $encodeHandler
      */
     public function __construct(
         private readonly ?Base58Check $inner = null,
@@ -31,7 +31,7 @@ final class SpyBase58Check implements Base58Check
 
     public function decode(
         #[\SensitiveParameter]
-        mixed $text,
+        string $text,
     ): string {
         ++$this->decodeCalls;
         $this->decodeInputs[] = $text;
@@ -44,7 +44,7 @@ final class SpyBase58Check implements Base58Check
             return $this->inner->decode($text);
         }
 
-        if (!is_string($text) || $text === '') {
+        if ($text === '') {
             throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
         }
 
@@ -53,7 +53,7 @@ final class SpyBase58Check implements Base58Check
 
     public function encode(
         #[\SensitiveParameter]
-        mixed $payload,
+        string $payload,
     ): string {
         ++$this->encodeCalls;
         $this->encodeInputs[] = $payload;
@@ -66,7 +66,7 @@ final class SpyBase58Check implements Base58Check
             return $this->inner->encode($payload);
         }
 
-        if (!is_string($payload) || $payload === '') {
+        if ($payload === '') {
             throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
         }
 

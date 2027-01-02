@@ -41,9 +41,9 @@ final class TuupolaBase58CheckAdapter implements Base58Check
 
     public function decode(
         #[\SensitiveParameter]
-        mixed $text,
+        string $text,
     ): string {
-        if (!is_string($text) || $text === '' || strlen($text) > 160) {
+        if ($text === '' || strlen($text) > 160) {
             throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
         }
         self::assertAvailable();
@@ -102,9 +102,9 @@ final class TuupolaBase58CheckAdapter implements Base58Check
 
     public function encode(
         #[\SensitiveParameter]
-        mixed $payload,
+        string $payload,
     ): string {
-        if (!is_string($payload) || $payload === '' || strlen($payload) > 78) {
+        if ($payload === '' || strlen($payload) > 78) {
             throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
         }
         self::assertAvailable();
