@@ -23,21 +23,11 @@ final class CoreProviderBridge
 {
     /** @var array<string, class-string> */
     public const array M06_CONTRACTS = [
-        'sha256' => Sha256::class,
-        'ripemd160' => Ripemd160::class,
-        'hmac-sha512' => HmacSha512::class,
-        'secp256k1-point-ops' => Secp256k1PointOperations::class,
-        'base58check' => Base58Check::class,
-    ];
-
-    /** @var array<string, class-string> */
-    public const array M07_CONTRACTS = [
-        'sha256' => Sha256::class,
-        'ripemd160' => Ripemd160::class,
-        'hmac-sha512' => HmacSha512::class,
-        'secp256k1-point-ops' => Secp256k1PointOperations::class,
-        'base58check' => Base58Check::class,
-        'segwit-v0-keyhash-encoder' => SegwitV0KeyHashEncoder::class,
+        ProviderContractId::SHA256->value => Sha256::class,
+        ProviderContractId::RIPEMD160->value => Ripemd160::class,
+        ProviderContractId::HMAC_SHA512->value => HmacSha512::class,
+        ProviderContractId::SECP256K1_POINT_OPS->value => Secp256k1PointOperations::class,
+        ProviderContractId::BASE58CHECK->value => Base58Check::class,
     ];
 
     private function __construct() {}
@@ -51,16 +41,16 @@ final class CoreProviderBridge
         ?SegwitV0KeyHashEncoder $segwitV0KeyHashEncoder,
     ): GenericProviderWiring {
         $map = [
-            'sha256' => new BridgedSha256($sha256),
-            'ripemd160' => new BridgedRipemd160($ripemd160),
-            'hmac-sha512' => new BridgedHmacSha512($hmacSha512),
-            'secp256k1-point-ops' => new BridgedSecp256k1($secp256k1),
-            'base58check' => new BridgedBase58Check($base58Check),
+            ProviderContractId::SHA256->value => new BridgedSha256($sha256),
+            ProviderContractId::RIPEMD160->value => new BridgedRipemd160($ripemd160),
+            ProviderContractId::HMAC_SHA512->value => new BridgedHmacSha512($hmacSha512),
+            ProviderContractId::SECP256K1_POINT_OPS->value => new BridgedSecp256k1($secp256k1),
+            ProviderContractId::BASE58CHECK->value => new BridgedBase58Check($base58Check),
         ];
         $contracts = self::M06_CONTRACTS;
         if ($segwitV0KeyHashEncoder !== null) {
-            $map['segwit-v0-keyhash-encoder'] = new BridgedSegwitV0Encoder($segwitV0KeyHashEncoder);
-            $contracts = self::M07_CONTRACTS;
+            $map[ProviderContractId::SEGWIT_V0_KEYHASH->value] = $segwitV0KeyHashEncoder;
+            $contracts[ProviderContractId::SEGWIT_V0_KEYHASH->value] = SegwitV0KeyHashEncoder::class;
         }
 
         return GenericProviderWiring::fromMap($map, $contracts);

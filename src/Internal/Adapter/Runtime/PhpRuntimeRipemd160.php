@@ -13,11 +13,18 @@ use PayCryptoMe\Primitives\Provider\Ripemd160;
  */
 final readonly class PhpRuntimeRipemd160 implements Ripemd160
 {
+    private bool $available;
+
+    public function __construct()
+    {
+        $this->available = extension_loaded('hash') && in_array('ripemd160', hash_algos(), true);
+    }
+
     public function hash(
         #[\SensitiveParameter]
         string $bytes,
     ): string {
-        if (!extension_loaded('hash') || !in_array('ripemd160', hash_algos(), true)) {
+        if (!$this->available) {
             throw new PrimitivesException(FailureReason::ENVIRONMENT_FAILURE);
         }
         try {

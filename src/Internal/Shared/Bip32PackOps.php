@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PayCryptoMe\Primitives\Internal\Shared;
 
 use PayCryptoMe\Primitives\Internal\Core\CapabilityDescriptor;
+use PayCryptoMe\Primitives\Internal\Core\CapabilityOwnership;
 use PayCryptoMe\Primitives\Internal\Core\CoreException;
 use PayCryptoMe\Primitives\Internal\Core\CoreFailureReason;
 use PayCryptoMe\Primitives\Internal\Core\CoreGuards;
@@ -42,9 +43,25 @@ final class Bip32PackOps
         mixed $request,
         array $allNetworks,
     ): array {
+        if ($allNetworks === []) {
+            throw new CoreException(CoreFailureReason::MALFORMED_INPUT, 'invalid-request-envelope');
+        }
+        if ($request instanceof ExtendedPublicKeyRequest) {
+            if ($request->networkId !== $boundNet->identifier || $request->policy !== $policy) {
+                throw new CoreException(CoreFailureReason::MALFORMED_INPUT, 'invalid-request-envelope');
+            }
+            if ($request->extendedPublicKey === '' || strlen($request->extendedPublicKey) > 160) {
+                throw new CoreException(CoreFailureReason::MALFORMED_INPUT, 'invalid-extended-key');
+            }
+
+            return [
+                'rootInputs' => ['request' => $request],
+                'rootParams' => ['network' => $boundNet],
+                'contextMeta' => ['expectedPath' => $request->relativePath],
+            ];
+        }
         if (
-            $allNetworks === []
-            || !is_array($request)
+            !is_array($request)
             || !array_key_exists('extendedPublicKey', $request)
             || !array_key_exists('relativePath', $request)
         ) {
@@ -68,7 +85,7 @@ final class Bip32PackOps
         if (!is_string($xpub) || $xpub === '' || strlen($xpub) > 160) {
             throw new CoreException(CoreFailureReason::MALFORMED_INPUT, 'invalid-extended-key');
         }
-        $admitted = new ExtendedPublicKeyRequest($boundNet->identifier, $policy, $xpub, $ownedPath);
+        $admitted = ExtendedPublicKeyRequest::fromValidated($boundNet->identifier, $policy, $xpub, $ownedPath);
 
         return [
             'rootInputs' => ['request' => $admitted],
@@ -101,8 +118,8 @@ final class Bip32PackOps
         if (!$req instanceof ExtendedPublicKeyRequest || !$net instanceof ProtocolNetworkDefinition) {
             throw new CoreException(CoreFailureReason::INTERNAL_FAILURE, 'invalid-admit-args');
         }
-        $b58 = $wiring->get('base58check');
-        $ecc = $wiring->get('secp256k1-point-ops');
+        $b58 = $wiring->get(ProviderContractId::BASE58CHECK->value);
+        $ecc = $wiring->get(ProviderContractId::SECP256K1_POINT_OPS->value);
         if (!$b58 instanceof Base58Check || !$ecc instanceof Secp256k1PointOperations) {
             throw new CoreException(CoreFailureReason::INTERNAL_FAILURE, 'invalid-provider-contract');
         }
@@ -223,10 +240,10 @@ final class Bip32PackOps
             throw new CoreException(CoreFailureReason::BOUNDS_EXCEEDED, 'remaining-depth-exceeded');
         }
 
-        $hmac = $wiring->get('hmac-sha512');
-        $sha = $wiring->get('sha256');
-        $ripe = $wiring->get('ripemd160');
-        $ecc = $wiring->get('secp256k1-point-ops');
+        $hmac = $wiring->get(ProviderContractId::HMAC_SHA512->value);
+        $sha = $wiring->get(ProviderContractId::SHA256->value);
+        $ripe = $wiring->get(ProviderContractId::RIPEMD160->value);
+        $ecc = $wiring->get(ProviderContractId::SECP256K1_POINT_OPS->value);
         if (
             !$hmac instanceof HmacSha512
             || !$sha instanceof Sha256
@@ -359,8 +376,8 @@ final class Bip32PackOps
         return [
             'extended-public-key-admission' => new CapabilityDescriptor(
                 id: 'extended-public-key-admission',
-                ownership: 'owned',
-                providerContracts: ['base58check', 'secp256k1-point-ops'],
+                ownership: CapabilityOwnership::OWNED,
+                providerContracts: [ProviderContractId::BASE58CHECK->value, ProviderContractId::SECP256K1_POINT_OPS->value],
                 inputs: ['request' => ['admitted-public-request' => true]],
                 parameters: ['network' => ['network-context' => true]],
                 outputs: ['node' => 'admitted-public-node'],
@@ -370,8 +387,13 @@ final class Bip32PackOps
             ),
             'ckd-public-path' => new CapabilityDescriptor(
                 id: 'ckd-public-path',
-                ownership: 'owned',
-                providerContracts: ['hmac-sha512', 'sha256', 'ripemd160', 'secp256k1-point-ops'],
+                ownership: CapabilityOwnership::OWNED,
+                providerContracts: [
+                    ProviderContractId::HMAC_SHA512->value,
+                    ProviderContractId::SHA256->value,
+                    ProviderContractId::RIPEMD160->value,
+                    ProviderContractId::SECP256K1_POINT_OPS->value,
+                ],
                 inputs: ['parent' => ['admitted-public-node' => true], 'path' => ['admitted-relative-path' => true]],
                 parameters: [],
                 outputs: ['node' => 'derived-public-node'],
@@ -381,8 +403,8 @@ final class Bip32PackOps
             ),
             'sha256' => new CapabilityDescriptor(
                 id: 'sha256',
-                ownership: 'delegated',
-                providerContracts: ['sha256'],
+                ownership: CapabilityOwnership::DELEGATED,
+                providerContracts: [ProviderContractId::SHA256->value],
                 inputs: ['bytes' => [
                     'bytes' => true,
                     'derived-compressed-public-key' => true,
@@ -398,9 +420,9 @@ final class Bip32PackOps
             ),
             'ripemd160' => new CapabilityDescriptor(
                 id: 'ripemd160',
-                ownership: 'delegated',
-                providerContracts: ['ripemd160'],
-                inputs: ['bytes' => ['sha256-digest' => true, 'bytes' => true]],
+                ownership: CapabilityOwnership::DELEGATED,
+                providerContracts: [ProviderContractId::RIPEMD160->value],
+                inputs: ['bytes' => ['sha256-digest' => true]],
                 parameters: [],
                 outputs: ['digest' => 'hash160-digest'],
                 handler: [HashPackOps::class, 'ripemd160'],

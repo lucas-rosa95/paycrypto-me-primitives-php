@@ -4,23 +4,28 @@ declare(strict_types=1);
 
 namespace PayCryptoMe\Primitives\Tests\Internal;
 
+use PayCryptoMe\Primitives\Internal\Bitcoin\BitcoinPackBuilder;
 use PayCryptoMe\Primitives\Internal\Core\AssemblyLimits;
 use PayCryptoMe\Primitives\Internal\Core\BoundRoute;
 use PayCryptoMe\Primitives\Internal\Core\CapabilityDescriptor;
+use PayCryptoMe\Primitives\Internal\Core\CapabilityOwnership;
 use PayCryptoMe\Primitives\Internal\Core\ContractSpec;
 use PayCryptoMe\Primitives\Internal\Core\CoreException;
 use PayCryptoMe\Primitives\Internal\Core\CoreFailureReason;
 use PayCryptoMe\Primitives\Internal\Core\CoreGuards;
 use PayCryptoMe\Primitives\Internal\Core\CoreIdentifiers;
 use PayCryptoMe\Primitives\Internal\Core\DirectFrameExecutor;
+use PayCryptoMe\Primitives\Internal\Core\FlowDefinition;
 use PayCryptoMe\Primitives\Internal\Core\GenericProviderWiring;
 use PayCryptoMe\Primitives\Internal\Core\NetworkSchema;
+use PayCryptoMe\Primitives\Internal\Core\OriginRef;
 use PayCryptoMe\Primitives\Internal\Core\ProtocolAssembly;
 use PayCryptoMe\Primitives\Internal\Core\ProtocolNetworkDefinition;
 use PayCryptoMe\Primitives\Internal\Core\ProtocolPack;
 use PayCryptoMe\Primitives\Internal\Core\RouteSpec;
 use PayCryptoMe\Primitives\Internal\Core\RuntimeCapability;
 use PayCryptoMe\Primitives\Internal\Core\SecurityTier;
+use PayCryptoMe\Primitives\Internal\Core\StepDefinition;
 use PayCryptoMe\Primitives\Internal\Core\VerifiedFlowCatalogue;
 use PayCryptoMe\Primitives\Internal\Shared\ExtendedPublicNode;
 use PHPUnit\Framework\TestCase;
@@ -38,7 +43,7 @@ final class InternalCoreSetupAndBoundaryTest extends TestCase
         );
         $validCap = new CapabilityDescriptor(
             id: 'step-cap',
-            ownership: 'owned',
+            ownership: CapabilityOwnership::OWNED,
             providerContracts: ['dummy'],
             inputs: ['data' => ['payload' => true]],
             parameters: [],
@@ -106,7 +111,11 @@ final class InternalCoreSetupAndBoundaryTest extends TestCase
             ],
         ];
 
-        foreach (['owned' => CoreFailureReason::INTERNAL_FAILURE, 'delegated' => CoreFailureReason::PROVIDER_FAILURE] as $ownership => $expectedReason) {
+        $ownershipCases = [
+            [CapabilityOwnership::OWNED, CoreFailureReason::INTERNAL_FAILURE],
+            [CapabilityOwnership::DELEGATED, CoreFailureReason::PROVIDER_FAILURE],
+        ];
+        foreach ($ownershipCases as [$ownership, $expectedReason]) {
             foreach ($scenarios as $label => $scenario) {
                 $runtimeCap = new RuntimeCapability(
                     id: 'step-cap',
@@ -131,7 +140,7 @@ final class InternalCoreSetupAndBoundaryTest extends TestCase
                         $allNetworks,
                     ),
                     $scenario['detail'],
-                    "{$ownership} / {$label}",
+                    "{$ownership->value} / {$label}",
                 );
             }
         }
@@ -353,11 +362,87 @@ final class InternalCoreSetupAndBoundaryTest extends TestCase
         self::assertSame(1, $routeA->stepCount);
         self::assertSame(['outer', 'inner', 'run'], $routeA->steps[0]->at);
         self::assertSame('leaf-cap', $routeA->steps[0]->capability);
+        self::assertSame(CapabilityOwnership::OWNED, $routeA->steps[0]->ownership);
 
         $routeB = $assembly->inspectRoute('net/pol-b');
         self::assertSame(1, $routeB->stepCount);
         self::assertSame(['outer', 'inner', 'run'], $routeB->steps[0]->at);
         self::assertSame('leaf-alt-cap', $routeB->steps[0]->capability);
+        self::assertSame(CapabilityOwnership::OWNED, $routeB->steps[0]->ownership);
+    }
+
+    public function testBitcoinM06DigestAndTypedFlowDtosAndOriginRefValidation(): void
+    {
+        $pack = BitcoinPackBuilder::buildBitcoinM06P2pkhPack();
+        $catalogue = VerifiedFlowCatalogue::fromPack($pack);
+
+        self::assertSame(BitcoinPackBuilder::M06_DIGEST, $catalogue->catalogueDigest);
+        self::assertSame(['hash160', 'public-address', 'p2pkh-address'], array_keys($catalogue->indexedFlows));
+
+        $publicAddressFlow = $catalogue->indexedFlows['public-address'] ?? null;
+        self::assertInstanceOf(FlowDefinition::class, $publicAddressFlow);
+        self::assertSame('public-address', $publicAddressFlow->id);
+        self::assertSame('public-address', $publicAddressFlow->contract);
+        self::assertCount(5, $publicAddressFlow->steps);
+
+        $encodeStep = $publicAddressFlow->steps[3] ?? null;
+        self::assertInstanceOf(StepDefinition::class, $encodeStep);
+        self::assertSame('encode', $encodeStep->id);
+        self::assertSame('intent', $encodeStep->kind);
+        self::assertSame('key-hash-address', $encodeStep->target);
+        self::assertArrayHasKey('network', $encodeStep->parameters);
+        self::assertSame('pnetwork', $encodeStep->parameters['network']->toEncoded());
+        self::assertArrayHasKey('result', $publicAddressFlow->outputs);
+        self::assertSame("oresult\0result", $publicAddressFlow->outputs['result']->toEncoded());
+
+        // OriginRef::fromEncoded() round-trips all 4 kinds cleanly.
+        $refs = [
+            OriginRef::input('request'),
+            OriginRef::parameter('network'),
+            OriginRef::step('admit', 'node'),
+            OriginRef::projection(OriginRef::step('derive', 'node'), 'publicKey'),
+        ];
+        foreach ($refs as $ref) {
+            self::assertEquals($ref, OriginRef::fromEncoded($ref->toEncoded()));
+        }
+
+        // OriginRef::fromRaw() rejects malformed flow source references identically.
+        $this->assertCoreFailure(
+            CoreFailureReason::INVALID_DEFINITION,
+            static fn() => OriginRef::fromRaw('not-an-array'),
+            'invalid-source-ref',
+            'non-array raw ref',
+        );
+        $this->assertCoreFailure(
+            CoreFailureReason::INVALID_DEFINITION,
+            static fn() => OriginRef::fromRaw(['unknown' => 'x']),
+            'unknown-reference-shape',
+            'unknown raw ref key',
+        );
+        $this->assertCoreFailure(
+            CoreFailureReason::INVALID_DEFINITION,
+            static fn() => OriginRef::fromRaw(['input' => 'request', 'extra' => 'bad']),
+            'unknown-reference-shape',
+            'extra key on input ref',
+        );
+        $this->assertCoreFailure(
+            CoreFailureReason::INVALID_DEFINITION,
+            static fn() => OriginRef::fromRaw([
+                'from' => ['from' => ['input' => 'request'], 'field' => 'inner'],
+                'field' => 'outer',
+            ]),
+            'nested-projection',
+            'nested projection ref',
+        );
+
+        foreach (['', 'xbad', 'onoseparator', 'fnoseparator'] as $badEncoded) {
+            $this->assertCoreFailure(
+                CoreFailureReason::INTERNAL_FAILURE,
+                static fn() => OriginRef::fromEncoded($badEncoded),
+                'unknown-origin-tag',
+                "malformed encoded origin: {$badEncoded}",
+            );
+        }
     }
 
     public function testCoreIdentifiersRejects65ByteIdentifiers(): void
@@ -502,7 +587,7 @@ final class InternalCoreSetupAndBoundaryTest extends TestCase
     ): CapabilityDescriptor {
         return new CapabilityDescriptor(
             id: $id,
-            ownership: 'owned',
+            ownership: CapabilityOwnership::OWNED,
             providerContracts: ['dummy'],
             inputs: ['data' => ['payload' => true]],
             parameters: [],

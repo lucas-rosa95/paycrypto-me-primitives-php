@@ -10,6 +10,7 @@
 /.gitignore export-ignore
 /.php-cs-fixer.cache export-ignore
 /.php-cs-fixer.dist.php export-ignore
+/.php-cs-fixer.weak.dist.php export-ignore
 /.phpstan.cache export-ignore
 /.phpunit.cache export-ignore
 /.phpunit.result.cache export-ignore

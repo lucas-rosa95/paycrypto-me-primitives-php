@@ -18,6 +18,15 @@ final readonly class PointAdditionOutcome
         private ?string $compressedPublicKey,
     ) {}
 
+    /**
+     * Constructs a finite secp256k1 point addition outcome from a 33-byte raw binary SEC1 compressed public key.
+     *
+     * Validates structural prefix (`0x02` or `0x03`) and x-coordinate field range (`0 < x < p`) without
+     * re-verifying the secp256k1 curve equation.
+     *
+     * @param string $compressedPublicKey 33-byte raw binary SEC1 compressed public key (`0x02`/`0x03` prefix, `0 < x < p`).
+     * @throws PrimitivesException PROVIDER_FAILURE when the key is not a valid 33-byte compressed SEC1 encoding with `0 < x < p`.
+     */
     public static function finite(
         #[\SensitiveParameter]
         string $compressedPublicKey,
@@ -47,6 +56,12 @@ final readonly class PointAdditionOutcome
         return $this->infinity;
     }
 
+    /**
+     * Returns the 33-byte raw binary SEC1 compressed public key of a finite outcome.
+     *
+     * @return string 33-byte raw binary SEC1 compressed public key.
+     * @throws PrimitivesException INTERNAL_FAILURE when invoked on an `infinity()` outcome.
+     */
     public function compressedPublicKey(): string
     {
         if ($this->infinity || $this->compressedPublicKey === null) {

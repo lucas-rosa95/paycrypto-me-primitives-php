@@ -173,6 +173,18 @@ final class PublicAddressDerivationTest extends TestCase
             self::assertNotNull($e->setupDiagnostic);
             self::assertSame(0, $segwitSpy->calls);
         }
+
+        $clearedProviders = $providers->withSegwitV0KeyHashEncoder(null);
+        self::assertNull($clearedProviders->segwitV0KeyHashEncoder());
+
+        $service = DerivePublicAddress::withProviders($clearedProviders);
+        $result = $service->derive(self::SLIP0132_XPUB, [0, 0], BitcoinNetwork::MAINNET, AddressPolicy::P2PKH);
+
+        self::assertSame('1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA', $result->address);
+        self::assertSame('mainnet', $result->networkId);
+        self::assertSame(AddressPolicy::P2PKH, $result->policy);
+        self::assertSame([0, 0], $result->relativePath);
+        self::assertSame(0, $segwitSpy->calls);
     }
 
     public function testRealAdapterSwapWithGmpBase58AndSpiedSimplitoSingleCallPerStep(): void

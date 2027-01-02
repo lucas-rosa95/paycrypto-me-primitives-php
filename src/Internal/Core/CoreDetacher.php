@@ -10,60 +10,6 @@ namespace PayCryptoMe\Primitives\Internal\Core;
 final readonly class CoreDetacher
 {
     /**
-     * Deeply detaches PHP reference aliases on arrays and scalar leaves.
-     * Rejects resources and closures to keep pure data records immutable.
-     * Always produces an owned deep copy (cycle- and depth-guarded).
-     */
-    public static function detachDataDeep(#[\SensitiveParameter] mixed $value): mixed
-    {
-        $active = [];
-
-        return self::detachDataDeepNode($value, $active, 0);
-    }
-
-    /**
-     * @param array<string, true> $active
-     */
-    private static function detachDataDeepNode(
-        #[\SensitiveParameter]
-        mixed $value,
-        array &$active,
-        int $depth,
-    ): mixed {
-        if (is_array($value)) {
-            if ($depth > 256) {
-                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'nesting-too-deep');
-            }
-            $copy = [];
-            foreach ($value as $k => $v) {
-                $ref = \ReflectionReference::fromArrayElement($value, $k);
-                $rid = null;
-                if ($ref !== null) {
-                    $rid = $ref->getId();
-                    if (isset($active[$rid])) {
-                        throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'cyclic-data');
-                    }
-                    $active[$rid] = true;
-                }
-                $copy[$k] = self::detachDataDeepNode($v, $active, $depth + 1);
-                if ($rid !== null) {
-                    unset($active[$rid]);
-                }
-            }
-
-            return $copy;
-        }
-        if (is_string($value)) {
-            return '' . $value;
-        }
-        if (is_int($value) || is_float($value) || is_bool($value) || $value === null) {
-            return $value;
-        }
-
-        throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'non-data-value');
-    }
-
-    /**
      * Reference-aware immutable detachment: returns the input unchanged when no PHP `&`
      * reference exists anywhere in the subtree (preserving immutable PHP constant arrays and
      * interning), copying only aliased paths. Cycle- and depth-guarded.

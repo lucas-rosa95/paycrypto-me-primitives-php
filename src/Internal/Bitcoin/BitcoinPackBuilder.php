@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace PayCryptoMe\Primitives\Internal\Bitcoin;
 
 use PayCryptoMe\Primitives\Bitcoin\Address\AddressPolicy;
+use PayCryptoMe\Primitives\Bitcoin\Address\BitcoinNetwork;
+use PayCryptoMe\Primitives\Bitcoin\Address\NetworkDefinitions;
 use PayCryptoMe\Primitives\Internal\Core\CapabilityDescriptor;
+use PayCryptoMe\Primitives\Internal\Core\CapabilityOwnership;
 use PayCryptoMe\Primitives\Internal\Core\ContractSpec;
 use PayCryptoMe\Primitives\Internal\Core\NetworkSchema;
 use PayCryptoMe\Primitives\Internal\Core\ProtocolNetworkDefinition;
@@ -14,6 +17,7 @@ use PayCryptoMe\Primitives\Internal\Core\RouteSpec;
 use PayCryptoMe\Primitives\Internal\Core\SecurityTier;
 use PayCryptoMe\Primitives\Internal\Shared\Bip32PackOps;
 use PayCryptoMe\Primitives\Internal\Shared\CoreProviderBridge;
+use PayCryptoMe\Primitives\Internal\Shared\ProviderContractId;
 use PayCryptoMe\Primitives\Internal\Shared\SharedPackValidators;
 
 /**
@@ -22,7 +26,6 @@ use PayCryptoMe\Primitives\Internal\Shared\SharedPackValidators;
 final class BitcoinPackBuilder
 {
     public const string M06_DIGEST = 'b1f62f4f794aca0c82b85006ab90c58b2455e53dde3bfbf60348fcd07d2b9fa4';
-    public const string M07_DIGEST = 'f36cb33f615815ff61de1b37a58c92bce35e8cd7a24c3805e9543a0490837262';
 
     private function __construct() {}
 
@@ -42,7 +45,7 @@ final class BitcoinPackBuilder
 
         $routes = [
             new RouteSpec(
-                networkId: 'mainnet',
+                networkId: BitcoinNetwork::MAINNET->value,
                 policy: AddressPolicy::P2PKH->value,
                 rootFlow: 'public-address',
                 expectedBodyContract: 'public-address',
@@ -51,7 +54,7 @@ final class BitcoinPackBuilder
                 resultAdapter: $result,
             ),
             new RouteSpec(
-                networkId: 'testnet',
+                networkId: BitcoinNetwork::TESTNET->value,
                 policy: AddressPolicy::P2PKH->value,
                 rootFlow: 'public-address',
                 expectedBodyContract: 'public-address',
@@ -73,53 +76,6 @@ final class BitcoinPackBuilder
             flows: self::m06Flows(),
             routeSpecs: $routes,
             requiredProviderContracts: CoreProviderBridge::M06_CONTRACTS,
-            preludeLabel: 'raw-public-request-admission',
-        );
-    }
-
-    /**
-     * Complete M07 Pack Recipe:
-     * - 5 flows, 6 routes, 6 contracts
-     * - Pinned digest: f36cb33f615815ff61de1b37a58c92bce35e8cd7a24c3805e9543a0490837262
-     */
-    public static function buildBitcoinM07Pack(): ProtocolPack
-    {
-        $schema = self::networkSchema();
-        $networks = self::shippedProtocolNetworks($schema);
-        $entry = [Bip32PackOps::class, 'entryAdapter'];
-        $result = [BitcoinPackOps::class, 'resultAdapter'];
-
-        $routes = [];
-        foreach (['mainnet', 'testnet'] as $netId) {
-            foreach ([
-                AddressPolicy::P2PKH->value => 'p2pkh-address',
-                AddressPolicy::P2SH_P2WPKH->value => 'nested-witness-address',
-                AddressPolicy::P2WPKH->value => 'native-witness-address',
-            ] as $policy => $terminal) {
-                $routes[] = new RouteSpec(
-                    networkId: $netId,
-                    policy: $policy,
-                    rootFlow: 'public-address',
-                    expectedBodyContract: 'public-address',
-                    targets: [['at' => ['encode'], 'composition' => $terminal]],
-                    entryAdapter: $entry,
-                    resultAdapter: $result,
-                );
-            }
-        }
-
-        return new ProtocolPack(
-            protocolId: 'bitcoin',
-            revisionId: 'bitcoin-m07-v1',
-            maxSecurityTier: SecurityTier::PUBLIC_ONLY,
-            networkSchema: $schema,
-            networks: $networks,
-            capabilities: self::m07Capabilities(),
-            contracts: self::contracts(),
-            projections: Bip32PackOps::sharedProjections(),
-            flows: self::m07Flows(),
-            routeSpecs: $routes,
-            requiredProviderContracts: CoreProviderBridge::M07_CONTRACTS,
             preludeLabel: 'raw-public-request-admission',
         );
     }
@@ -149,28 +105,29 @@ final class BitcoinPackBuilder
     /** @return list<ProtocolNetworkDefinition> */
     private static function shippedProtocolNetworks(NetworkSchema $schema): array
     {
-        return [
-            ProtocolNetworkDefinition::fromSchema(
+        $shipped = NetworkDefinitions::shipped();
+        $networks = [];
+        foreach (BitcoinNetwork::cases() as $network) {
+            $def = $shipped->get($network);
+            $policyMeta = [];
+            foreach (AddressPolicy::cases() as $policy) {
+                $policyMeta[$policy->value] = [
+                    'publicVersion' => bin2hex($def->publicVersionBytesForPolicy($policy)),
+                ];
+            }
+            $networks[] = ProtocolNetworkDefinition::fromSchema(
                 $schema,
-                'mainnet',
-                ['p2pkhVersion' => '00', 'p2shVersion' => '05', 'segwitHrp' => 'bc'],
+                $def->identifier,
                 [
-                    AddressPolicy::P2PKH->value => ['publicVersion' => '0488b21e'],
-                    AddressPolicy::P2SH_P2WPKH->value => ['publicVersion' => '049d7cb2'],
-                    AddressPolicy::P2WPKH->value => ['publicVersion' => '04b24746'],
+                    'p2pkhVersion' => $def->p2pkhVersionHex,
+                    'p2shVersion' => $def->p2shVersionHex,
+                    'segwitHrp' => $def->segwitHrp,
                 ],
-            ),
-            ProtocolNetworkDefinition::fromSchema(
-                $schema,
-                'testnet',
-                ['p2pkhVersion' => '6f', 'p2shVersion' => 'c4', 'segwitHrp' => 'tb'],
-                [
-                    AddressPolicy::P2PKH->value => ['publicVersion' => '043587cf'],
-                    AddressPolicy::P2SH_P2WPKH->value => ['publicVersion' => '044a5262'],
-                    AddressPolicy::P2WPKH->value => ['publicVersion' => '045f1cf6'],
-                ],
-            ),
-        ];
+                $policyMeta,
+            );
+        }
+
+        return $networks;
     }
 
     /** @return array<string, CapabilityDescriptor> */
@@ -179,7 +136,7 @@ final class BitcoinPackBuilder
         return Bip32PackOps::sharedCapabilities() + [
             'p2pkh-payload' => new CapabilityDescriptor(
                 id: 'p2pkh-payload',
-                ownership: 'owned',
+                ownership: CapabilityOwnership::OWNED,
                 providerContracts: [],
                 inputs: ['keyHash' => ['hash160-digest' => true]],
                 parameters: ['version' => ['p2pkh-version' => true]],
@@ -190,8 +147,8 @@ final class BitcoinPackBuilder
             ),
             'base58check-encode' => new CapabilityDescriptor(
                 id: 'base58check-encode',
-                ownership: 'delegated',
-                providerContracts: ['base58check'],
+                ownership: CapabilityOwnership::DELEGATED,
+                providerContracts: [ProviderContractId::BASE58CHECK->value],
                 inputs: ['payload' => ['p2pkh-payload' => true, 'p2sh-payload' => true]],
                 parameters: [],
                 outputs: ['address' => 'address-text'],
@@ -201,7 +158,7 @@ final class BitcoinPackBuilder
             ),
             'public-address-result' => new CapabilityDescriptor(
                 id: 'public-address-result',
-                ownership: 'owned',
+                ownership: CapabilityOwnership::OWNED,
                 providerContracts: [],
                 inputs: ['request' => ['admitted-public-request' => true], 'address' => ['address-text' => true]],
                 parameters: [],
@@ -209,46 +166,6 @@ final class BitcoinPackBuilder
                 handler: [BitcoinPackOps::class, 'publicAddressResult'],
                 outputValidator: [BitcoinPackOps::class, 'validateResultPort'],
                 lineageTransfer: [BitcoinPackOps::class, 'linPublicAddressResult'],
-            ),
-        ];
-    }
-
-    /** @return array<string, CapabilityDescriptor> */
-    private static function m07Capabilities(): array
-    {
-        return self::m06Capabilities() + [
-            'witness-v0-keyhash-script' => new CapabilityDescriptor(
-                id: 'witness-v0-keyhash-script',
-                ownership: 'owned',
-                providerContracts: [],
-                inputs: ['keyHash' => ['hash160-digest' => true]],
-                parameters: [],
-                outputs: ['script' => 'witness-v0-keyhash-script'],
-                handler: [BitcoinPackOps::class, 'witnessV0Script'],
-                outputValidator: [SharedPackValidators::class, 'bytes22'],
-                lineageTransfer: [BitcoinPackOps::class, 'linWitnessV0Script'],
-            ),
-            'p2sh-payload' => new CapabilityDescriptor(
-                id: 'p2sh-payload',
-                ownership: 'owned',
-                providerContracts: [],
-                inputs: ['scriptHash' => ['hash160-digest' => true]],
-                parameters: ['version' => ['p2sh-version' => true]],
-                outputs: ['payload' => 'p2sh-payload'],
-                handler: [BitcoinPackOps::class, 'p2shPayload'],
-                outputValidator: [SharedPackValidators::class, 'bytes21'],
-                lineageTransfer: [BitcoinPackOps::class, 'linP2shPayload'],
-            ),
-            'segwit-v0-keyhash-encode' => new CapabilityDescriptor(
-                id: 'segwit-v0-keyhash-encode',
-                ownership: 'delegated',
-                providerContracts: ['segwit-v0-keyhash-encoder'],
-                inputs: ['program' => ['hash160-digest' => true]],
-                parameters: ['hrp' => ['segwit-hrp' => true]],
-                outputs: ['address' => 'address-text'],
-                handler: [BitcoinPackOps::class, 'segwitV0Encode'],
-                outputValidator: [SharedPackValidators::class, 'nonEmptyString'],
-                lineageTransfer: [BitcoinPackOps::class, 'linSegwitV0Encode'],
             ),
         ];
     }
@@ -358,57 +275,5 @@ final class BitcoinPackBuilder
                 'outputs' => ['address' => ['step' => 'encode', 'output' => 'address']],
             ],
         ];
-    }
-
-    /** @return list<array<string, mixed>> */
-    private static function m07Flows(): array
-    {
-        $flows = self::m06Flows();
-        $flows[] = [
-            'id' => 'nested-witness-address',
-            'contract' => 'key-hash-address',
-            'steps' => [
-                [
-                    'id' => 'script',
-                    'capability' => 'witness-v0-keyhash-script',
-                    'inputs' => ['keyHash' => ['input' => 'keyHash']],
-                    'parameters' => [],
-                ],
-                [
-                    'id' => 'scripthash',
-                    'composition' => 'hash160',
-                    'inputs' => ['bytes' => ['step' => 'script', 'output' => 'script']],
-                    'parameters' => [],
-                ],
-                [
-                    'id' => 'payload',
-                    'capability' => 'p2sh-payload',
-                    'inputs' => ['scriptHash' => ['step' => 'scripthash', 'output' => 'digest']],
-                    'parameters' => ['version' => ['from' => ['parameter' => 'network'], 'field' => 'p2shVersion']],
-                ],
-                [
-                    'id' => 'encode',
-                    'capability' => 'base58check-encode',
-                    'inputs' => ['payload' => ['step' => 'payload', 'output' => 'payload']],
-                    'parameters' => [],
-                ],
-            ],
-            'outputs' => ['address' => ['step' => 'encode', 'output' => 'address']],
-        ];
-        $flows[] = [
-            'id' => 'native-witness-address',
-            'contract' => 'key-hash-address',
-            'steps' => [
-                [
-                    'id' => 'encode',
-                    'capability' => 'segwit-v0-keyhash-encode',
-                    'inputs' => ['program' => ['input' => 'keyHash']],
-                    'parameters' => ['hrp' => ['from' => ['parameter' => 'network'], 'field' => 'segwitHrp']],
-                ],
-            ],
-            'outputs' => ['address' => ['step' => 'encode', 'output' => 'address']],
-        ];
-
-        return $flows;
     }
 }

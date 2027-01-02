@@ -29,7 +29,7 @@ final readonly class VerifiedFlowCatalogue
 
     /**
      * @param array<string, ProtocolNetworkDefinition> $networksById
-     * @param array<string, array<string, mixed>> $indexedFlows
+     * @param array<string, FlowDefinition> $indexedFlows
      * @param array<string, array<string, string>> $projections
      */
     private function __construct(
@@ -89,15 +89,14 @@ final readonly class VerifiedFlowCatalogue
             $networksById[$net->identifier] = $net;
         }
 
-        // 3. Validate & hash flows ONCE in declaration order, retaining the already-detached raw flow arrays.
+        // 3. Parse, validate, and hash flows ONCE in declaration order into typed FlowDefinition DTOs.
         $indexedFlows = [];
         $digestCtx = hash_init('sha256');
         hash_update($digestCtx, $pack->protocolId . "\0" . $pack->revisionId . "\0");
         foreach ($pack->flows as $flowIdx => $rawFlow) {
             $entryOrdinal = $flowIdx + 1;
-            $flow = self::validateFlow($rawFlow, $pack->contracts, $effectiveLimits->maxStepsPerFlow, $entryOrdinal);
-            /** @var string $id */
-            $id = $flow['id'];
+            $flow = self::parseFlow($rawFlow, $pack->contracts, $effectiveLimits->maxStepsPerFlow, $entryOrdinal);
+            $id = $flow->id;
             if (isset($indexedFlows[$id])) {
                 // Collision-only linear scan for first 1-based entry index (zero happy-path cost).
                 $firstIdx = array_search($id, array_keys($indexedFlows), true);
@@ -130,13 +129,11 @@ final readonly class VerifiedFlowCatalogue
     }
 
     /**
-     * Validates a raw C2 flow declaration in exact parse order without materializing a duplicate
-     * normalized flow tree; returns the validated raw flow array (already reference-detached by ProtocolPack).
+     * Parses and validates a raw flow declaration once in exact parse order into a typed FlowDefinition.
      *
      * @param array<string, ContractSpec> $contracts
-     * @return array<string, mixed>
      */
-    private static function validateFlow(mixed $rawFlow, array $contracts, int $maxSteps, int $entryOrdinal = 1): array
+    private static function parseFlow(mixed $rawFlow, array $contracts, int $maxSteps, int $entryOrdinal = 1): FlowDefinition
     {
         if (!is_array($rawFlow)) {
             throw new CoreException(
@@ -189,6 +186,13 @@ final readonly class VerifiedFlowCatalogue
                 SetupDiagnostic::create(code: 'steps-not-list', compositionId: $flowId, field: 'steps', entryIndex: $entryOrdinal),
             );
         }
+        if ($steps === []) {
+            throw new CoreException(
+                CoreFailureReason::INVALID_DEFINITION,
+                'steps-not-nonempty-list',
+                SetupDiagnostic::create(code: 'steps-not-nonempty-list', compositionId: $flowId, field: 'steps', entryIndex: $entryOrdinal),
+            );
+        }
         if (count($steps) > $maxSteps) {
             throw new CoreException(
                 CoreFailureReason::INVALID_DEFINITION,
@@ -197,6 +201,7 @@ final readonly class VerifiedFlowCatalogue
             );
         }
         $seenSteps = [];
+        $parsedSteps = [];
         foreach ($steps as $stepIdx => $rawStep) {
             $stepOrdinal = $stepIdx + 1;
             if (!is_array($rawStep)) {
@@ -221,7 +226,8 @@ final readonly class VerifiedFlowCatalogue
                     );
                 }
             }
-            if (!array_key_exists('inputs', $rawStep) || !is_array($rawStep['inputs'])
+            if (
+                !array_key_exists('inputs', $rawStep) || !is_array($rawStep['inputs'])
                 || !array_key_exists('parameters', $rawStep) || !is_array($rawStep['parameters'])
             ) {
                 throw new CoreException(
@@ -240,184 +246,85 @@ final readonly class VerifiedFlowCatalogue
             }
             $seenSteps[$stepId] = true;
 
+            $stepKind = null;
+            $stepTarget = null;
             $kinds = 0;
             foreach (['capability', 'composition', 'intent'] as $k) {
                 if (array_key_exists($k, $rawStep)) {
                     ++$kinds;
-                    CoreIdentifiers::validateIdentifier($rawStep[$k], 'invalid-step-target');
+                    $stepKind = $k;
+                    $stepTarget = CoreIdentifiers::validateIdentifier($rawStep[$k], 'invalid-step-target');
                 }
             }
-            if ($kinds !== 1) {
+            if ($kinds !== 1 || $stepKind === null || $stepTarget === null) {
                 throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-step-kind');
             }
-            self::validateBindings($rawStep['inputs']);
-            self::validateBindings($rawStep['parameters']);
+            $parsedInputs = self::parseBindings($rawStep['inputs']);
+            $parsedParams = self::parseBindings($rawStep['parameters']);
+            $parsedSteps[] = new StepDefinition($stepId, $stepKind, $stepTarget, $parsedInputs, $parsedParams);
         }
 
-        $outputs = $rawFlow['outputs'] ?? null;
-        self::validateBindings($outputs);
-        if (!is_array($outputs) || $outputs === []) {
+        $parsedOutputs = self::parseBindings($rawFlow['outputs'] ?? null);
+        if ($parsedOutputs === []) {
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'flow-outputs-empty');
         }
 
-        /** @var array<string, mixed> $rawFlow */
-        return $rawFlow;
+        return new FlowDefinition($flowId, $contractId, $parsedSteps, $parsedOutputs);
     }
 
-    private static function validateBindings(mixed $raw): void
+    /**
+     * @return array<string, OriginRef>
+     */
+    private static function parseBindings(mixed $raw): array
     {
         if (!is_array($raw)) {
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'bindings-not-array');
         }
         if ($raw === []) {
-            return;
+            return [];
         }
+        $parsed = [];
         if (array_is_list($raw)) {
-            $seen = [];
             foreach ($raw as $entry) {
                 if (!is_array($entry) || count($entry) !== 1) {
                     throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'malformed-binding-entry');
                 }
                 $port = array_key_first($entry);
                 $pName = CoreIdentifiers::validateIdentifier($port, 'invalid-port-name');
-                if (isset($seen[$pName])) {
+                if (isset($parsed[$pName])) {
                     throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'duplicate-port-binding');
                 }
-                $seen[$pName] = true;
-                self::validateRefKind($entry[$port]);
-            }
-        } else {
-            foreach ($raw as $port => $ref) {
-                CoreIdentifiers::validateIdentifier($port, 'invalid-port-name');
-                self::validateRefKind($ref);
-            }
-        }
-    }
-
-    private static function validateRefKind(mixed $ref): string
-    {
-        if (!is_array($ref)) {
-            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-source-ref');
-        }
-        if (isset($ref['input']) && count($ref) === 1) {
-            CoreIdentifiers::validateIdentifier($ref['input'], 'invalid-port-name');
-
-            return 'input';
-        }
-        if (isset($ref['parameter']) && count($ref) === 1) {
-            CoreIdentifiers::validateIdentifier($ref['parameter'], 'invalid-port-name');
-
-            return 'parameter';
-        }
-        if (isset($ref['step'], $ref['output']) && count($ref) === 2) {
-            CoreIdentifiers::validateIdentifier($ref['step'], 'invalid-step-id');
-            CoreIdentifiers::validateIdentifier($ref['output'], 'invalid-port-name');
-
-            return 'output';
-        }
-        if (isset($ref['from'], $ref['field']) && count($ref) === 2) {
-            $innerKind = self::validateRefKind($ref['from']);
-            if ($innerKind === 'field') {
-                throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'nested-projection');
-            }
-            CoreIdentifiers::validateIdentifier($ref['field'], 'invalid-field-name');
-
-            return 'field';
-        }
-
-        throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unknown-reference-shape');
-    }
-
-    /** @param array<string, mixed> $flow */
-    private static function hashFlow(\HashContext $ctx, array $flow): void
-    {
-        /** @var string $flowId */
-        $flowId = $flow['id'];
-        /** @var string $contractId */
-        $contractId = $flow['contract'];
-        /** @var list<array<string, mixed>> $steps */
-        $steps = $flow['steps'];
-        /** @var array<mixed> $outputs */
-        $outputs = $flow['outputs'];
-
-        hash_update($ctx, "F\0" . $flowId . "\0" . $contractId . "\0" . count($steps) . "\0" . count($outputs) . "\0");
-        foreach ($steps as $step) {
-            if (isset($step['capability'])) {
-                $kind = 'capability';
-            } elseif (isset($step['composition'])) {
-                $kind = 'composition';
-            } else {
-                $kind = 'intent';
-            }
-            /** @var string $stepId */
-            $stepId = $step['id'];
-            /** @var string $target */
-            $target = $step[$kind];
-            /** @var array<mixed> $inputs */
-            $inputs = $step['inputs'];
-            /** @var array<mixed> $params */
-            $params = $step['parameters'];
-            hash_update($ctx, "S\0" . $stepId . "\0" . $kind . "\0" . $target . "\0" . count($inputs) . "\0" . count($params) . "\0");
-            self::hashBindings($ctx, 'I', $inputs);
-            self::hashBindings($ctx, 'P', $params);
-        }
-        self::hashBindings($ctx, 'O', $outputs);
-    }
-
-    /** @param array<mixed> $raw */
-    private static function hashBindings(\HashContext $ctx, string $prefix, array $raw): void
-    {
-        if ($raw === []) {
-            return;
-        }
-        if (array_is_list($raw)) {
-            foreach ($raw as $entry) {
-                /** @var array<string, mixed> $entry */
-                $port = (string) array_key_first($entry);
-                hash_update($ctx, $prefix . "\0" . $port . "\0");
-                /** @var array<string, mixed> $ref */
-                $ref = $entry[$port];
-                self::hashRawRef($ctx, $ref);
+                $parsed[$pName] = OriginRef::fromRaw($entry[$port]);
             }
 
-            return;
+            return $parsed;
         }
         foreach ($raw as $port => $ref) {
-            hash_update($ctx, $prefix . "\0" . (string) $port . "\0");
-            /** @var array<string, mixed> $ref */
-            self::hashRawRef($ctx, $ref);
+            $pName = CoreIdentifiers::validateIdentifier($port, 'invalid-port-name');
+            $parsed[$pName] = OriginRef::fromRaw($ref);
         }
+
+        return $parsed;
     }
 
-    /** @param array<string, mixed> $ref */
-    private static function hashRawRef(\HashContext $ctx, array $ref): void
+    private static function hashFlow(\HashContext $ctx, FlowDefinition $flow): void
     {
-        if (isset($ref['input']) && is_string($ref['input']) && count($ref) === 1) {
-            hash_update($ctx, "input\0" . $ref['input'] . "\0");
-
-            return;
+        hash_update($ctx, "F\0" . $flow->id . "\0" . $flow->contract . "\0" . count($flow->steps) . "\0" . count($flow->outputs) . "\0");
+        foreach ($flow->steps as $step) {
+            hash_update($ctx, "S\0" . $step->id . "\0" . $step->kind . "\0" . $step->target . "\0" . count($step->inputs) . "\0" . count($step->parameters) . "\0");
+            self::hashBindings($ctx, 'I', $step->inputs);
+            self::hashBindings($ctx, 'P', $step->parameters);
         }
-        if (isset($ref['parameter']) && is_string($ref['parameter']) && count($ref) === 1) {
-            hash_update($ctx, "parameter\0" . $ref['parameter'] . "\0");
+        self::hashBindings($ctx, 'O', $flow->outputs);
+    }
 
-            return;
+    /** @param array<string, OriginRef> $bindings */
+    private static function hashBindings(\HashContext $ctx, string $prefix, array $bindings): void
+    {
+        foreach ($bindings as $port => $ref) {
+            hash_update($ctx, $prefix . "\0" . $port . "\0");
+            $ref->updateHash($ctx);
         }
-        if (isset($ref['step'], $ref['output']) && is_string($ref['step']) && is_string($ref['output']) && count($ref) === 2) {
-            hash_update($ctx, "output\0" . $ref['step'] . "\0" . $ref['output'] . "\0");
-
-            return;
-        }
-        if (isset($ref['from'], $ref['field']) && is_array($ref['from']) && is_string($ref['field']) && count($ref) === 2) {
-            hash_update($ctx, "field\0");
-            /** @var array<string, mixed> $fromRef */
-            $fromRef = $ref['from'];
-            self::hashRawRef($ctx, $fromRef);
-            hash_update($ctx, $ref['field'] . "\0");
-
-            return;
-        }
-
-        throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'unknown-reference-kind');
     }
 
     /** @return array<string, mixed> */

@@ -30,7 +30,7 @@ final readonly class BitcoinProviders
      */
     public static function default(): self
     {
-        PhpRuntimeEnvironmentCheck::verifyDefaultM06();
+        PhpRuntimeEnvironmentCheck::verifyDefault();
         SimplitoSecp256k1Adapter::assertAvailable();
         TuupolaBase58CheckAdapter::assertAvailable();
 

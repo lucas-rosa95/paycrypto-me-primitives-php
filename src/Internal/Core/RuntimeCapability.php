@@ -13,7 +13,6 @@ namespace PayCryptoMe\Primitives\Internal\Core;
 final readonly class RuntimeCapability
 {
     /**
-     * @param 'owned'|'delegated' $ownership
      * @param list<string> $providerContracts
      * @param list<string> $inputPorts
      * @param list<string> $paramPorts
@@ -23,7 +22,7 @@ final readonly class RuntimeCapability
      */
     public function __construct(
         public string $id,
-        public string $ownership,
+        public CapabilityOwnership $ownership,
         public string $securityTierName,
         public array $providerContracts,
         public array $inputPorts,

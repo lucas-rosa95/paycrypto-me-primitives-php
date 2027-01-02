@@ -42,7 +42,7 @@ final class HashPackOps
         if (!is_string($bytes) || $params !== [] || $ctx->policy === '') {
             throw new CoreException(CoreFailureReason::INTERNAL_FAILURE);
         }
-        $sha = $wiring->get('sha256');
+        $sha = $wiring->get(ProviderContractId::SHA256->value);
         if (!$sha instanceof Sha256) {
             throw new CoreException(CoreFailureReason::INTERNAL_FAILURE, 'invalid-provider-contract');
         }
@@ -74,7 +74,7 @@ final class HashPackOps
         if (!is_string($bytes) || $params !== [] || $ctx->policy === '') {
             throw new CoreException(CoreFailureReason::INTERNAL_FAILURE);
         }
-        $ripe = $wiring->get('ripemd160');
+        $ripe = $wiring->get(ProviderContractId::RIPEMD160->value);
         if (!$ripe instanceof Ripemd160) {
             throw new CoreException(CoreFailureReason::INTERNAL_FAILURE, 'invalid-provider-contract');
         }

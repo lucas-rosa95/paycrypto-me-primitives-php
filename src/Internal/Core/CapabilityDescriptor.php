@@ -10,8 +10,7 @@ namespace PayCryptoMe\Primitives\Internal\Core;
 final readonly class CapabilityDescriptor
 {
     public string $id;
-    /** @var 'owned'|'delegated' */
-    public string $ownership;
+    public CapabilityOwnership $ownership;
     /** @var list<string> */
     public array $providerContracts;
     /** @var array<string, array<string, true>> */
@@ -45,7 +44,7 @@ final readonly class CapabilityDescriptor
      */
     public function __construct(
         string $id,
-        string $ownership,
+        CapabilityOwnership $ownership,
         array $providerContracts,
         array $inputs,
         array $parameters,
@@ -58,9 +57,6 @@ final readonly class CapabilityDescriptor
         array $outputTiers = [],
     ) {
         $this->id = CoreIdentifiers::validateIdentifier($id, 'invalid-capability-id');
-        if ($ownership !== 'owned' && $ownership !== 'delegated') {
-            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-capability-ownership');
-        }
         $this->ownership = $ownership;
 
         $cleanContracts = [];

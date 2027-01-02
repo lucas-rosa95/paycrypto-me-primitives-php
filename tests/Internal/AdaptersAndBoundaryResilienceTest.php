@@ -15,8 +15,10 @@ use PayCryptoMe\Primitives\Internal\Adapter\Runtime\PhpRuntimeEnvironmentCheck;
 use PayCryptoMe\Primitives\Internal\Adapter\Runtime\PhpRuntimeHmacSha512;
 use PayCryptoMe\Primitives\Internal\Adapter\Runtime\PhpRuntimeRipemd160;
 use PayCryptoMe\Primitives\Internal\Adapter\Runtime\PhpRuntimeSha256;
+use PayCryptoMe\Primitives\Internal\Adapter\Simplito\SimplitoPointValidator;
 use PayCryptoMe\Primitives\Internal\Adapter\Simplito\SimplitoSecp256k1Adapter;
 use PayCryptoMe\Primitives\Internal\Adapter\Tuupola\TuupolaBase58CheckAdapter;
+use PayCryptoMe\Primitives\Internal\Adapter\Tuupola\TuupolaPayloadValidator;
 use PayCryptoMe\Primitives\Internal\Core\CoreException;
 use PayCryptoMe\Primitives\Internal\Core\CoreFailureReason;
 use PayCryptoMe\Primitives\Internal\Shared\CoreProviderBridge;
@@ -96,7 +98,7 @@ final class AdaptersAndBoundaryResilienceTest extends TestCase
         self::assertSame(hash('ripemd160', '123', true), $ripemd160->hash('123'));
     }
 
-    public function testSimplitoSecp256k1AdapterAdmitAddScalarInfinityAndOverrides(): void
+    public function testSimplitoSecp256k1AdapterAdmitAddScalarInfinityAndValidator(): void
     {
         $adapter = new SimplitoSecp256k1Adapter();
         $g = $this->hexBin(self::COMPRESSED_G_HEX);
@@ -123,16 +125,50 @@ final class AdaptersAndBoundaryResilienceTest extends TestCase
             $this->assertFailure(FailureReason::MALFORMED_INPUT, static fn() => $adapter->admit($invalidPoint));
         }
 
-        // validateOverride & roundTripOverride failures -> PROVIDER_FAILURE.
-        $badValidateFalse = new SimplitoSecp256k1Adapter(validateOverride: static fn(): array => ['result' => false]);
-        $badValidateNonArray = new SimplitoSecp256k1Adapter(validateOverride: static fn(): string => 'ok');
-        $badValidateThrows = new SimplitoSecp256k1Adapter(validateOverride: static fn() => throw new \RuntimeException('boom'));
-        $badRoundTrip = new SimplitoSecp256k1Adapter(roundTripOverride: static fn(): string => str_repeat('0', 66));
+        // SimplitoPointValidator::assertValidationResult() & extractCanonicalPoint() direct unit checks.
+        SimplitoPointValidator::assertValidationResult(['result' => true]);
+        self::assertSame(
+            $g,
+            SimplitoPointValidator::extractCanonicalPoint($g, self::COMPRESSED_G_HEX, new \stdClass()),
+        );
+        self::assertSame(
+            $g,
+            SimplitoPointValidator::extractCanonicalPoint($g, strtoupper(self::COMPRESSED_G_HEX), new \stdClass()),
+        );
 
-        $this->assertFailure(FailureReason::PROVIDER_FAILURE, static fn() => $badValidateFalse->admit($g));
-        $this->assertFailure(FailureReason::PROVIDER_FAILURE, static fn() => $badValidateNonArray->admit($g));
-        $this->assertFailure(FailureReason::PROVIDER_FAILURE, static fn() => $badValidateThrows->admit($g));
-        $this->assertFailure(FailureReason::PROVIDER_FAILURE, static fn() => $badRoundTrip->admit($g));
+        foreach ([
+            'result false' => ['result' => false],
+            'non-array string' => 'ok',
+            'non-array null' => null,
+            'missing result key' => [],
+            'missing result with extra key' => ['other' => true],
+            'non-bool int result' => ['result' => 1],
+            'non-bool string result' => ['result' => 'true'],
+        ] as $label => $badValidation) {
+            $this->assertFailure(
+                FailureReason::PROVIDER_FAILURE,
+                static fn() => SimplitoPointValidator::assertValidationResult($badValidation),
+                "assertValidationResult: {$label}",
+            );
+        }
+
+        $parsedPoint = new \stdClass();
+        foreach ([
+            'non-object parsedPoint string' => [self::COMPRESSED_G_HEX, 'not-an-object'],
+            'non-object parsedPoint null' => [self::COMPRESSED_G_HEX, null],
+            'non-string serialized' => [123, $parsedPoint],
+            'short hex serialized' => [substr(self::COMPRESSED_G_HEX, 0, 64), $parsedPoint],
+            'long hex serialized' => [self::COMPRESSED_G_HEX . '00', $parsedPoint],
+            'invalid hex characters' => [str_repeat('g', 66), $parsedPoint],
+            'non-canonical roundtrip mismatch' => [str_repeat('0', 66), $parsedPoint],
+            'different point roundtrip mismatch' => ['03' . substr(self::COMPRESSED_G_HEX, 2), $parsedPoint],
+        ] as $label => [$serialized, $pointObj]) {
+            $this->assertFailure(
+                FailureReason::PROVIDER_FAILURE,
+                static fn() => SimplitoPointValidator::extractCanonicalPoint($g, $serialized, $pointObj),
+                "extractCanonicalPoint: {$label}",
+            );
+        }
 
         // addScalar() with tweak 0, 1, n - 1 (real mathematical infinity), n, wrong widths.
         $zero = str_repeat("\x00", 32);
@@ -162,7 +198,7 @@ final class AdaptersAndBoundaryResilienceTest extends TestCase
         $this->assertFailure(FailureReason::PROVIDER_FAILURE, static fn() => PointAdditionOutcome::finite(substr($g, 0, 32)));
     }
 
-    public function testTuupolaBase58CheckAdapterValidationDifferentialRuleAndOverrides(): void
+    public function testTuupolaBase58CheckAdapterValidationAndPayloadValidator(): void
     {
         $adapter = new TuupolaBase58CheckAdapter();
 
@@ -184,37 +220,65 @@ final class AdaptersAndBoundaryResilienceTest extends TestCase
         $this->assertFailure(FailureReason::MALFORMED_INPUT, static fn() => $adapter->encode(''));
         $this->assertFailure(FailureReason::MALFORMED_INPUT, static fn() => $adapter->encode(str_repeat("\x01", 79)));
 
-        // M04 differential re-encode rule: RuntimeException on valid checksum -> PROVIDER_FAILURE.
-        $runtimeFaultOnValid = new TuupolaBase58CheckAdapter(
-            checkedDecodeOverride: static function (): string {
-                throw new \RuntimeException('simulated encoder failure');
-            },
+        // M04 differential re-encode rule: valid checksum -> PROVIDER_FAILURE; corrupt checksum -> MALFORMED_INPUT.
+        $corruptXpub = substr(self::SLIP0132_XPUB, 0, -1)
+            . (str_ends_with(self::SLIP0132_XPUB, 'j') ? 'k' : 'j');
+        self::assertSame(
+            FailureReason::PROVIDER_FAILURE,
+            TuupolaPayloadValidator::classifyDecodeRuntimeException(self::SLIP0132_XPUB, self::SLIP0132_XPUB),
+        );
+        self::assertSame(
+            FailureReason::PROVIDER_FAILURE,
+            TuupolaPayloadValidator::classifyDecodeRuntimeException(self::SLIP0132_XPUB, null),
+        );
+        self::assertSame(
+            FailureReason::PROVIDER_FAILURE,
+            TuupolaPayloadValidator::classifyDecodeRuntimeException(self::SLIP0132_XPUB, 123),
+        );
+        self::assertSame(
+            FailureReason::MALFORMED_INPUT,
+            TuupolaPayloadValidator::classifyDecodeRuntimeException($corruptXpub, self::SLIP0132_XPUB),
+        );
+
+        // TuupolaPayloadValidator::assertDecodedBody() direct unit checks.
+        TuupolaPayloadValidator::assertDecodedBody(0x00, $zeroPayload, str_repeat("\x00", 20));
+        foreach ([
+            'negative firstByte' => [-1, str_repeat("\x00", 20)],
+            'firstByte > 255' => [256, str_repeat("\x00", 20)],
+            'non-string body null' => [0x00, null],
+            'non-string body int' => [0x00, 123],
+            'body content mismatch' => [0x00, str_repeat("\x01", 20)],
+            'body length mismatch' => [0x00, str_repeat("\x00", 19)],
+            'firstByte mismatch' => [0x01, str_repeat("\x00", 20)],
+        ] as $label => [$firstByte, $body]) {
+            $this->assertFailure(
+                FailureReason::PROVIDER_FAILURE,
+                static fn() => TuupolaPayloadValidator::assertDecodedBody($firstByte, $zeroPayload, $body),
+                "assertDecodedBody: {$label}",
+            );
+        }
+
+        // TuupolaPayloadValidator::assertEncodedText() malformed / impossible outputs -> PROVIDER_FAILURE.
+        self::assertSame(
+            '1111111111111111111114oLvT2',
+            TuupolaPayloadValidator::assertEncodedText($zeroPayload, '1111111111111111111114oLvT2'),
         );
         $this->assertFailure(
             FailureReason::PROVIDER_FAILURE,
-            static fn() => $runtimeFaultOnValid->decode(self::SLIP0132_XPUB),
+            static fn() => TuupolaPayloadValidator::assertEncodedText('', '1111111111111111111114oLvT2'),
+            'empty payload',
         );
-
-        // RuntimeException on corrupt checksum -> MALFORMED_INPUT.
-        $corruptXpub = substr(self::SLIP0132_XPUB, 0, -1)
-            . (str_ends_with(self::SLIP0132_XPUB, 'j') ? 'k' : 'j');
-        $this->assertFailure(
-            FailureReason::MALFORMED_INPUT,
-            static fn() => $runtimeFaultOnValid->decode($corruptXpub),
-        );
-
-        // encodeOverride malformed / impossible outputs -> PROVIDER_FAILURE.
-        foreach (['0OIl', 'x', str_repeat('A', 160), "abc\x00", 'abc '] as $badOut) {
-            $badEncoder = new TuupolaBase58CheckAdapter(encodeOverride: static fn(): string => $badOut);
+        foreach ([null, 123, '0OIl', 'x', str_repeat('A', 160), "abc\x00", 'abc ', '0' . str_repeat('1', 26)] as $badOut) {
             $this->assertFailure(
                 FailureReason::PROVIDER_FAILURE,
-                static fn() => $badEncoder->encode($zeroPayload),
+                static fn() => TuupolaPayloadValidator::assertEncodedText($zeroPayload, $badOut),
             );
         }
     }
 
     public function testPhpRuntimeEnvironmentCheckDetectsMissingRequirements(): void
     {
+        PhpRuntimeEnvironmentCheck::verifyDefault();
         (new PhpRuntimeEnvironmentCheck())->verify();
 
         $allPresent = static fn(string $ext): bool => true;

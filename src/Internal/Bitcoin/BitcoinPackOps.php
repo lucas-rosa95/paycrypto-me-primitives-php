@@ -18,8 +18,8 @@ use PayCryptoMe\Primitives\Internal\Core\ProviderBoundaryKind;
 use PayCryptoMe\Primitives\Internal\Core\RouteRuntimeContext;
 use PayCryptoMe\Primitives\Internal\Core\SecurityTier;
 use PayCryptoMe\Primitives\Internal\Shared\ExtendedPublicKeyRequest;
+use PayCryptoMe\Primitives\Internal\Shared\ProviderContractId;
 use PayCryptoMe\Primitives\Provider\Base58Check;
-use PayCryptoMe\Primitives\Provider\SegwitV0KeyHashEncoder;
 
 /**
  * @internal
@@ -91,53 +91,6 @@ final class BitcoinPackOps
     /**
      * @param array<string, mixed> $in
      * @param array<string, mixed> $params
-     * @return array{script: string}
-     */
-    public static function witnessV0Script(
-        #[\SensitiveParameter]
-        array $in,
-        #[\SensitiveParameter]
-        array $params,
-        #[\SensitiveParameter]
-        GenericProviderWiring $wiring,
-        #[\SensitiveParameter]
-        RouteRuntimeContext $ctx,
-    ): array {
-        $kh = $in['keyHash'] ?? null;
-        if ($params !== [] || $ctx->policy === '' || !is_string($kh) || strlen($kh) !== 20) {
-            throw new CoreException(CoreFailureReason::INTERNAL_FAILURE);
-        }
-
-        return ['script' => "\x00\x14" . $kh];
-    }
-
-    /**
-     * @param array<string, mixed> $in
-     * @param array<string, mixed> $params
-     * @return array{payload: string}
-     */
-    public static function p2shPayload(
-        #[\SensitiveParameter]
-        array $in,
-        #[\SensitiveParameter]
-        array $params,
-        #[\SensitiveParameter]
-        GenericProviderWiring $wiring,
-        #[\SensitiveParameter]
-        RouteRuntimeContext $ctx,
-    ): array {
-        $sh = $in['scriptHash'] ?? null;
-        $ver = $params['version'] ?? null;
-        if ($ctx->policy === '' || !is_string($sh) || strlen($sh) !== 20 || !is_string($ver) || strlen($ver) !== 1) {
-            throw new CoreException(CoreFailureReason::INTERNAL_FAILURE);
-        }
-
-        return ['payload' => $ver . $sh];
-    }
-
-    /**
-     * @param array<string, mixed> $in
-     * @param array<string, mixed> $params
      * @return array{address: string}
      */
     public static function base58Encode(
@@ -154,7 +107,7 @@ final class BitcoinPackOps
         if (!is_string($payload) || $payload === '' || $params !== [] || $ctx->policy === '') {
             throw new CoreException(CoreFailureReason::INTERNAL_FAILURE);
         }
-        $b58 = $wiring->get('base58check');
+        $b58 = $wiring->get(ProviderContractId::BASE58CHECK->value);
         if (!$b58 instanceof Base58Check) {
             throw new CoreException(CoreFailureReason::INTERNAL_FAILURE, 'invalid-provider-contract');
         }
@@ -164,45 +117,6 @@ final class BitcoinPackOps
         );
         if (preg_match('/\A[1-9A-HJ-NP-Za-km-z]{25,35}\z/', $address) !== 1) {
             throw new CoreException(CoreFailureReason::PROVIDER_FAILURE, 'malformed-base58-address');
-        }
-
-        return ['address' => $address];
-    }
-
-    /**
-     * @param array<string, mixed> $in
-     * @param array<string, mixed> $params
-     * @return array{address: string}
-     */
-    public static function segwitV0Encode(
-        #[\SensitiveParameter]
-        array $in,
-        #[\SensitiveParameter]
-        array $params,
-        #[\SensitiveParameter]
-        GenericProviderWiring $wiring,
-        #[\SensitiveParameter]
-        RouteRuntimeContext $ctx,
-    ): array {
-        $hrp = $params['hrp'] ?? null;
-        $program = $in['program'] ?? null;
-        if (!is_string($hrp) || $hrp === '' || !is_string($program) || strlen($program) !== 20 || $ctx->policy === '') {
-            throw new CoreException(CoreFailureReason::INTERNAL_FAILURE);
-        }
-        $segwit = $wiring->get('segwit-v0-keyhash-encoder');
-        if (!$segwit instanceof SegwitV0KeyHashEncoder) {
-            throw new CoreException(CoreFailureReason::INTERNAL_FAILURE, 'invalid-provider-contract');
-        }
-        $address = ProviderBoundary::call(
-            ProviderBoundaryKind::INTERNAL_STAGE,
-            static fn(): string => $segwit->encode($hrp, $program),
-        );
-        if (
-            strlen($address) !== strlen($hrp) + 40
-            || !str_starts_with($address, $hrp . '1q')
-            || preg_match('/\A[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{38}\z/', substr($address, strlen($hrp) + 2)) !== 1
-        ) {
-            throw new CoreException(CoreFailureReason::PROVIDER_FAILURE, 'malformed-bech32-address');
         }
 
         return ['address' => $address];
@@ -281,54 +195,6 @@ final class BitcoinPackOps
      * @param array<string, LineageFact> $paramFacts
      * @return array<string, LineageFact>
      */
-    public static function linWitnessV0Script(string $nodeKey, array $inFacts, array $paramFacts, string $policy): array
-    {
-        if ($policy === '' || $inFacts['keyHash']->subjectType !== 'derived-compressed-public-key') {
-            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-key-hash-lineage');
-        }
-
-        return [
-            'script' => new LineageFact(
-                type: 'witness-v0-keyhash-script',
-                originId: 'out:' . $nodeKey . ':script',
-                sourceOrigins: CoreGuards::mergeSourceOrigins($inFacts, $paramFacts),
-                networkOrigins: CoreGuards::mergeNetworkOrigins($inFacts, $paramFacts),
-                sensitivity: SecurityTier::PUBLIC_ONLY,
-                subjectType: 'key-hash160-digest',
-                tags: $inFacts['keyHash']->tags,
-            ),
-        ];
-    }
-
-    /**
-     * @param array<string, LineageFact> $inFacts
-     * @param array<string, LineageFact> $paramFacts
-     * @return array<string, LineageFact>
-     */
-    public static function linP2shPayload(string $nodeKey, array $inFacts, array $paramFacts, string $policy): array
-    {
-        if ($policy === '' || $inFacts['scriptHash']->subjectType !== 'witness-v0-keyhash-script') {
-            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-script-hash-lineage');
-        }
-
-        return [
-            'payload' => new LineageFact(
-                type: 'p2sh-payload',
-                originId: 'out:' . $nodeKey . ':payload',
-                sourceOrigins: CoreGuards::mergeSourceOrigins($inFacts, $paramFacts),
-                networkOrigins: CoreGuards::mergeNetworkOrigins($inFacts, $paramFacts),
-                sensitivity: SecurityTier::PUBLIC_ONLY,
-                terminalPolicy: AddressPolicy::P2SH_P2WPKH->value,
-                tags: $inFacts['scriptHash']->tags,
-            ),
-        ];
-    }
-
-    /**
-     * @param array<string, LineageFact> $inFacts
-     * @param array<string, LineageFact> $paramFacts
-     * @return array<string, LineageFact>
-     */
     public static function linBase58Encode(string $nodeKey, array $inFacts, array $paramFacts, string $policy): array
     {
         if ($policy === '') {
@@ -344,30 +210,6 @@ final class BitcoinPackOps
                 sensitivity: SecurityTier::PUBLIC_ONLY,
                 terminalPolicy: $inFacts['payload']->terminalPolicy,
                 tags: $inFacts['payload']->tags,
-            ),
-        ];
-    }
-
-    /**
-     * @param array<string, LineageFact> $inFacts
-     * @param array<string, LineageFact> $paramFacts
-     * @return array<string, LineageFact>
-     */
-    public static function linSegwitV0Encode(string $nodeKey, array $inFacts, array $paramFacts, string $policy): array
-    {
-        if ($policy === '' || $inFacts['program']->subjectType !== 'derived-compressed-public-key') {
-            throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-witness-program-lineage');
-        }
-
-        return [
-            'address' => new LineageFact(
-                type: 'address-text',
-                originId: 'out:' . $nodeKey . ':address',
-                sourceOrigins: CoreGuards::mergeSourceOrigins($inFacts, $paramFacts),
-                networkOrigins: CoreGuards::mergeNetworkOrigins($inFacts, $paramFacts),
-                sensitivity: SecurityTier::PUBLIC_ONLY,
-                terminalPolicy: AddressPolicy::P2WPKH->value,
-                tags: $inFacts['program']->tags,
             ),
         ];
     }

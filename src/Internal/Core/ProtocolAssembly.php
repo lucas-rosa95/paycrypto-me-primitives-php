@@ -281,13 +281,13 @@ final readonly class ProtocolAssembly
             $inView = [];
             $inIdx = 0;
             foreach ($cap->inputPorts as $port) {
-                $inView[$port] = self::describeOrigin($node[2][$inIdx]);
+                $inView[$port] = OriginRef::fromEncoded($node[2][$inIdx])->toInspectionArray();
                 ++$inIdx;
             }
             $paramView = [];
             $paramIdx = 0;
             foreach ($cap->paramPorts as $port) {
-                $paramView[$port] = self::describeOrigin($node[3][$paramIdx]);
+                $paramView[$port] = OriginRef::fromEncoded($node[3][$paramIdx])->toInspectionArray();
                 ++$paramIdx;
             }
             $outPorts = [];
@@ -314,7 +314,7 @@ final readonly class ProtocolAssembly
 
         $outView = [];
         foreach ($route->outputs as $port => $origin) {
-            $outView[$port] = self::describeOrigin($origin);
+            $outView[$port] = OriginRef::fromEncoded($origin)->toInspectionArray();
         }
 
         return new RouteInspectionView(
@@ -327,46 +327,5 @@ final readonly class ProtocolAssembly
             $steps,
             $outView,
         );
-    }
-
-    /** @return array<string, mixed> */
-    private static function describeOrigin(string $origin): array
-    {
-        if ($origin === '') {
-            return ['kind' => 'unknown'];
-        }
-        $tag = $origin[0];
-        if ($tag === 'i') {
-            return ['kind' => 'input', 'port' => substr($origin, 1)];
-        }
-        if ($tag === 'p') {
-            return ['kind' => 'parameter', 'port' => substr($origin, 1)];
-        }
-        if ($tag === 'o') {
-            $last = strrpos($origin, "\0");
-            if ($last === false) {
-                return ['kind' => 'unknown'];
-            }
-
-            return [
-                'kind' => 'output',
-                'at' => explode("\0", substr($origin, 1, $last - 1)),
-                'port' => substr($origin, $last + 1),
-            ];
-        }
-        if ($tag === 'f') {
-            $last = strrpos($origin, "\0");
-            if ($last === false) {
-                return ['kind' => 'unknown'];
-            }
-
-            return [
-                'kind' => 'field',
-                'from' => self::describeOrigin(substr($origin, 1, $last - 1)),
-                'field' => substr($origin, $last + 1),
-            ];
-        }
-
-        return ['kind' => 'unknown'];
     }
 }

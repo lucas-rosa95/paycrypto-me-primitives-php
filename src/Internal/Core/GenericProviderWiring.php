@@ -20,7 +20,6 @@ final readonly class GenericProviderWiring
         #[\SensitiveParameter]
         mixed $providers,
         mixed $requiredContracts,
-        ?EnvironmentCheck $envCheck = null,
     ): self {
         if (!is_array($requiredContracts) || $requiredContracts === []) {
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'invalid-required-contracts');
@@ -54,10 +53,6 @@ final readonly class GenericProviderWiring
 
         if (count($bound) !== count($contracts)) {
             throw new CoreException(CoreFailureReason::INVALID_DEFINITION, 'missing-provider-contract');
-        }
-
-        if ($envCheck !== null) {
-            $envCheck->verify();
         }
 
         return new self($bound);

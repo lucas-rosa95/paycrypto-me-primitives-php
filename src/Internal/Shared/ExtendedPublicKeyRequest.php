@@ -19,7 +19,26 @@ final readonly class ExtendedPublicKeyRequest implements FieldProjectable
     /** @var non-empty-list<int> */
     public array $relativePath;
 
-    public function __construct(
+    /**
+     * @param non-empty-list<int> $relativePath
+     */
+    private function __construct(
+        #[\SensitiveParameter]
+        string $networkId,
+        #[\SensitiveParameter]
+        string $policy,
+        #[\SensitiveParameter]
+        string $extendedPublicKey,
+        #[\SensitiveParameter]
+        array $relativePath,
+    ) {
+        $this->networkId = $networkId;
+        $this->policy = $policy;
+        $this->extendedPublicKey = $extendedPublicKey;
+        $this->relativePath = $relativePath;
+    }
+
+    public static function fromRaw(
         #[\SensitiveParameter]
         mixed $networkId,
         #[\SensitiveParameter]
@@ -28,7 +47,7 @@ final readonly class ExtendedPublicKeyRequest implements FieldProjectable
         mixed $extendedPublicKey,
         #[\SensitiveParameter]
         mixed $relativePath,
-    ) {
+    ): self {
         if (
             !is_string($networkId) || $networkId === ''
             || !is_string($policy) || $policy === ''
@@ -49,10 +68,28 @@ final readonly class ExtendedPublicKeyRequest implements FieldProjectable
             }
             $ownedPath[] = $coord;
         }
-        $this->networkId = $networkId;
-        $this->policy = $policy;
-        $this->extendedPublicKey = $extendedPublicKey;
-        $this->relativePath = $ownedPath;
+
+        return new self($networkId, $policy, $extendedPublicKey, $ownedPath);
+    }
+
+    /**
+     * @param non-empty-list<int> $relativePath
+     */
+    public static function fromValidated(
+        #[\SensitiveParameter]
+        string $networkId,
+        #[\SensitiveParameter]
+        string $policy,
+        #[\SensitiveParameter]
+        string $extendedPublicKey,
+        #[\SensitiveParameter]
+        array $relativePath,
+    ): self {
+        if ($networkId === '' || $policy === '' || $extendedPublicKey === '') {
+            throw new CoreException(CoreFailureReason::MALFORMED_INPUT, 'invalid-admitted-request');
+        }
+
+        return new self($networkId, $policy, $extendedPublicKey, $relativePath);
     }
 
     public function projectField(string $field): mixed

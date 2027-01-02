@@ -36,7 +36,7 @@ final readonly class StepInspectionView
         #[\SensitiveParameter]
         array $at,
         public string $capability,
-        public string $ownership,
+        public CapabilityOwnership $ownership,
         public string $securityTier,
         #[\SensitiveParameter]
         array $providerContracts,

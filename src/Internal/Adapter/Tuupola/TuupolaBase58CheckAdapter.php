@@ -21,11 +21,15 @@ use PayCryptoMe\Primitives\Provider\Base58Check;
 final class TuupolaBase58CheckAdapter implements Base58Check
 {
     private ?\Tuupola\Base58 $rawBase58 = null;
+    private readonly bool $available;
 
-    public function __construct(
-        private readonly ?\Closure $checkedDecodeOverride = null,
-        private readonly ?\Closure $encodeOverride = null,
-    ) {}
+    public function __construct()
+    {
+        $this->available = extension_loaded('hash')
+            && in_array('sha256', hash_algos(), true)
+            && class_exists(\Tuupola\Base58::class)
+            && class_exists(\Tuupola\Base58\PhpEncoder::class);
+    }
 
     public static function assertAvailable(): void
     {
@@ -46,7 +50,9 @@ final class TuupolaBase58CheckAdapter implements Base58Check
         if ($text === '' || strlen($text) > 160) {
             throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
         }
-        self::assertAvailable();
+        if (!$this->available) {
+            throw new PrimitivesException(FailureReason::ENVIRONMENT_FAILURE);
+        }
 
         $rawBase58 = $this->rawBase58();
 
@@ -76,9 +82,7 @@ final class TuupolaBase58CheckAdapter implements Base58Check
         }
 
         try {
-            $body = $this->checkedDecodeOverride !== null
-                ? ($this->checkedDecodeOverride)($text)
-                : $checked->decode($text);
+            $body = $checked->decode($text);
         } catch (\RuntimeException) {
             try {
                 $reencoded = $checked->encode(substr($payload, 1));
@@ -87,15 +91,13 @@ final class TuupolaBase58CheckAdapter implements Base58Check
             }
 
             throw new PrimitivesException(
-                $reencoded === $text ? FailureReason::PROVIDER_FAILURE : FailureReason::MALFORMED_INPUT,
+                TuupolaPayloadValidator::classifyDecodeRuntimeException($text, $reencoded),
             );
         } catch (\Throwable) {
             throw new PrimitivesException(FailureReason::PROVIDER_FAILURE);
         }
 
-        if (!is_string($body) || chr($first) . $body !== $payload) {
-            throw new PrimitivesException(FailureReason::PROVIDER_FAILURE);
-        }
+        TuupolaPayloadValidator::assertDecodedBody($first, $payload, $body);
 
         return $payload;
     }
@@ -107,7 +109,9 @@ final class TuupolaBase58CheckAdapter implements Base58Check
         if ($payload === '' || strlen($payload) > 78) {
             throw new PrimitivesException(FailureReason::MALFORMED_INPUT);
         }
-        self::assertAvailable();
+        if (!$this->available) {
+            throw new PrimitivesException(FailureReason::ENVIRONMENT_FAILURE);
+        }
 
         try {
             $checked = new \Tuupola\Base58\PhpEncoder([
@@ -115,25 +119,12 @@ final class TuupolaBase58CheckAdapter implements Base58Check
                 'check' => true,
                 'version' => ord($payload[0]),
             ]);
-            $text = $this->encodeOverride !== null
-                ? ($this->encodeOverride)($payload)
-                : $checked->encode(substr($payload, 1));
+            $text = $checked->encode(substr($payload, 1));
         } catch (\Throwable) {
             throw new PrimitivesException(FailureReason::PROVIDER_FAILURE);
         }
 
-        $rawLen = strlen($payload) + 4;
-        $maxLen = (int) ceil($rawLen * log(256) / log(58));
-        if (
-            !is_string($text)
-            || strlen($text) < $rawLen
-            || strlen($text) > $maxLen
-            || preg_match('/\A[1-9A-HJ-NP-Za-km-z]+\z/', $text) !== 1
-        ) {
-            throw new PrimitivesException(FailureReason::PROVIDER_FAILURE);
-        }
-
-        return $text;
+        return TuupolaPayloadValidator::assertEncodedText($payload, $text);
     }
 
     private function rawBase58(): \Tuupola\Base58

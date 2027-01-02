@@ -26,10 +26,7 @@ final class SimplitoSecp256k1Adapter implements Secp256k1PointOperations
 
     private ?\Elliptic\EC $ec = null;
 
-    public function __construct(
-        private readonly ?\Closure $validateOverride = null,
-        private readonly ?\Closure $roundTripOverride = null,
-    ) {}
+    public function __construct() {}
 
     public static function assertAvailable(): void
     {
@@ -147,42 +144,22 @@ final class SimplitoSecp256k1Adapter implements Secp256k1PointOperations
         }
 
         try {
-            $validation = $this->validateOverride !== null
-                ? ($this->validateOverride)($key)
-                : $key->validate();
+            $validation = $key->validate();
         } catch (\Throwable) {
             throw new PrimitivesException(FailureReason::PROVIDER_FAILURE);
         }
 
-        if (
-            !is_array($validation)
-            || !array_key_exists('result', $validation)
-            || !is_bool($validation['result'])
-            || $validation['result'] !== true
-        ) {
-            throw new PrimitivesException(FailureReason::PROVIDER_FAILURE);
-        }
+        SimplitoPointValidator::assertValidationResult($validation);
 
         try {
-            $serialized = $this->roundTripOverride !== null
-                ? ($this->roundTripOverride)($key)
-                : $key->getPublic(true, 'hex');
+            $serialized = $key->getPublic(true, 'hex');
             $parsedPoint = $key->getPublic();
         } catch (\Throwable) {
             throw new PrimitivesException(FailureReason::PROVIDER_FAILURE);
         }
 
-        if (
-            !is_object($parsedPoint)
-            || !is_string($serialized)
-            || strlen($serialized) !== 66
-            || !ctype_xdigit($serialized)
-        ) {
-            throw new PrimitivesException(FailureReason::PROVIDER_FAILURE);
-        }
-
-        $canonical = hex2bin(strtolower($serialized));
-        if (!is_string($canonical) || $canonical !== $point) {
+        $canonical = SimplitoPointValidator::extractCanonicalPoint($point, $serialized, $parsedPoint);
+        if (!is_object($parsedPoint)) {
             throw new PrimitivesException(FailureReason::PROVIDER_FAILURE);
         }
 

@@ -14,8 +14,8 @@ use PayCryptoMe\Primitives\Internal\Bitcoin\BitcoinPackBuilder;
 use PayCryptoMe\Primitives\Internal\Core\CoreException;
 use PayCryptoMe\Primitives\Internal\Core\CoreFailureReason;
 use PayCryptoMe\Primitives\Internal\Core\ProtocolAssembly;
-use PayCryptoMe\Primitives\Internal\Core\ProtocolPack;
 use PayCryptoMe\Primitives\Internal\Shared\CoreProviderBridge;
+use PayCryptoMe\Primitives\Internal\Shared\ExtendedPublicKeyRequest;
 use PayCryptoMe\Primitives\Provider\BitcoinProviders;
 
 final readonly class DerivePublicAddress
@@ -47,12 +47,8 @@ final readonly class DerivePublicAddress
      */
     public static function withProviders(BitcoinProviders $providers): self
     {
-        return self::fromPack(BitcoinPackBuilder::buildBitcoinM06P2pkhPack(), $providers);
-    }
-
-    private static function fromPack(ProtocolPack $pack, BitcoinProviders $providers): self
-    {
         try {
+            $pack = BitcoinPackBuilder::buildBitcoinM06P2pkhPack();
             $wiring = CoreProviderBridge::buildWiring(
                 $providers->sha256(),
                 $providers->ripemd160(),
@@ -63,9 +59,11 @@ final readonly class DerivePublicAddress
             );
             $assembly = ProtocolAssembly::fromPack($pack, $wiring);
         } catch (PrimitivesException $e) {
-            throw $e;
+            throw new PrimitivesException($e->reason, $e->setupDiagnostic);
         } catch (CoreException $e) {
-            throw self::translateCoreException($e);
+            [$reason, $diagnostic] = self::translateCoreException($e);
+
+            throw new PrimitivesException($reason, $diagnostic);
         } catch (\Throwable) {
             throw new PrimitivesException(FailureReason::INTERNAL_FAILURE);
         }
@@ -129,15 +127,19 @@ final readonly class DerivePublicAddress
             $result = $this->assembly->execute(
                 $protocolNet,
                 $policyValue,
-                [
-                    'extendedPublicKey' => $extendedPublicKey,
-                    'relativePath' => $ownedPath,
-                ],
+                ExtendedPublicKeyRequest::fromValidated(
+                    $shippedNetwork->identifier,
+                    $policyValue,
+                    $extendedPublicKey,
+                    $ownedPath,
+                ),
             );
         } catch (PrimitivesException $e) {
-            throw $e;
+            throw new PrimitivesException($e->reason, $e->setupDiagnostic);
         } catch (CoreException $e) {
-            throw self::translateCoreException($e);
+            [$reason, $diagnostic] = self::translateCoreException($e);
+
+            throw new PrimitivesException($reason, $diagnostic);
         } catch (\Throwable) {
             throw new PrimitivesException(FailureReason::INTERNAL_FAILURE);
         }
@@ -157,9 +159,11 @@ final readonly class DerivePublicAddress
         try {
             return BitcoinInspectionMapper::mapAssembly($this->assembly->inspect());
         } catch (PrimitivesException $e) {
-            throw $e;
+            throw new PrimitivesException($e->reason, $e->setupDiagnostic);
         } catch (CoreException $e) {
-            throw self::translateCoreException($e);
+            [$reason, $diagnostic] = self::translateCoreException($e);
+
+            throw new PrimitivesException($reason, $diagnostic);
         } catch (\Throwable) {
             throw new PrimitivesException(FailureReason::INTERNAL_FAILURE);
         }
@@ -187,9 +191,11 @@ final readonly class DerivePublicAddress
         try {
             return BitcoinInspectionMapper::mapRoute($this->assembly->inspectRoute($routeKey));
         } catch (PrimitivesException $e) {
-            throw $e;
+            throw new PrimitivesException($e->reason, $e->setupDiagnostic);
         } catch (CoreException $e) {
-            throw self::translateCoreException($e);
+            [$reason, $diagnostic] = self::translateCoreException($e);
+
+            throw new PrimitivesException($reason, $diagnostic);
         } catch (\Throwable) {
             throw new PrimitivesException(FailureReason::INTERNAL_FAILURE);
         }
@@ -217,22 +223,25 @@ final readonly class DerivePublicAddress
         return $ownedPath;
     }
 
-    private static function translateCoreException(CoreException $e): PrimitivesException
+    /**
+     * @return array{0: FailureReason, 1: ?SetupDiagnostic}
+     */
+    private static function translateCoreException(CoreException $e): array
     {
         return match ($e->reason) {
-            CoreFailureReason::MALFORMED_INPUT => new PrimitivesException(FailureReason::MALFORMED_INPUT),
-            CoreFailureReason::UNSUPPORTED_INTENT => new PrimitivesException(FailureReason::UNSUPPORTED_INTENT),
-            CoreFailureReason::UNSUPPORTED_VERSION => new PrimitivesException(FailureReason::UNSUPPORTED_VERSION),
-            CoreFailureReason::INCOMPATIBLE_INTENT => new PrimitivesException(FailureReason::INCOMPATIBLE_INTENT),
-            CoreFailureReason::BOUNDS_EXCEEDED => new PrimitivesException(FailureReason::PATH_BOUNDS),
-            CoreFailureReason::DERIVATION_REJECTED => new PrimitivesException(FailureReason::INVALID_CHILD),
-            CoreFailureReason::INVALID_DEFINITION => new PrimitivesException(
+            CoreFailureReason::MALFORMED_INPUT => [FailureReason::MALFORMED_INPUT, null],
+            CoreFailureReason::UNSUPPORTED_INTENT => [FailureReason::UNSUPPORTED_INTENT, null],
+            CoreFailureReason::UNSUPPORTED_VERSION => [FailureReason::UNSUPPORTED_VERSION, null],
+            CoreFailureReason::INCOMPATIBLE_INTENT => [FailureReason::INCOMPATIBLE_INTENT, null],
+            CoreFailureReason::BOUNDS_EXCEEDED => [FailureReason::PATH_BOUNDS, null],
+            CoreFailureReason::DERIVATION_REJECTED => [FailureReason::INVALID_CHILD, null],
+            CoreFailureReason::INVALID_DEFINITION => [
                 FailureReason::INVALID_DEFINITION,
                 self::translateSetupDiagnostic($e),
-            ),
-            CoreFailureReason::ENVIRONMENT_FAILURE => new PrimitivesException(FailureReason::ENVIRONMENT_FAILURE),
-            CoreFailureReason::PROVIDER_FAILURE => new PrimitivesException(FailureReason::PROVIDER_FAILURE),
-            CoreFailureReason::INTERNAL_FAILURE => new PrimitivesException(FailureReason::INTERNAL_FAILURE),
+            ],
+            CoreFailureReason::ENVIRONMENT_FAILURE => [FailureReason::ENVIRONMENT_FAILURE, null],
+            CoreFailureReason::PROVIDER_FAILURE => [FailureReason::PROVIDER_FAILURE, null],
+            CoreFailureReason::INTERNAL_FAILURE => [FailureReason::INTERNAL_FAILURE, null],
         };
     }
 

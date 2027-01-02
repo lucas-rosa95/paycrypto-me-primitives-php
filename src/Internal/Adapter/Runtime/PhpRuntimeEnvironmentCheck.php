@@ -24,7 +24,7 @@ final readonly class PhpRuntimeEnvironmentCheck
         private ?int $intSize = null,
     ) {}
 
-    public static function verifyDefaultM06(): void
+    public static function verifyDefault(): void
     {
         (new self())->verify();
     }

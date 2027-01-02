@@ -122,6 +122,25 @@ final class ConsumerBase58CheckSpy implements Base58Check
 }
 PHP
 
+cat > "$consumer_dir/ConsumerSegwitV0Spy.php" <<'PHP'
+<?php
+
+declare(strict_types=1);
+
+use PayCryptoMe\Primitives\Provider\SegwitV0KeyHashEncoder;
+
+final class ConsumerSegwitV0Spy implements SegwitV0KeyHashEncoder
+{
+    public function encode(
+        string $hrp,
+        #[\SensitiveParameter]
+        string $program,
+    ): string {
+        return $hrp . '1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqpjp5fw';
+    }
+}
+PHP
+
 cat > "$consumer_dir/smoke.php" <<'PHP'
 <?php
 
@@ -161,6 +180,7 @@ if ($rebindPsr4) {
     $loader->setPsr4('PayCryptoMe\\Primitives\\Tests\\', []);
 }
 require __DIR__ . '/ConsumerBase58CheckSpy.php';
+require __DIR__ . '/ConsumerSegwitV0Spy.php';
 
 $fail = static function (string $message): never {
     fwrite(STDERR, "[FAIL] {$message}\n");
@@ -217,10 +237,15 @@ if (!$rejected) {
     $fail('Expected PrimitivesException for p2wpkh route.');
 }
 
-// 4. Verify BitcoinProviders::default()->withBase58Check(...) swap and optional encoder clearing.
+// 4. Verify BitcoinProviders::default()->withBase58Check(...) swap and optional encoder bind + clear.
 $defaultProviders = BitcoinProviders::default();
-if ($defaultProviders->withSegwitV0KeyHashEncoder(null)->segwitV0KeyHashEncoder() !== null) {
-    $fail('withSegwitV0KeyHashEncoder(null) did not clear the SegWit v0 encoder.');
+$dummySegwit = new ConsumerSegwitV0Spy();
+$withSegwit = $defaultProviders->withSegwitV0KeyHashEncoder($dummySegwit);
+if ($withSegwit->segwitV0KeyHashEncoder() !== $dummySegwit) {
+    $fail('withSegwitV0KeyHashEncoder(...) did not bind the SegWit v0 encoder.');
+}
+if ($withSegwit->withSegwitV0KeyHashEncoder(null)->segwitV0KeyHashEncoder() !== null) {
+    $fail('withSegwitV0KeyHashEncoder(null) did not clear the bound SegWit v0 encoder.');
 }
 $spy = new ConsumerBase58CheckSpy($defaultProviders->base58Check());
 $swapped = DerivePublicAddress::withProviders($defaultProviders->withBase58Check($spy));
@@ -349,7 +374,8 @@ for forbidden in \
     "$consumer_dir/vendor/shipmonk" \
     "$consumer_dir/vendor/paycrypto-me/primitives/tests" \
     "$consumer_dir/vendor/paycrypto-me/primitives/scripts" \
-    "$consumer_dir/vendor/paycrypto-me/primitives/tools"; do
+    "$consumer_dir/vendor/paycrypto-me/primitives/tools" \
+    "$consumer_dir/vendor/paycrypto-me/primitives/public-api-manifest.json"; do
     if [[ -e "$forbidden" ]]; then
         echo "Dev dependency or excluded directory leaked into --no-dev consumer install: $forbidden" >&2
         exit 1

@@ -13,13 +13,20 @@ use PayCryptoMe\Primitives\Provider\HmacSha512;
  */
 final readonly class PhpRuntimeHmacSha512 implements HmacSha512
 {
+    private bool $available;
+
+    public function __construct()
+    {
+        $this->available = extension_loaded('hash') && in_array('sha512', hash_hmac_algos(), true);
+    }
+
     public function mac(
         #[\SensitiveParameter]
         string $key,
         #[\SensitiveParameter]
         string $data,
     ): string {
-        if (!extension_loaded('hash') || !in_array('sha512', hash_hmac_algos(), true)) {
+        if (!$this->available) {
             throw new PrimitivesException(FailureReason::ENVIRONMENT_FAILURE);
         }
         try {

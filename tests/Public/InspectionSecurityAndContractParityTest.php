@@ -31,6 +31,7 @@ use PayCryptoMe\Primitives\Provider\Sha256;
 use PayCryptoMe\Primitives\Tests\Support\SecretLabelSha256;
 use PayCryptoMe\Primitives\Tests\Support\SpyBase58Check;
 use PayCryptoMe\Primitives\Tests\Support\SpyProviders;
+use PayCryptoMe\Primitives\Tests\Support\SpySegwitV0Encoder;
 use PayCryptoMe\Primitives\Tests\Support\SpySha256;
 use PayCryptoMe\Primitives\Tests\Support\UninitializedLabelSha256;
 use PHPUnit\Framework\TestCase;
@@ -1233,6 +1234,137 @@ final class InspectionSecurityAndContractParityTest extends TestCase
         self::assertSame(Sha256::class . '@anonymous', $anonAssembly->providerBindings['sha256']);
         self::assertStringNotContainsString("\0", $anonAssembly->providerBindings['sha256']);
         self::assertStringNotContainsString('/', $anonAssembly->providerBindings['sha256']);
+    }
+
+    public function testAll12ConcretePublicClassesRejectSerializationBehaviorally(): void
+    {
+        $networks = NetworkDefinitions::shipped();
+        $mainnet = $networks->get(BitcoinNetwork::MAINNET);
+        $providers = BitcoinProviders::default();
+        $derive = DerivePublicAddress::default();
+        $assemblyView = $derive->inspect();
+        $routeView = $derive->inspectRoute($mainnet, AddressPolicy::P2PKH);
+        $stepView = $routeView->steps[0];
+
+        /** @var array<class-string, SetupDiagnostic|PrimitivesException|PortOrigin|StepInspectionView|RouteInspectionView|AssemblyInspectionView|PointAdditionOutcome|BitcoinProviders|NetworkDefinition|NetworkDefinitions|PublicAddressResult|DerivePublicAddress> $targets */
+        $targets = [
+            SetupDiagnostic::class => SetupDiagnostic::create(),
+            PrimitivesException::class => new PrimitivesException(FailureReason::MALFORMED_INPUT),
+            PortOrigin::class => PortOrigin::input('request'),
+            StepInspectionView::class => $stepView,
+            RouteInspectionView::class => $routeView,
+            AssemblyInspectionView::class => $assemblyView,
+            PointAdditionOutcome::class => PointAdditionOutcome::infinity(),
+            BitcoinProviders::class => $providers,
+            NetworkDefinition::class => $mainnet,
+            NetworkDefinitions::class => $networks,
+            PublicAddressResult::class => new PublicAddressResult(
+                '1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA',
+                'mainnet',
+                AddressPolicy::P2PKH,
+                [0],
+            ),
+            DerivePublicAddress::class => $derive,
+        ];
+
+        self::assertCount(12, $targets);
+
+        foreach ($targets as $cls => $obj) {
+            self::assertSame($cls, $obj::class);
+
+            $operations = [
+                'serialize()' => static function () use ($obj): void {
+                    serialize($obj);
+                },
+                '__serialize()' => static function () use ($obj): void {
+                    $obj->__serialize();
+                },
+                '__unserialize([])' => static function () use ($obj): void {
+                    $obj->__unserialize([]);
+                },
+                'unserialize(O:)' => static function () use ($cls): void {
+                    unserialize('O:' . strlen($cls) . ':"' . $cls . '":0:{}');
+                },
+            ];
+
+            $caught = 0;
+            foreach ($operations as $label => $operation) {
+                try {
+                    $operation();
+                    self::fail("Expected \\BadMethodCallException for {$cls} {$label}.");
+                } catch (\BadMethodCallException $e) {
+                    ++$caught;
+                    self::assertNotSame('', $e->getMessage(), "{$cls} {$label}");
+                }
+            }
+            self::assertSame(4, $caught, $cls);
+        }
+    }
+
+    public function testPrimitivesExceptionTraceExcludesInternalObjects(): void
+    {
+        try {
+            DerivePublicAddress::withProviders(
+                BitcoinProviders::default()->withSegwitV0KeyHashEncoder(new SpySegwitV0Encoder()),
+            );
+            self::fail('Expected INVALID_DEFINITION when SegwitV0KeyHashEncoder is bound in M06.');
+        } catch (PrimitivesException $e) {
+            self::assertSame(FailureReason::INVALID_DEFINITION, $e->reason);
+            $this->assertNoInternalObjectsInTrace($e);
+        }
+
+        $corruptXpub = substr(self::SLIP0132_XPUB, 0, -1)
+            . (str_ends_with(self::SLIP0132_XPUB, 'j') ? 'k' : 'j');
+        try {
+            DerivePublicAddress::default()->derive(
+                $corruptXpub,
+                [0],
+                BitcoinNetwork::MAINNET,
+                AddressPolicy::P2PKH,
+            );
+            self::fail('Expected MALFORMED_INPUT for corrupted xpub checksum.');
+        } catch (PrimitivesException $e) {
+            self::assertSame(FailureReason::MALFORMED_INPUT, $e->reason);
+            $this->assertNoInternalObjectsInTrace($e);
+        }
+    }
+
+    private function assertNoInternalObjectsInTrace(PrimitivesException $e): void
+    {
+        self::assertNull($e->getPrevious());
+        $traceString = $e->getTraceAsString();
+        self::assertStringNotContainsString('Internal\\Core\\CoreException', $traceString);
+        self::assertStringNotContainsString('Internal\\Core\\ProtocolPack', $traceString);
+
+        /** @var list<string> $leaks */
+        $leaks = [];
+        foreach ($e->getTrace() as $frameIdx => $frame) {
+            if (!isset($frame['args'])) {
+                continue;
+            }
+            $this->collectInternalObjectsInTraceArgs($frame['args'], $leaks, "trace[{$frameIdx}][args]");
+        }
+        self::assertSame([], $leaks, 'Internal\\ objects found in PrimitivesException trace args: ' . implode(', ', $leaks));
+    }
+
+    /**
+     * @param list<string> $leaks
+     */
+    private function collectInternalObjectsInTraceArgs(mixed $value, array &$leaks, string $path): void
+    {
+        if (is_object($value)) {
+            $cls = $value::class;
+            if (str_starts_with($cls, 'PayCryptoMe\\Primitives\\Internal\\')) {
+                $leaks[] = "{$path} ({$cls})";
+            }
+
+            return;
+        }
+        if (is_array($value)) {
+            foreach ($value as $key => $item) {
+                $this->collectInternalObjectsInTraceArgs($item, $leaks, "{$path}[{$key}]");
+            }
+        }
     }
 
     private function assertNoCanaryLeak(\Throwable $e, string $canary): void

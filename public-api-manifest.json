@@ -73,12 +73,12 @@
                 },
                 "default": {
                     "static": true,
-                    "return": "DerivePublicAddress",
+                    "return": "PayCryptoMe\\Primitives\\Bitcoin\\Address\\DerivePublicAddress",
                     "params": []
                 },
                 "derive": {
                     "static": false,
-                    "return": "PublicAddressResult",
+                    "return": "PayCryptoMe\\Primitives\\Bitcoin\\Address\\PublicAddressResult",
                     "params": [
                         {
                             "name": "extendedPublicKey",
@@ -100,7 +100,7 @@
                         },
                         {
                             "name": "network",
-                            "type": "BitcoinNetwork|NetworkDefinition",
+                            "type": "PayCryptoMe\\Primitives\\Bitcoin\\Address\\BitcoinNetwork|PayCryptoMe\\Primitives\\Bitcoin\\Address\\NetworkDefinition",
                             "sensitive": false,
                             "byRef": false,
                             "variadic": false,
@@ -109,7 +109,7 @@
                         },
                         {
                             "name": "policy",
-                            "type": "AddressPolicy",
+                            "type": "PayCryptoMe\\Primitives\\Bitcoin\\Address\\AddressPolicy",
                             "sensitive": false,
                             "byRef": false,
                             "variadic": false,
@@ -120,16 +120,16 @@
                 },
                 "inspect": {
                     "static": false,
-                    "return": "AssemblyInspectionView",
+                    "return": "PayCryptoMe\\Primitives\\Inspection\\AssemblyInspectionView",
                     "params": []
                 },
                 "inspectRoute": {
                     "static": false,
-                    "return": "RouteInspectionView",
+                    "return": "PayCryptoMe\\Primitives\\Inspection\\RouteInspectionView",
                     "params": [
                         {
                             "name": "network",
-                            "type": "BitcoinNetwork|NetworkDefinition",
+                            "type": "PayCryptoMe\\Primitives\\Bitcoin\\Address\\BitcoinNetwork|PayCryptoMe\\Primitives\\Bitcoin\\Address\\NetworkDefinition",
                             "sensitive": false,
                             "byRef": false,
                             "variadic": false,
@@ -138,7 +138,7 @@
                         },
                         {
                             "name": "policy",
-                            "type": "AddressPolicy",
+                            "type": "PayCryptoMe\\Primitives\\Bitcoin\\Address\\AddressPolicy",
                             "sensitive": false,
                             "byRef": false,
                             "variadic": false,
@@ -149,11 +149,11 @@
                 },
                 "withProviders": {
                     "static": true,
-                    "return": "DerivePublicAddress",
+                    "return": "PayCryptoMe\\Primitives\\Bitcoin\\Address\\DerivePublicAddress",
                     "params": [
                         {
                             "name": "providers",
-                            "type": "BitcoinProviders",
+                            "type": "PayCryptoMe\\Primitives\\Provider\\BitcoinProviders",
                             "sensitive": false,
                             "byRef": false,
                             "variadic": false,
@@ -219,7 +219,7 @@
                 },
                 "define": {
                     "static": true,
-                    "return": "NetworkDefinition",
+                    "return": "PayCryptoMe\\Primitives\\Bitcoin\\Address\\NetworkDefinition",
                     "params": [
                         {
                             "name": "identifier",
@@ -298,7 +298,7 @@
                 },
                 "policyForPublicVersionBytes": {
                     "static": false,
-                    "return": "?AddressPolicy",
+                    "return": "?PayCryptoMe\\Primitives\\Bitcoin\\Address\\AddressPolicy",
                     "params": [
                         {
                             "name": "versionBytes",
@@ -317,7 +317,7 @@
                     "params": [
                         {
                             "name": "policy",
-                            "type": "AddressPolicy",
+                            "type": "PayCryptoMe\\Primitives\\Bitcoin\\Address\\AddressPolicy",
                             "sensitive": false,
                             "byRef": false,
                             "variadic": false,
@@ -337,7 +337,7 @@
                     "params": [
                         {
                             "name": "other",
-                            "type": "NetworkDefinition",
+                            "type": "PayCryptoMe\\Primitives\\Bitcoin\\Address\\NetworkDefinition",
                             "sensitive": false,
                             "byRef": false,
                             "variadic": false,
@@ -382,11 +382,11 @@
                 },
                 "get": {
                     "static": false,
-                    "return": "NetworkDefinition",
+                    "return": "PayCryptoMe\\Primitives\\Bitcoin\\Address\\NetworkDefinition",
                     "params": [
                         {
                             "name": "identifier",
-                            "type": "BitcoinNetwork|string",
+                            "type": "PayCryptoMe\\Primitives\\Bitcoin\\Address\\BitcoinNetwork|string",
                             "sensitive": false,
                             "byRef": false,
                             "variadic": false,
@@ -402,11 +402,11 @@
                 },
                 "resolveEquivalent": {
                     "static": false,
-                    "return": "NetworkDefinition",
+                    "return": "PayCryptoMe\\Primitives\\Bitcoin\\Address\\NetworkDefinition",
                     "params": [
                         {
                             "name": "network",
-                            "type": "NetworkDefinition",
+                            "type": "PayCryptoMe\\Primitives\\Bitcoin\\Address\\NetworkDefinition",
                             "sensitive": false,
                             "byRef": false,
                             "variadic": false,
@@ -417,7 +417,7 @@
                 },
                 "shipped": {
                     "static": true,
-                    "return": "NetworkDefinitions",
+                    "return": "PayCryptoMe\\Primitives\\Bitcoin\\Address\\NetworkDefinitions",
                     "params": []
                 }
             }
@@ -444,7 +444,7 @@
                     "static": false
                 },
                 "policy": {
-                    "type": "AddressPolicy",
+                    "type": "PayCryptoMe\\Primitives\\Bitcoin\\Address\\AddressPolicy",
                     "readonly": true,
                     "static": false
                 },
@@ -479,7 +479,7 @@
                         },
                         {
                             "name": "policy",
-                            "type": "AddressPolicy",
+                            "type": "PayCryptoMe\\Primitives\\Bitcoin\\Address\\AddressPolicy",
                             "sensitive": false,
                             "byRef": false,
                             "variadic": false,
@@ -561,12 +561,12 @@
             "constants": {},
             "properties": {
                 "reason": {
-                    "type": "FailureReason",
+                    "type": "PayCryptoMe\\Primitives\\Failure\\FailureReason",
                     "readonly": true,
                     "static": false
                 },
                 "setupDiagnostic": {
-                    "type": "?SetupDiagnostic",
+                    "type": "?PayCryptoMe\\Primitives\\Failure\\SetupDiagnostic",
                     "readonly": true,
                     "static": false
                 }
@@ -578,7 +578,7 @@
                     "params": [
                         {
                             "name": "reason",
-                            "type": "FailureReason",
+                            "type": "PayCryptoMe\\Primitives\\Failure\\FailureReason",
                             "sensitive": false,
                             "byRef": false,
                             "variadic": false,
@@ -587,7 +587,7 @@
                         },
                         {
                             "name": "setupDiagnostic",
-                            "type": "?SetupDiagnostic",
+                            "type": "?PayCryptoMe\\Primitives\\Failure\\SetupDiagnostic",
                             "sensitive": false,
                             "byRef": false,
                             "variadic": false,
@@ -682,7 +682,7 @@
                 },
                 "create": {
                     "static": true,
-                    "return": "SetupDiagnostic",
+                    "return": "PayCryptoMe\\Primitives\\Failure\\SetupDiagnostic",
                     "params": [
                         {
                             "name": "code",
@@ -741,7 +741,7 @@
                     "static": false
                 },
                 "maxSecurityTier": {
-                    "type": "SecurityTier",
+                    "type": "PayCryptoMe\\Primitives\\Inspection\\SecurityTier",
                     "readonly": true,
                     "static": false
                 },
@@ -801,7 +801,7 @@
                         },
                         {
                             "name": "maxSecurityTier",
-                            "type": "SecurityTier",
+                            "type": "PayCryptoMe\\Primitives\\Inspection\\SecurityTier",
                             "sensitive": false,
                             "byRef": false,
                             "variadic": false,
@@ -894,7 +894,7 @@
                     "static": false
                 },
                 "kind": {
-                    "type": "PortOriginKind",
+                    "type": "PayCryptoMe\\Primitives\\Inspection\\PortOriginKind",
                     "readonly": true,
                     "static": false
                 },
@@ -909,7 +909,7 @@
                     "static": false
                 },
                 "source": {
-                    "type": "?PortOrigin",
+                    "type": "?PayCryptoMe\\Primitives\\Inspection\\PortOrigin",
                     "readonly": true,
                     "static": false
                 }
@@ -937,11 +937,11 @@
                 },
                 "fieldProjection": {
                     "static": true,
-                    "return": "PortOrigin",
+                    "return": "PayCryptoMe\\Primitives\\Inspection\\PortOrigin",
                     "params": [
                         {
                             "name": "source",
-                            "type": "PortOrigin",
+                            "type": "PayCryptoMe\\Primitives\\Inspection\\PortOrigin",
                             "sensitive": false,
                             "byRef": false,
                             "variadic": false,
@@ -961,7 +961,7 @@
                 },
                 "input": {
                     "static": true,
-                    "return": "PortOrigin",
+                    "return": "PayCryptoMe\\Primitives\\Inspection\\PortOrigin",
                     "params": [
                         {
                             "name": "port",
@@ -976,7 +976,7 @@
                 },
                 "parameter": {
                     "static": true,
-                    "return": "PortOrigin",
+                    "return": "PayCryptoMe\\Primitives\\Inspection\\PortOrigin",
                     "params": [
                         {
                             "name": "port",
@@ -991,7 +991,7 @@
                 },
                 "stepOutput": {
                     "static": true,
-                    "return": "PortOrigin",
+                    "return": "PayCryptoMe\\Primitives\\Inspection\\PortOrigin",
                     "params": [
                         {
                             "name": "occurrencePath",
@@ -1235,7 +1235,7 @@
                     "static": false
                 },
                 "ownership": {
-                    "type": "StepOwnership",
+                    "type": "PayCryptoMe\\Primitives\\Inspection\\StepOwnership",
                     "readonly": true,
                     "static": false
                 },
@@ -1255,7 +1255,7 @@
                     "static": false
                 },
                 "securityTier": {
-                    "type": "SecurityTier",
+                    "type": "PayCryptoMe\\Primitives\\Inspection\\SecurityTier",
                     "readonly": true,
                     "static": false
                 }
@@ -1294,7 +1294,7 @@
                         },
                         {
                             "name": "ownership",
-                            "type": "StepOwnership",
+                            "type": "PayCryptoMe\\Primitives\\Inspection\\StepOwnership",
                             "sensitive": false,
                             "byRef": false,
                             "variadic": false,
@@ -1303,7 +1303,7 @@
                         },
                         {
                             "name": "securityTier",
-                            "type": "SecurityTier",
+                            "type": "PayCryptoMe\\Primitives\\Inspection\\SecurityTier",
                             "sensitive": false,
                             "byRef": false,
                             "variadic": false,
@@ -1476,21 +1476,21 @@
                 },
                 "base58Check": {
                     "static": false,
-                    "return": "Base58Check",
+                    "return": "PayCryptoMe\\Primitives\\Provider\\Base58Check",
                     "params": []
                 },
                 "default": {
                     "static": true,
-                    "return": "BitcoinProviders",
+                    "return": "PayCryptoMe\\Primitives\\Provider\\BitcoinProviders",
                     "params": []
                 },
                 "explicit": {
                     "static": true,
-                    "return": "BitcoinProviders",
+                    "return": "PayCryptoMe\\Primitives\\Provider\\BitcoinProviders",
                     "params": [
                         {
                             "name": "sha256",
-                            "type": "Sha256",
+                            "type": "PayCryptoMe\\Primitives\\Provider\\Sha256",
                             "sensitive": false,
                             "byRef": false,
                             "variadic": false,
@@ -1499,7 +1499,7 @@
                         },
                         {
                             "name": "ripemd160",
-                            "type": "Ripemd160",
+                            "type": "PayCryptoMe\\Primitives\\Provider\\Ripemd160",
                             "sensitive": false,
                             "byRef": false,
                             "variadic": false,
@@ -1508,7 +1508,7 @@
                         },
                         {
                             "name": "hmacSha512",
-                            "type": "HmacSha512",
+                            "type": "PayCryptoMe\\Primitives\\Provider\\HmacSha512",
                             "sensitive": false,
                             "byRef": false,
                             "variadic": false,
@@ -1517,7 +1517,7 @@
                         },
                         {
                             "name": "secp256k1",
-                            "type": "Secp256k1PointOperations",
+                            "type": "PayCryptoMe\\Primitives\\Provider\\Secp256k1PointOperations",
                             "sensitive": false,
                             "byRef": false,
                             "variadic": false,
@@ -1526,7 +1526,7 @@
                         },
                         {
                             "name": "base58Check",
-                            "type": "Base58Check",
+                            "type": "PayCryptoMe\\Primitives\\Provider\\Base58Check",
                             "sensitive": false,
                             "byRef": false,
                             "variadic": false,
@@ -1537,36 +1537,36 @@
                 },
                 "hmacSha512": {
                     "static": false,
-                    "return": "HmacSha512",
+                    "return": "PayCryptoMe\\Primitives\\Provider\\HmacSha512",
                     "params": []
                 },
                 "ripemd160": {
                     "static": false,
-                    "return": "Ripemd160",
+                    "return": "PayCryptoMe\\Primitives\\Provider\\Ripemd160",
                     "params": []
                 },
                 "secp256k1": {
                     "static": false,
-                    "return": "Secp256k1PointOperations",
+                    "return": "PayCryptoMe\\Primitives\\Provider\\Secp256k1PointOperations",
                     "params": []
                 },
                 "segwitV0KeyHashEncoder": {
                     "static": false,
-                    "return": "?SegwitV0KeyHashEncoder",
+                    "return": "?PayCryptoMe\\Primitives\\Provider\\SegwitV0KeyHashEncoder",
                     "params": []
                 },
                 "sha256": {
                     "static": false,
-                    "return": "Sha256",
+                    "return": "PayCryptoMe\\Primitives\\Provider\\Sha256",
                     "params": []
                 },
                 "withBase58Check": {
                     "static": false,
-                    "return": "BitcoinProviders",
+                    "return": "PayCryptoMe\\Primitives\\Provider\\BitcoinProviders",
                     "params": [
                         {
                             "name": "provider",
-                            "type": "Base58Check",
+                            "type": "PayCryptoMe\\Primitives\\Provider\\Base58Check",
                             "sensitive": false,
                             "byRef": false,
                             "variadic": false,
@@ -1577,11 +1577,11 @@
                 },
                 "withHmacSha512": {
                     "static": false,
-                    "return": "BitcoinProviders",
+                    "return": "PayCryptoMe\\Primitives\\Provider\\BitcoinProviders",
                     "params": [
                         {
                             "name": "provider",
-                            "type": "HmacSha512",
+                            "type": "PayCryptoMe\\Primitives\\Provider\\HmacSha512",
                             "sensitive": false,
                             "byRef": false,
                             "variadic": false,
@@ -1592,11 +1592,11 @@
                 },
                 "withRipemd160": {
                     "static": false,
-                    "return": "BitcoinProviders",
+                    "return": "PayCryptoMe\\Primitives\\Provider\\BitcoinProviders",
                     "params": [
                         {
                             "name": "provider",
-                            "type": "Ripemd160",
+                            "type": "PayCryptoMe\\Primitives\\Provider\\Ripemd160",
                             "sensitive": false,
                             "byRef": false,
                             "variadic": false,
@@ -1607,11 +1607,11 @@
                 },
                 "withSecp256k1": {
                     "static": false,
-                    "return": "BitcoinProviders",
+                    "return": "PayCryptoMe\\Primitives\\Provider\\BitcoinProviders",
                     "params": [
                         {
                             "name": "provider",
-                            "type": "Secp256k1PointOperations",
+                            "type": "PayCryptoMe\\Primitives\\Provider\\Secp256k1PointOperations",
                             "sensitive": false,
                             "byRef": false,
                             "variadic": false,
@@ -1622,11 +1622,11 @@
                 },
                 "withSegwitV0KeyHashEncoder": {
                     "static": false,
-                    "return": "BitcoinProviders",
+                    "return": "PayCryptoMe\\Primitives\\Provider\\BitcoinProviders",
                     "params": [
                         {
                             "name": "provider",
-                            "type": "?SegwitV0KeyHashEncoder",
+                            "type": "?PayCryptoMe\\Primitives\\Provider\\SegwitV0KeyHashEncoder",
                             "sensitive": false,
                             "byRef": false,
                             "variadic": false,
@@ -1637,11 +1637,11 @@
                 },
                 "withSha256": {
                     "static": false,
-                    "return": "BitcoinProviders",
+                    "return": "PayCryptoMe\\Primitives\\Provider\\BitcoinProviders",
                     "params": [
                         {
                             "name": "provider",
-                            "type": "Sha256",
+                            "type": "PayCryptoMe\\Primitives\\Provider\\Sha256",
                             "sensitive": false,
                             "byRef": false,
                             "variadic": false,
@@ -1729,7 +1729,7 @@
                 },
                 "finite": {
                     "static": true,
-                    "return": "PointAdditionOutcome",
+                    "return": "PayCryptoMe\\Primitives\\Provider\\PointAdditionOutcome",
                     "params": [
                         {
                             "name": "compressedPublicKey",
@@ -1744,7 +1744,7 @@
                 },
                 "infinity": {
                     "static": true,
-                    "return": "PointAdditionOutcome",
+                    "return": "PayCryptoMe\\Primitives\\Provider\\PointAdditionOutcome",
                     "params": []
                 },
                 "isInfinity": {
@@ -1797,7 +1797,7 @@
             "methods": {
                 "addScalar": {
                     "static": false,
-                    "return": "PointAdditionOutcome",
+                    "return": "PayCryptoMe\\Primitives\\Provider\\PointAdditionOutcome",
                     "params": [
                         {
                             "name": "compressedPublicKey",

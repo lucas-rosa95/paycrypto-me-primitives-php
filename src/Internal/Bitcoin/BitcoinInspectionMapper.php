@@ -14,6 +14,7 @@ use PayCryptoMe\Primitives\Inspection\SecurityTier;
 use PayCryptoMe\Primitives\Inspection\StepInspectionView;
 use PayCryptoMe\Primitives\Inspection\StepOwnership;
 use PayCryptoMe\Primitives\Internal\Core\AssemblyInspectionView as CoreAssemblyInspectionView;
+use PayCryptoMe\Primitives\Internal\Core\CapabilityOwnership;
 use PayCryptoMe\Primitives\Internal\Core\RouteInspectionView as CoreRouteInspectionView;
 
 /**
@@ -56,9 +57,12 @@ final class BitcoinInspectionMapper
     {
         $steps = [];
         foreach ($core->steps as $idx => $coreStep) {
-            $ownership = StepOwnership::tryFrom($coreStep->ownership);
+            $ownership = match ($coreStep->ownership) {
+                CapabilityOwnership::OWNED => StepOwnership::OWNED,
+                CapabilityOwnership::DELEGATED => StepOwnership::DELEGATED,
+            };
             $securityTier = SecurityTier::tryFrom($coreStep->securityTier);
-            if ($ownership === null || $securityTier === null) {
+            if ($securityTier === null) {
                 throw new PrimitivesException(FailureReason::INTERNAL_FAILURE);
             }
 

@@ -99,7 +99,7 @@ final readonly class ProtocolNetworkDefinition implements FieldProjectable
     /** @return array<string, mixed> */
     public function parameterRoles(): array
     {
-        return CoreDetacher::detachIfAliased($this->parameterRoles);
+        return $this->parameterRoles;
     }
 
     /** @return ?array<string, mixed> */
@@ -109,13 +109,13 @@ final readonly class ProtocolNetworkDefinition implements FieldProjectable
             return null;
         }
 
-        return CoreDetacher::detachIfAliased($this->policyMetadata[$policy]);
+        return $this->policyMetadata[$policy];
     }
 
     /** @return array<string, array<string, mixed>> */
     public function allPolicyMetadata(): array
     {
-        return CoreDetacher::detachIfAliased($this->policyMetadata);
+        return $this->policyMetadata;
     }
 
     public function semanticallyEquals(self $other): bool

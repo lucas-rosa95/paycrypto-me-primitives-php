@@ -56,7 +56,7 @@ final readonly class DirectFrameExecutor
                 ++$paramIdx;
             }
 
-            $stepFailure = $cap->ownership === 'delegated'
+            $stepFailure = $cap->ownership === CapabilityOwnership::DELEGATED
                 ? CoreFailureReason::PROVIDER_FAILURE
                 : CoreFailureReason::INTERNAL_FAILURE;
 

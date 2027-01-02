@@ -13,11 +13,18 @@ use PayCryptoMe\Primitives\Provider\Sha256;
  */
 final readonly class PhpRuntimeSha256 implements Sha256
 {
+    private bool $available;
+
+    public function __construct()
+    {
+        $this->available = extension_loaded('hash') && in_array('sha256', hash_algos(), true);
+    }
+
     public function hash(
         #[\SensitiveParameter]
         string $bytes,
     ): string {
-        if (!extension_loaded('hash') || !in_array('sha256', hash_algos(), true)) {
+        if (!$this->available) {
             throw new PrimitivesException(FailureReason::ENVIRONMENT_FAILURE);
         }
         try {
